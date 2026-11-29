@@ -702,6 +702,7 @@
       _c.set(x, y, z);
       sphereTris(_c, r, (t, q, dist) => {
         if (TG.leaf && TG.leaf.tris.length && t >= TG.leaf.tris[0]) return; // the gate doors stop people, not cars (they squeeze through)
+        if (TG.BOTW && TG.BOTW[t]) return; // nor the walls only bots keep to (the valley's fence)
         const ny = Math.abs(TG.NR[t * 3 + 1]); if (ny >= FLOOR_NY || (TR[t] && ny >= 0.3)) return; // floors, and the island's hillsides short of a cliff, are the suspension's business
         if (q.y < v.pos.y + 0.45) return; // nor anything below the axles (a ramp's lip as you leave it)
         let nx = _c.x - q.x, nz = _c.z - q.z, l = Math.hypot(nx, nz); if (l < 1e-5) { nx = TG.NR[t * 3]; nz = TG.NR[t * 3 + 2]; l = Math.hypot(nx, nz) || 1; }

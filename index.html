@@ -1231,7 +1231,8 @@ function levelFortress() {
       [25.4, 114], [31.5, 107.5], [37.5, 101.5], [42.5, 98], [46, 96.2]]],
     trackLevel: { from: 35, ends: [26.5, 24.5], window: 6, grade: 0.1 }, // its new part (from road A's end) levelled for driving: trackProfile
     hideRoads: { keep: 1, keepBox: [38, 60, 90, 126] }, // the drawn roads other than road B (roads[1]) go, but for road C's west end (in [x0, x1, z0, z1]), the main road to the pass
-    // An invisible fence along the rim of the valley between the fort and the hill (soldiers kept falling in): [x, z, top]
+    // A fence along the rim of the valley between the fort and the hill: [x, z, top]. It stops bots only (2026-11-29: people and vehicles go over the rim and down
+    // the slope into the sea, as they do off the island's other edges; it was an invisible wall to them, put up when soldiers kept falling in)
     fence: [[2.6, 10, 35.5], [2, 11, 35.3], [1.4, 12.5, 35], [0, 14.5, 34.5], [-0.6, 16, 34], [-1.5, 18, 33.5], [-2.2, 20, 32.5], [-4.4, 22, 32], [-6.4, 23, 31.5],
       [-5.4, 24, 30], [-2.1, 25, 28], [-1.1, 26, 28], [-0.3, 27, 30], [0.6, 29, 33], [1.2, 31, 35]],
     // Bots keep out of the ravine the fence is round (markKeepOut): the walking map's ground on its far side, out to x1 and between z0 and z1, more than below under
@@ -2416,7 +2417,7 @@ function addSetExtras(L) {
   if (L.fence) for (let i = 0; i + 1 < L.fence.length; i++) { // tall see-through panels from the valley floor up past head height
     const [x0, z0, t0] = L.fence[i], [x1, z1, t1] = L.fence[i + 1], len = Math.hypot(x1 - x0, z1 - z0) + 0.3, top = Math.max(t0, t1), bot = 8;
     const o = new THREE.Mesh(new THREE.BoxGeometry(0.3, top - bot, len), cm); o.position.set((x0 + x1) / 2, (top + bot) / 2, (z0 + z1) / 2); o.rotation.y = Math.atan2(x1 - x0, z1 - z0); col.add(o); o.updateMatrixWorld();
-    o.userData.noShot = true; o.userData.thru = true; // blocks walking only: bullets, bullet holes and sight lines pass through
+    o.userData.noShot = true; o.userData.thru = true; o.userData.botOnly = true; // blocks bots walking only: people, vehicles, bullets, bullet holes and sight lines pass through
   }
   if (L.dropCollision) for (const n of L.dropCollision) { const o = col.getObjectByName(n); if (o && o.parent) o.parent.remove(o); }
   if (L.clearTrees) for (const [x, z, r, mesh] of L.clearTrees) clearTrees(draw, x, z, r, mesh);
@@ -2732,7 +2733,7 @@ function buildTG(root) {
   const liftMeshes = [];
   for (const sc of new Set([root, LEVEL_SCENES[LV.mesh]])) if (sc) sc.traverse(o => { if (o.userData.lift !== undefined) { o.position.y = o.userData.y0; o.updateMatrixWorld(); liftMeshes.push(o); } });
   root.updateMatrixWorld(true);
-  const T = [], B = [], NR = [], water = [], OUT = [], THRU = [], SHOT = [], SIDE = [], MESH = [], meshes = [], gate = [], toggles = {}, lifts = {};
+  const T = [], B = [], NR = [], water = [], OUT = [], THRU = [], BOTW = [], SHOT = [], SIDE = [], MESH = [], meshes = [], gate = [], toggles = {}, lifts = {};
   const a = new V3(), b = new V3(), c = new V3(), e1 = new V3(), e2 = new V3(), n = new V3();
   root.traverse(m => {
     if (!m.isMesh) return;
@@ -2748,7 +2749,7 @@ function buildTG(root) {
       if (m === gm) gate.push(NR.length / 3);
       if (m.userData.toggle) (toggles[m.userData.toggle] = toggles[m.userData.toggle] || []).push(NR.length / 3);
       if (m.userData.lift !== undefined) (lifts[m.userData.lift] = lifts[m.userData.lift] || []).push(NR.length / 3);
-      T.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); NR.push(n.x, n.y, n.z); OUT.push(m.material.name === 'FX_Ground' ? 1 : 0); THRU.push(m.userData.thru ? 1 : 0);
+      T.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); NR.push(n.x, n.y, n.z); OUT.push(m.material.name === 'FX_Ground' ? 1 : 0); THRU.push(m.userData.thru ? 1 : 0); BOTW.push(m.userData.botOnly ? 1 : 0);
       SHOT.push(shot); SIDE.push(side); MESH.push(mi);
       B.push(Math.min(a.x, b.x, c.x), Math.min(a.y, b.y, c.y), Math.min(a.z, b.z, c.z), Math.max(a.x, b.x, c.x), Math.max(a.y, b.y, c.y), Math.max(a.z, b.z, c.z));
     }
@@ -2758,7 +2759,7 @@ function buildTG(root) {
   if (LV.gate && LV.gate.doors) {
     const d = LV.gate.doors;
     for (let i = 0; i < 24; i++) {
-      leaf.push(NR.length / 3); T.push(1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6); NR.push(1, 0, 0); OUT.push(0); THRU.push(0); SHOT.push(0); SIDE.push(2); MESH.push(-1);
+      leaf.push(NR.length / 3); T.push(1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6); NR.push(1, 0, 0); OUT.push(0); THRU.push(0); BOTW.push(0); SHOT.push(0); SIDE.push(2); MESH.push(-1);
       B.push(d.x0 - 2.5, d.y0 - 1, d.z - 3, d.x1 + 2.5, d.y1 + 1, d.z + 1);
     }
   }
@@ -2774,7 +2775,7 @@ function buildTG(root) {
   for (let k = 0; k < gw * gd; k++) start[k + 1] += start[k];
   const fillAt = start.slice(0, gw * gd), list = new Int32Array(start[gw * gd]);
   for (let t = 0; t < nt; t++) each(t, k => { list[fillAt[k]++] = t; });
-  const G = { T: new Float32Array(T), B: new Float32Array(B), NR: new Float32Array(NR), OUT: new Uint8Array(OUT), THRU: new Uint8Array(THRU), SHOT: new Uint8Array(SHOT), SIDE: new Uint8Array(SIDE), MESH: new Int32Array(MESH), meshes, hitTri: -1, water: new Float32Array(water), nt, x0, z0, S, gw, gd, start, list, stamp: new Uint32Array(nt), sid: 0 };
+  const G = { T: new Float32Array(T), B: new Float32Array(B), NR: new Float32Array(NR), OUT: new Uint8Array(OUT), THRU: new Uint8Array(THRU), BOTW: new Uint8Array(BOTW), SHOT: new Uint8Array(SHOT), SIDE: new Uint8Array(SIDE), MESH: new Int32Array(MESH), meshes, hitTri: -1, water: new Float32Array(water), nt, x0, z0, S, gw, gd, start, list, stamp: new Uint32Array(nt), sid: 0 };
   G.gate = { mesh: gm, tris: gate, T: gate.map(t => G.T.slice(t * 9, t * 9 + 9)), B: gate.map(t => G.B.slice(t * 6, t * 6 + 6)), open: false, y: 0 };
   G.leaf = { tris: leaf, boxes: [] };
   G.toggles = {}; for (const [k, tris] of Object.entries(toggles)) G.toggles[k] = { tris, T: tris.map(t => G.T.slice(t * 9, t * 9 + 9)), B: tris.map(t => G.B.slice(t * 6, t * 6 + 6)), open: false };
@@ -2872,6 +2873,8 @@ function hillAbove(x, y, z) {
   tgEach(x, z, x, z, t => { if (!G.OUT[t]) return; const h = triYAt(G.T, t * 9, x, z); if (h !== null && h > y + 0.2) hit = true; });
   return hit;
 }
+// Out of the map: below the level's floor, or under the sea round the island (off a cliff into it: there's sea bed in places, and nobody comes back from it)
+const fellOut = e => e.pos.y < KILL_Y || (TG && e.pos.y < waterAt(e.pos.x, e.pos.z) - 1.2);
 function waterAt(x, z) {
   const W2 = TG.water;
   for (let k = 0; k < W2.length; k += 9) { const y = triYAt(W2, k, x, z); if (y !== null) return y; }
@@ -2915,6 +2918,7 @@ function pushOut(e) {
   for (let it = 0; it < 2; it++) {
     _sc.set(e.pos.x, e.pos.y + R, e.pos.z);
     sphereTris(_sc, R, (t, q, d) => {
+      if (TG.BOTW[t] && !e.bot) return; // (the walls only bots keep to: the valley's fence)
       const ny = Math.abs(TG.NR[t * 3 + 1]); if (ny < 0.15 || ny >= FLOOR_NY || q.y > _sc.y || d < 1e-5) return;
       const nx = (_sc.x - q.x) / d, nyy = (_sc.y - q.y) / d, nz = (_sc.z - q.z) / d, push = R - d;
       e.pos.x += nx * push; e.pos.y += nyy * push; e.pos.z += nz * push; _sc.set(e.pos.x, e.pos.y + R, e.pos.z);
@@ -2927,6 +2931,7 @@ function pushOut(e) {
   for (let it = 0; it < 2; it++) for (const sy of bodySpheres(e.pos.y, e.h)) {
     _sc.set(e.pos.x, sy, e.pos.z);
     sphereTris(_sc, R, (t, q, d) => {
+      if (TG.BOTW[t] && !e.bot) return;
       const ny = TG.NR[t * 3 + 1];
       // walls, and the undersides of hills and trees (nobody fits under those): push out sideways and stop moving into it
       if (Math.abs(ny) < FLOOR_NY || (TG.OUT[t] && ny < 0)) {
@@ -2987,7 +2992,8 @@ function meshPhysics(e, dt) {
     const ox = e.pos.x, oz = e.pos.z;
     e.pos.x += e.vel.x * dt / steps; e.pos.z += e.vel.z * dt / steps;
     pushOut(e);
-    if (!onLand(e.pos.x, e.pos.z, e.pos.y + STEP)) { e.pos.x = ox; e.pos.z = oz; e.vel.x = e.vel.z = 0; }
+    // Bots stop at the island's edge (nothing under them, or only sea); people walk off it and fall (2026-11-29: it was an invisible wall all round the coast)
+    if (e.bot && !onLand(e.pos.x, e.pos.z, e.pos.y + STEP)) { e.pos.x = ox; e.pos.z = oz; e.vel.x = e.vel.z = 0; }
   }
   const ny = e.pos.y + e.vel.y * dt, g = groundAt(e.pos.x, e.pos.z, Math.max(e.pos.y, y0) + STEP);
   e.onGround = false;
@@ -2997,7 +3003,7 @@ function meshPhysics(e, dt) {
 }
 function meshBlocked(x, y, z, h) {
   let hit = false; const c = new V3(x, y + h - R, z);
-  sphereTris(c, R - 0.02, (t, q) => { if (Math.abs(TG.NR[t * 3 + 1]) < FLOOR_NY || q.y > c.y) hit = true; });
+  sphereTris(c, R - 0.02, (t, q) => { if (TG.BOTW[t]) return; if (Math.abs(TG.NR[t * 3 + 1]) < FLOOR_NY || q.y > c.y) hit = true; });
   return hit;
 }
 function meshSolidPt(x, y, z, m) { let hit = false; sphereTris(new V3(x, y, z), m, () => { hit = true; }); return hit; }
@@ -6715,7 +6721,7 @@ function updateBot(b, dt) {
   ledgeHold(b);
   physics(b, dt);
   VEH.block(b);
-  if (b.pos.y < KILL_Y) { damage(b, 999, b, 'fall', false); return; }
+  if (fellOut(b)) { damage(b, 999, b, 'fall', false); return; }
   stepSound(b, dt);
   b.mesh.position.copy(b.pos);
   b.mesh.rotation.y = b.yaw;
@@ -6851,7 +6857,7 @@ function updatePlayer(dt) {
   bodyBlock(P, dt);
   physics(P, dt);
   VEH.block(P);
-  if (P.pos.y < KILL_Y) damage(P, 999, P, 'fall', false);
+  if (fellOut(P)) damage(P, 999, P, 'fall', false);
   stepSound(P, dt);
 }
 // The moment-to-moment hints (see hint): the keys a few seconds in, low ammo, the wall walk, the vehicles
@@ -8648,7 +8654,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=62"></script>
+<script src="vehicles.js?v=63"></script>
 <script src="range.js?v=36"></script>
 <script src="art.js?v=13"></script>
 <script src="headlights.js?v=35"></script>
