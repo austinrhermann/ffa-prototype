@@ -1306,6 +1306,12 @@ function levelFortress() {
     // The hill east of the fort and its slope down to the sea (Austin's screenshots, 2026-11-29): the simplified ground stood up to 10 m over the drawn one there, ground
     // you couldn't see that people stood and drove on. Collided with as drawn (groundFromDrawn)
     groundFromDrawn: [[4, 44, 10, 50], [8, 22, -8, 10], [-14, 4, 22, 40], [-2, 4, 12, 22]],
+    // The knoll beside the road up to the gate, under the hill east of the fort (Austin's screenshots, 2026-11-29): its cypresses and the dark tree among them
+    // [x, z, radius, mesh] (clearTrees) and the green lump east of them (M_Ground001) taken away, and the ground there smoothed (smoothGround: averaged out, then
+    // no slope steeper than about 30° left), drawn and collided with alike, so people and vehicles go over it
+    flatten: { clear: [[-4.9, 37.4, 3, 'M_Material002'], [3.2, 38.3, 4, 'M_Material002'], [-13, 30.1, 1.5, 'M_Material002'], [-1.9, 37.5, 3, 'M_tree_balls001'],
+      [-2.9, 39.8, 2, 'M_tree_balls001'], [3.3, 36.8, 3, 'M_tree_balls001'], [7, 32.5, 4.5, 'M_Ground001']],
+      smooth: { box: [-12, 14, 22, 50], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 7, cliff: 30 } }, // (blur: [cells, passes]: averaged over about 2 m, four times over; then no slope left over 0.6 m a metre, about 30°)
     smoothGround: { box: [-62, 76, 8, 124], slope: 0.75, passes: 120, max: 4, cliff: 14, keep: [[-16, 13, -16, 10], [-30, -8, -4, 16]] },
     paintOnly: ['Road_ext', 'M_Rock', 'M_tree_balls001', 'M_Material002', 'M_Material004', 'M_Material005', 'M_Material006', 'M_Material_13'],
     dropCollision: ['Cube037'], // a big empty box in the courtyard (beside the barrel) that people stuck on and shots stopped at
@@ -2044,7 +2050,7 @@ function buildTracks(L, draw, col) {
 // fades out over the edges of all that and is never more than MAXD; every vertex of the ground as drawn and as collided with that lies on the top surface moves by
 // it, so the two stay together. Before the trees are planted, so they stand on the new ground
 function smoothGround(L, draw, col) {
-  const S = L.smoothGround, [X0, X1, Z0, Z1] = S.box, G = 1, SLOPE = S.slope, MAXD = S.max, NX = Math.ceil((X1 - X0) / G) + 1, NZ = Math.ceil((Z1 - Z0) / G) + 1;
+  const S = L.smoothGround, [X0, X1, Z0, Z1] = S.box, G = S.cell || 1, SLOPE = S.slope, MAXD = S.max, NX = Math.ceil((X1 - X0) / G) + 1, NZ = Math.ceil((Z1 - Z0) / G) + 1;
   const sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
   const grounds = [], draws = []; col.updateMatrixWorld(true); draw.updateMatrixWorld(true);
   col.traverse(o => { if (o.isMesh && /^Terrain/.test(o.name)) grounds.push(o); });
@@ -2069,8 +2075,10 @@ function smoothGround(L, draw, col) {
   const pin = new Uint8Array(NX * NZ), skip = new Set([...draws, ...grounds]);
   draw.traverse(o => {
     if (!o.isMesh || skip.has(o) || /^Road/.test(o.name)) return;
-    const pa = o.geometry.attributes.position; if (!pa) return;
+    const pa = o.geometry.attributes.position, ix = o.geometry.index; if (!pa) return;
+    const used = ix ? new Uint8Array(pa.count) : null; if (ix) for (let t = 0; t < ix.count; t++) used[ix.getX(t)] = 1; // (only what's still drawn: a tree taken away, clearTrees, leaves its points behind)
     for (let i = 0; i < pa.count; i++) {
+      if (used && !used[i]) continue;
       a.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); const ii = Math.round((a.x - X0) / G), jj = Math.round((a.z - Z0) / G);
       if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue; const k = jj * NX + ii; if (H[k] > -1e8 && a.y < H[k] + 0.4) pin[k] = 1; // (where it meets the ground: a trunk's foot, a rock's base)
     }
@@ -2092,9 +2100,17 @@ function smoothGround(L, draw, col) {
     w *= sm((pd - 0.5) / 1.5);
     keep[k] = w;
   }
-  // the erosion
+  // the erosion (or with S.blur, [radius in cells, passes]: the ground averaged out instead, every small bump and crease gone, and each point on top moved onto it)
   const E = Float32Array.from(H), dl = new Float32Array(NX * NZ), N4 = [[1, 0], [0, 1]];
-  for (let it = 0; it < S.passes; it++) {
+  if (S.blur) for (let it = 0; it < S.blur[1]; it++) for (const [di, dj] of N4) {
+    const r = S.blur[0], src = Float32Array.from(E);
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+      const k = j * NX + i; if (keep[k] <= 0) continue; let sum = 0, n = 0;
+      for (let q = -r; q <= r; q++) { const ii = i + di * q, jj = j + dj * q; if (ii < 0 || jj < 0 || ii >= NX || jj >= NZ) continue; const h = src[jj * NX + ii]; if (h < -1e8) continue; sum += h; n++; }
+      if (n) E[k] = sum / n;
+    }
+  }
+  for (let it = 0; it < (S.passes || 0); it++) { // (after the blur, if any: then no slope's left steeper than SLOPE)
     dl.fill(0);
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const k = j * NX + i; if (keep[k] <= 0) continue;
@@ -2117,7 +2133,7 @@ function smoothGround(L, draw, col) {
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i).applyMatrix4(m); const d = at(D, v.x, v.z); if (!d || Math.abs(d) < 1e-3) continue;
       const top = at(H, v.x, v.z); if (top === null || v.y < top - 0.8) continue; // (a cliff's face below the top: as it was)
-      v.y += d; v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z); moved[i] = 1; n++;
+      if (S.blur) v.y += (top + d - v.y) * Math.min(1, at(keep, v.x, v.z) * 1.5); else v.y += d; v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z); moved[i] = 1; n++;
     }
     if (!n) continue;
     pos.needsUpdate = true; g.computeBoundingSphere(); g.computeBoundingBox();
@@ -2433,9 +2449,11 @@ function placeWreck(D, sc, draw, col, cm) {
 function addSetExtras(L) {
   const col = LEVEL_SCENES[L.collide || L.mesh], draw = LEVEL_SCENES[L.mesh];
   if (!col || col.userData.extras) return; col.userData.extras = true;
+  if (L.flatten) for (const [x, z, r, mesh] of L.flatten.clear) clearTrees(draw, x, z, r, mesh); // (first: then nothing pins the ground under them when it's smoothed)
   regradeGround(L, draw, col);
   if (L.smoothGround && params.get('smooth') !== 'off') smoothGround(L, draw, col); // (after the roads are levelled, before the trees are planted on it; ?smooth=off: the ground as modelled)
   if (L.groundFromDrawn) groundFromDrawn(L.groundFromDrawn, draw, col);
+  if (L.flatten && L.flatten.smooth && params.get('smooth') !== 'off') smoothGround(Object.assign({}, L, { smoothGround: L.flatten.smooth }), draw, col); // (the ground as drawn and collided with, together)
   const cm = new THREE.MeshBasicMaterial({ visible: false }), wood = toonMat({ color: 0x6b4a2e }), dark = toonMat({ color: 0x3e2a1a });
   const box = (g, m, x0, x1, y0, y1, z0, z1) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); o.castShadow = o.receiveShadow = true; g.add(o); o.updateMatrixWorld(); return o; };
   const both = (x0, x1, y0, y1, z0, z1, m = wood) => { box(col, cm, x0, x1, y0, y1, z0, z1); box(draw, m, x0, x1, y0, y1, z0, z1); };
@@ -2886,7 +2904,7 @@ const FLOOR_NY = 0.64; // surfaces flatter than ~50° are floors; steeper ones a
 function groundAt(x, z, yTop) {
   let best = null; const G = TG;
   tgEach(x, z, x, z, t => {
-    const ny = G.NR[t * 3 + 1]; if ((G.OUT[t] ? ny : Math.abs(ny)) < FLOOR_NY) return;
+    const ny = G.NR[t * 3 + 1]; if ((G.OUT[t] ? ny : Math.abs(ny)) < FLOOR_NY || G.BOTW[t]) return; // (the top of the bots' fence is nobody's floor)
     const y = triYAt(G.T, t * 9, x, z);
     if (y !== null && y <= yTop && (best === null || y > best)) best = y;
   });
@@ -2910,7 +2928,7 @@ function waterAt(x, z) {
 // Land: any surface (even a steep one you'd slide down) below yTop and above the water line; the island's edges are walls
 function onLand(x, z, yTop) {
   let top = null; const G = TG;
-  tgEach(x, z, x, z, t => { const y = triYAt(G.T, t * 9, x, z); if (y !== null && y <= yTop && (top === null || y > top)) top = y; });
+  tgEach(x, z, x, z, t => { if (G.BOTW[t]) return; const y = triYAt(G.T, t * 9, x, z); if (y !== null && y <= yTop && (top === null || y > top)) top = y; });
   return top !== null && top > Math.max(waterAt(x, z) + 0.3, seaLine(x, z) + 0.3);
 }
 const _qa3 = new V3(), _ab3 = new V3(), _ac3 = new V3(), _ap3 = new V3(), _bp3 = new V3(), _cp3 = new V3(), _bc3 = new V3(), _ta = new V3(), _tb = new V3(), _tc = new V3(), _sc = new V3();
