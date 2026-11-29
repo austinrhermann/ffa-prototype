@@ -1089,7 +1089,7 @@ const WALK = [], SPAWNS = [], AMMO_SPOTS = [], STATIC_PICKUPS = [];
 const MAX_NADES = 3;
 let SNOW = null, curLevel = null;
 // Mesh levels (Fortress) collide against the level's triangles (TG) and walk a terrain nav grid (EDGE = open directions per cell)
-let TG = null, MODE = 'ffa', KILL_Y = -8, LV = null;
+let TG = null, MODE = 'ffa', KILL_Y = -8, SEA_DEATH = -1.2, LV = null;
 // The new weapon system (range.js fills it in); declared up here because level setup asks it questions from the start
 const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, mine() {}, mineShot() {}, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group() };
 // Draw mode, the pen and the spray can (art.js fills it in)
@@ -1171,7 +1171,7 @@ function levelBoot() {
 function levelFortress() {
   return {
     mesh: 'Fortress_v5', collide: 'Fortress_v5_col', mode: 'ffa', look: true, teams: true,
-    cs: 3.0, ox: -70, oz: -22, killY: -5, fog: [19.8, 554], hazeY: 30,
+    cs: 3.0, ox: -70, oz: -22, killY: -5, seaDeath: 5, // (seaDeath: out of the map below this many metres over the sea round the island: seaLine) fog: [19.8, 554], hazeY: 30,
     ridges: { c: [0, 70], from: -105, to: 105, rings: [[300, 45, 115], [390, 80, 170], [480, 110, 220]] }, // a far coastline on the sun's side and round the back, for the haze to layer; open sea behind the tower (setRidges)
     far: 700, top: 0, wall: 0, // (the grid's cells are bigger than they were, to take in the new ground to the south: 3 m since the southern lobe, 2.4 before)
     // Where the sun reaches over the play area, for what moves: tools/build_fortress.py (SUN_GRID) writes it with these numbers
@@ -1303,6 +1303,9 @@ function levelFortress() {
     foliageWalk: [[-25.6, -23.2, 24.5, 28.6, 8.6, 11.5]], // (the box reaches a 1.5 m column further each way: solidFoliage)
     // Smooth the hills where people and vehicles got stuck (smoothGround): [x0, x1, z0, z1] of the island inside the coast's cliffs, the steepest slope left (rise per metre),
     // how often earth slides, the most any spot moves (m), how big a drop within 3 m is a cliff to keep, and what stays put: the fort and the bunker's mound
+    // The hill east of the fort and its slope down to the sea (Austin's screenshots, 2026-11-29): the simplified ground stood up to 10 m over the drawn one there, ground
+    // you couldn't see that people stood and drove on. Collided with as drawn (groundFromDrawn)
+    groundFromDrawn: [[4, 44, 10, 50], [8, 22, -8, 10], [-14, 4, 22, 40], [-2, 4, 12, 22]],
     smoothGround: { box: [-62, 76, 8, 124], slope: 0.75, passes: 120, max: 4, cliff: 14, keep: [[-16, 13, -16, 10], [-30, -8, -4, 16]] },
     paintOnly: ['Road_ext', 'M_Rock', 'M_tree_balls001', 'M_Material002', 'M_Material004', 'M_Material005', 'M_Material006', 'M_Material_13'],
     dropCollision: ['Cube037'], // a big empty box in the courtyard (beside the barrel) that people stuck on and shots stopped at
@@ -1350,7 +1353,7 @@ const LEVEL_DEFS = { boot: levelBoot, fortress: levelFortress }; // (boot: only 
 function buildGrid(id) {
   H.fill(SOLID); U.fill(0); STAIR.fill(0); UW.fill(0); OVER.fill(1e9); EDGE.fill(0);
   const L = LEVEL_DEFS[id](); curLevel = id; TOP = L.top; SNOW = L.snow || null; LV = L;
-  MODE = L.mode || 'ffa'; KILL_Y = L.killY !== undefined ? L.killY : -8;
+  MODE = L.mode || 'ffa'; KILL_Y = L.killY !== undefined ? L.killY : -8; SEA_DEATH = L.seaDeath !== undefined ? L.seaDeath : -1.2;
   CS = L.cs || 1; OX = L.ox !== undefined ? L.ox : -32; OZ = L.oz !== undefined ? L.oz : -35;
   if (L.mesh) addSetExtras(L);
   bulbSync(); darkSync();
@@ -2130,6 +2133,27 @@ function smoothGround(L, draw, col) {
     nrm.needsUpdate = true;
   }
 }
+// Where the collision set's simplified ground (Terrain, cut to 20,000 triangles: tools/build_fortress.py) has wandered from the ground as drawn, the drawn
+// ground's own triangles are what's collided with instead (boxes [x0, x1, z0, z1]): the simplified ones whose middles are in a box go, and the drawn ones whose
+// middles are in it come in, as a mesh of their own (Terrain_drawn: the ground, to everything that looks for Terrain)
+function groundFromDrawn(boxes, draw, col) {
+  const src = draw.getObjectByName('M_Material001'), terr = col.getObjectByName('Terrain'); if (!src || !src.isMesh || !terr || !terr.isMesh) return;
+  src.updateMatrixWorld(true); terr.updateMatrixWorld(true);
+  const inBox = (x, z) => boxes.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1), a = new V3(), b = new V3(), c = new V3();
+  const tris = (o, fn) => { const pos = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : pos.count;
+    for (let t = 0; t < n; t += 3) { const i0 = ix ? ix.getX(t) : t, i1 = ix ? ix.getX(t + 1) : t + 1, i2 = ix ? ix.getX(t + 2) : t + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(pos, i1).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(pos, i2).applyMatrix4(o.matrixWorld);
+      fn(inBox((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3), i0, i1, i2); } };
+  const keep = [], gone = []; // (gone: what the simplified triangles taken out covered, [x0, x1, z0, z1] each: drawn ones there come in too, so no hole is left past a box's edge)
+  tris(terr, (inside, i0, i1, i2) => { if (!inside) keep.push(i0, i1, i2); else gone.push([Math.min(a.x, b.x, c.x), Math.max(a.x, b.x, c.x), Math.min(a.z, b.z, c.z), Math.max(a.z, b.z, c.z)]); });
+  terr.geometry.setIndex(keep); terr.geometry.computeBoundingSphere(); terr.geometry.computeBoundingBox();
+  const out = [], S = 4, cells = new Map(), ck = (i, j) => i * 100003 + j; // (the taken-out triangles' boxes, in a 4 m grid)
+  gone.forEach((g, k) => { for (let i = Math.floor(g[0] / S); i <= Math.floor(g[1] / S); i++) for (let j = Math.floor(g[2] / S); j <= Math.floor(g[3] / S); j++) { const q = cells.get(ck(i, j)); if (q) q.push(k); else cells.set(ck(i, j), [k]); } });
+  const under = (x, z) => (cells.get(ck(Math.floor(x / S), Math.floor(z / S))) || []).some(k => { const g = gone[k]; return x >= g[0] - 0.5 && x <= g[1] + 0.5 && z >= g[2] - 0.5 && z <= g[3] + 0.5; });
+  tris(src, inside => { if (inside || under(Math.min(a.x, b.x, c.x), Math.min(a.z, b.z, c.z)) || under(Math.max(a.x, b.x, c.x), Math.max(a.z, b.z, c.z)) || under((a.x + b.x + c.x) / 3, (a.z + b.z + c.z) / 3)) out.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); g.computeVertexNormals();
+  const m = new THREE.Mesh(g, terr.material); m.name = 'Terrain_drawn'; col.add(m); m.updateMatrixWorld(true);
+}
 // Level the old ground along the new roads, and heap the hill over the bunker: the vertices of the ground as drawn and as collided with move (both by the same rule, so
 // they stay together), with the normals of what moved made again. Done once, before the level's triangles are read.
 function regradeGround(L, draw, col) {
@@ -2411,6 +2435,7 @@ function addSetExtras(L) {
   if (!col || col.userData.extras) return; col.userData.extras = true;
   regradeGround(L, draw, col);
   if (L.smoothGround && params.get('smooth') !== 'off') smoothGround(L, draw, col); // (after the roads are levelled, before the trees are planted on it; ?smooth=off: the ground as modelled)
+  if (L.groundFromDrawn) groundFromDrawn(L.groundFromDrawn, draw, col);
   const cm = new THREE.MeshBasicMaterial({ visible: false }), wood = toonMat({ color: 0x6b4a2e }), dark = toonMat({ color: 0x3e2a1a });
   const box = (g, m, x0, x1, y0, y1, z0, z1) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); o.castShadow = o.receiveShadow = true; g.add(o); o.updateMatrixWorld(); return o; };
   const both = (x0, x1, y0, y1, z0, z1, m = wood) => { box(col, cm, x0, x1, y0, y1, z0, z1); box(draw, m, x0, x1, y0, y1, z0, z1); };
@@ -2873,8 +2898,10 @@ function hillAbove(x, y, z) {
   tgEach(x, z, x, z, t => { if (!G.OUT[t]) return; const h = triYAt(G.T, t * 9, x, z); if (h !== null && h > y + 0.2) hit = true; });
   return hit;
 }
-// Out of the map: below the level's floor, or under the sea round the island (off a cliff into it: there's sea bed in places, and nobody comes back from it)
-const fellOut = e => e.pos.y < KILL_Y || (TG && e.pos.y < waterAt(e.pos.x, e.pos.z) - 1.2);
+// Out of the map: below the level's floor, or down near the sea round the island (L.seaDeath metres over it: off a cliff, or down the slope into it. There's sea
+// bed in places, and the shore's last few metres are no way back). Bots' walking map and the island's edge for them (onLand) stop short of it
+const seaLine = (x, z) => waterAt(x, z) + SEA_DEATH;
+const fellOut = e => e.pos.y < KILL_Y || (TG && e.pos.y < seaLine(e.pos.x, e.pos.z));
 function waterAt(x, z) {
   const W2 = TG.water;
   for (let k = 0; k < W2.length; k += 9) { const y = triYAt(W2, k, x, z); if (y !== null) return y; }
@@ -2884,7 +2911,7 @@ function waterAt(x, z) {
 function onLand(x, z, yTop) {
   let top = null; const G = TG;
   tgEach(x, z, x, z, t => { const y = triYAt(G.T, t * 9, x, z); if (y !== null && y <= yTop && (top === null || y > top)) top = y; });
-  return top !== null && top > waterAt(x, z) + 0.3;
+  return top !== null && top > Math.max(waterAt(x, z) + 0.3, seaLine(x, z) + 0.3);
 }
 const _qa3 = new V3(), _ab3 = new V3(), _ac3 = new V3(), _ap3 = new V3(), _bp3 = new V3(), _cp3 = new V3(), _bc3 = new V3(), _ta = new V3(), _tb = new V3(), _tc = new V3(), _sc = new V3();
 // Closest point on triangle abc to p (Ericson, Real-Time Collision Detection 5.1.5)
@@ -3095,7 +3122,7 @@ function buildTerrainNav() {
   for (let r = 0; r < GD; r++) for (let c = 0; c < GW; c++) {
     const x = cx(c), z = cz(r); let top = -Infinity, ny = 0;
     tgEach(x, z, x, z, t => { const y = triYAt(TG.T, t * 9, x, z); if (y !== null && y > top) { top = y; ny = Math.abs(TG.NR[t * 3 + 1]); } });
-    if (top > -Infinity && ny >= 0.7 && top > waterAt(x, z) + 0.3) H[idx(c, r)] = top;
+    if (top > -Infinity && ny >= 0.7 && top > Math.max(waterAt(x, z), seaLine(x, z)) + 0.3) H[idx(c, r)] = top;
   }
   for (let r = 0; r < GD; r++) for (let c = 0; c < GW; c++) {
     const i = idx(c, r); if (!walk0(i)) continue;
@@ -3106,7 +3133,7 @@ function buildTerrainNav() {
       const dist = NB[k][2] * CS, lo = Math.min(H[i], H[j]);
       if (Math.abs(H[j] - H[i]) > dist * MAXS) continue;
       const mx = (cx(c) + cx(nc)) / 2, mz = (cz(r) + cz(nr)) / 2, gm = groundAt(mx, mz, Math.max(H[i], H[j]) + STEP);
-      if (gm === null || gm < lo - dist * 0.5 || gm <= waterAt(mx, mz) + 0.3) continue;
+      if (gm === null || gm < lo - dist * 0.5 || gm <= Math.max(waterAt(mx, mz), seaLine(mx, mz)) + 0.3) continue;
       let ok = true;
       for (const hy of [0.7, 1.5]) { a.set(cx(c), H[i] + hy, cz(r)); b.set(cx(nc), H[j] + hy, cz(nr)); if (!tgClear(a, b)) { ok = false; break; } }
       if (ok) EDGE[i] |= 1 << k;
@@ -5714,7 +5741,7 @@ function* fortNavSteps() {
     for (let top = A.top, k = 0; k < 12; k++) {
       const g = bridgedFloor(x, z, top, GAP2); if (g === null || g < A.bottom) break;
       // pen: extra path cost for ground beside a steep bank (the inside of a road bend cut into a hill: A* cuts the corner onto it and the bot walks into the slope)
-      if (g > waterAt(x, z) + 0.3 && fitsAt(x, g + 0.05, z)) list.push(FN.nodes.push({ x, y: g, z, nb: [], pen: steepPen(x, g, z) }) - 1);
+      if (g > Math.max(waterAt(x, z), seaLine(x, z)) + 0.3 && fitsAt(x, g + 0.05, z)) list.push(FN.nodes.push({ x, y: g, z, nb: [], pen: steepPen(x, g, z) }) - 1);
       top = g - 0.5;
     }
     cells[j * nx + i] = list;
@@ -8654,7 +8681,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=63"></script>
+<script src="vehicles.js?v=64"></script>
 <script src="range.js?v=36"></script>
 <script src="art.js?v=13"></script>
 <script src="headlights.js?v=35"></script>
