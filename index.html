@@ -1309,8 +1309,10 @@ function levelFortress() {
     // The knoll beside the road up to the gate, under the hill east of the fort (Austin's screenshots, 2026-11-29): its cypresses and the dark tree among them
     // [x, z, radius, mesh] (clearTrees) and the green lump east of them (M_Ground001) taken away, and the ground there smoothed (smoothGround: averaged out, then
     // no slope steeper than about 30° left), drawn and collided with alike, so people and vehicles go over it
-    flatten: { clear: [[-4.9, 37.4, 3, 'M_Material002'], [3.2, 38.3, 4, 'M_Material002'], [-13, 30.1, 1.5, 'M_Material002'], [-1.9, 37.5, 3, 'M_tree_balls001'],
-      [-2.9, 39.8, 2, 'M_tree_balls001'], [3.3, 36.8, 3, 'M_tree_balls001'], [7, 32.5, 4.5, 'M_Ground001']],
+    flatten: { clear: [[-4.9, 37.4, 3, 'M_Material002'], [3.5, 37.4, 3, 'M_Material002', [2.7, 39.6]], [-13, 30.1, 1.5, 'M_Material002'], [-13.9, 28.2, 1.8, 'M_Material002'], [-1.9, 37.5, 3, 'M_tree_balls001'],
+      [-2.9, 39.8, 2, 'M_tree_balls001'], [3.3, 36.8, 3, 'M_tree_balls001'], [7, 32.5, 4.5, 'M_Ground001'],
+      // (and the cypress just north of them kept, Austin's #3, 2026-12-01: the one beside it goes, keepAt), and the bushes and dark trees west of the road under the hill
+      [-18.8, 45.6, 3, 'M_Material_13'], [-24.5, 38, 5, 'M_Material005']],
       smooth: { box: [-12, 14, 22, 50], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 7, cliff: 30 } }, // (blur: [cells, passes]: averaged over about 2 m, four times over; then no slope left over 0.6 m a metre, about 30°)
     smoothGround: { box: [-62, 76, 8, 124], slope: 0.75, passes: 120, max: 4, cliff: 14, keep: [[-16, 13, -16, 10], [-30, -8, -4, 16]] },
     paintOnly: ['Road_ext', 'M_Rock', 'M_tree_balls001', 'M_Material002', 'M_Material004', 'M_Material005', 'M_Material006', 'M_Material_13'],
@@ -1380,7 +1382,8 @@ function buildGrid(id) {
   return L;
 }
 // Take away every tree (a connected piece of the tree mesh) with any part within r metres of (cx, cz): trees have no collision, only a picture
-function clearTrees(draw, cx, cz, r, mesh = 'M_tree_balls001') {
+function clearTrees(draw, cx, cz, r, mesh = 'M_tree_balls001', keepAt) { // keepAt [x, z]: a tree beside it to leave, its pieces (those nearer it than cx, cz) kept
+  if (keepAt) return clearTreeBy(draw, cx, cz, r, mesh, keepAt);
   const o = draw.getObjectByName(mesh); if (!o || !o.geometry.index) return;
   draw.updateMatrixWorld(true);
   const pa = o.geometry.attributes.position, ix = o.geometry.index, v = new V3(), par = new Int32Array(pa.count).map((_, i) => i);
@@ -1389,6 +1392,22 @@ function clearTrees(draw, cx, cz, r, mesh = 'M_tree_balls001') {
   const near = new Set();
   for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); if (Math.hypot(v.x - cx, v.z - cz) < r) near.add(find(i)); }
   const keep = []; for (let t = 0; t < ix.count; t += 3) if (!near.has(find(ix.getX(t)))) keep.push(ix.getX(t), ix.getX(t + 1), ix.getX(t + 2));
+  o.geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1));
+}
+function clearTreeBy(draw, cx, cz, r, mesh, keepAt) {
+  const o = draw.getObjectByName(mesh); if (!o || !o.geometry.index) return;
+  draw.updateMatrixWorld(true);
+  const pa = o.geometry.attributes.position, ix = o.geometry.index, v = new V3(), par = new Int32Array(pa.count).map((_, i) => i);
+  const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  for (let t = 0; t < ix.count; t += 3) { const a = find(ix.getX(t)); par[find(ix.getX(t + 1))] = a; par[find(ix.getX(t + 2))] = a; }
+  const box = new Map(), near = new Set();
+  for (let t = 0; t < ix.count; t++) {
+    const i = ix.getX(t), k = find(i); v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld);
+    let b = box.get(k); if (!b) box.set(k, b = [1e9, -1e9, 1e9, -1e9]); b[0] = Math.min(b[0], v.x); b[1] = Math.max(b[1], v.x); b[2] = Math.min(b[2], v.z); b[3] = Math.max(b[3], v.z);
+    if (Math.hypot(v.x - cx, v.z - cz) < r) near.add(k);
+  }
+  const gone = new Set(); for (const k of near) { const b = box.get(k), mx = (b[0] + b[1]) / 2, mz = (b[2] + b[3]) / 2; if (Math.hypot(mx - cx, mz - cz) < Math.hypot(mx - keepAt[0], mz - keepAt[1])) gone.add(k); }
+  const keep = []; for (let t = 0; t < ix.count; t += 3) if (!gone.has(find(ix.getX(t)))) keep.push(ix.getX(t), ix.getX(t + 1), ix.getX(t + 2));
   o.geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(keep), 1));
 }
 // The trees and bushes are only a picture; give each remaining one a collision shape: a squat cone per foliage piece (a flat top would
@@ -2449,7 +2468,7 @@ function placeWreck(D, sc, draw, col, cm) {
 function addSetExtras(L) {
   const col = LEVEL_SCENES[L.collide || L.mesh], draw = LEVEL_SCENES[L.mesh];
   if (!col || col.userData.extras) return; col.userData.extras = true;
-  if (L.flatten) for (const [x, z, r, mesh] of L.flatten.clear) clearTrees(draw, x, z, r, mesh); // (first: then nothing pins the ground under them when it's smoothed)
+  if (L.flatten) for (const [x, z, r, mesh, keepAt] of L.flatten.clear) clearTrees(draw, x, z, r, mesh, keepAt); // (first: then nothing pins the ground under them when it's smoothed)
   regradeGround(L, draw, col);
   if (L.smoothGround && params.get('smooth') !== 'off') smoothGround(L, draw, col); // (after the roads are levelled, before the trees are planted on it; ?smooth=off: the ground as modelled)
   if (L.groundFromDrawn) groundFromDrawn(L.groundFromDrawn, draw, col);
