@@ -569,8 +569,8 @@
   #rslots div.on{background:rgba(0,0,0,.75);border-left-color:#f0874d;color:#fff}
   #rslots div.no{opacity:.4}#rslots div.am{margin-top:4px;font-weight:500}#rslots b{font-weight:700}
   #rslots small{opacity:.6;font-weight:500}
-  #healtin{position:fixed;left:62px;top:1px;width:72px;height:72px;z-index:6;display:none;pointer-events:none}
-  #rhp{position:fixed;left:14px;top:14px;z-index:6;width:46px;height:46px;border-radius:50%;display:none;transition:background-color .15s;pointer-events:none}
+  #healtin{position:fixed;left:184px;top:92px;width:92px;height:92px;z-index:6;display:none;pointer-events:none}
+  #rhp{position:fixed;left:92px;top:92px;z-index:6;width:92px;height:92px;border-radius:50%;display:none;transition:background-color .15s;pointer-events:none}
   body.range-on #hpbar{visibility:hidden}
   #rpanel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:40;background:rgba(18,22,27,.95);color:#e8ece6;font:14px/1.35 system-ui,sans-serif;overflow-y:auto;padding:16px 16px 28px;box-sizing:border-box;display:none;border-left:1px solid #2f3742}
   #rpanel h2{margin:0 0 2px;font-size:20px}#rpanel .sub{color:#9aa5b1;margin:0 0 10px;font-size:13px}
