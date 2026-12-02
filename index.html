@@ -1305,7 +1305,7 @@ function levelFortress() {
     // how often earth slides, the most any spot moves (m), how big a drop within 3 m is a cliff to keep, and what stays put: the fort and the bunker's mound
     // The hill east of the fort and its slope down to the sea (Austin's screenshots, 2026-11-29): the simplified ground stood up to 10 m over the drawn one there, ground
     // you couldn't see that people stood and drove on. Collided with as drawn (groundFromDrawn)
-    groundFromDrawn: [[4, 44, 10, 50], [8, 22, -8, 10], [-14, 4, 22, 40], [-2, 4, 12, 22]],
+    groundFromDrawn: [[4, 44, 10, 50], [8, 22, -8, 10], [-14, 4, 22, 40], [-2, 4, 12, 22], [-40, -6, 22, 52]], // (the last: west of the road under the hill, smoothed: flatten)
     // The knoll beside the road up to the gate, under the hill east of the fort (Austin's screenshots, 2026-11-29): its cypresses and the dark tree among them
     // [x, z, radius, mesh] (clearTrees) and the green lump east of them (M_Ground001) taken away, and the ground there smoothed (smoothGround: averaged out, then
     // no slope steeper than about 30° left), drawn and collided with alike, so people and vehicles go over it
@@ -1313,7 +1313,8 @@ function levelFortress() {
       [-2.9, 39.8, 2, 'M_tree_balls001'], [3.3, 36.8, 3, 'M_tree_balls001'], [7, 32.5, 4.5, 'M_Ground001'],
       // (and the cypress just north of them kept, Austin's #3, 2026-12-01: the one beside it goes, keepAt), and the bushes and dark trees west of the road under the hill
       [-18.8, 45.6, 3, 'M_Material_13'], [-24.5, 38, 5, 'M_Material005']],
-      smooth: { box: [-12, 14, 22, 50], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 7, cliff: 30 } }, // (blur: [cells, passes]: averaged over about 2 m, four times over; then no slope left over 0.6 m a metre, about 30°)
+      smooth: [{ box: [-12, 14, 22, 50], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 7, cliff: 30 },
+        { box: [-40, -6, 22, 52], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 4, cliff: 30, free: ['M_tree_balls001'], flat: 2.6, keep: [[-40, -32, 22, 27]] }] }, // (and where the bushes west of the road were, and the bank at its bend: 2026-12-01) // (blur: [cells, passes]: averaged over about 2 m, four times over; then no slope left over 0.6 m a metre, about 30°)
     smoothGround: { box: [-62, 76, 8, 124], slope: 0.75, passes: 120, max: 4, cliff: 14, keep: [[-16, 13, -16, 10], [-30, -8, -4, 16]] },
     paintOnly: ['Road_ext', 'M_Rock', 'M_tree_balls001', 'M_Material002', 'M_Material004', 'M_Material005', 'M_Material006', 'M_Material_13'],
     dropCollision: ['Cube037'], // a big empty box in the courtyard (beside the barrel) that people stuck on and shots stopped at
@@ -2093,7 +2094,7 @@ function smoothGround(L, draw, col) {
   // what stands on the ground (trees, rocks, anything drawn but the ground and the roads): the ground under it stays as it is, so nothing floats or sinks
   const pin = new Uint8Array(NX * NZ), skip = new Set([...draws, ...grounds]);
   draw.traverse(o => {
-    if (!o.isMesh || skip.has(o) || /^Road/.test(o.name)) return;
+    if (!o.isMesh || skip.has(o) || /^Road/.test(o.name) || (S.free || []).includes(o.name)) return; // (S.free: what's sunk deep enough into the ground not to hold it)
     const pa = o.geometry.attributes.position, ix = o.geometry.index; if (!pa) return;
     const used = ix ? new Uint8Array(pa.count) : null; if (ix) for (let t = 0; t < ix.count; t++) used[ix.getX(t)] = 1; // (only what's still drawn: a tree taken away, clearTrees, leaves its points behind)
     for (let i = 0; i < pa.count; i++) {
@@ -2103,7 +2104,7 @@ function smoothGround(L, draw, col) {
     }
   });
   // where it may change (0 to 1): inside the box, off the fort, the mound, the roads' tops and the mountains, not by a big drop, nor under what stands on it
-  const keep = new Float32Array(NX * NZ), R = L.roads, lines = [...(R ? R.roads : []), ...(L.tracks || [])], flat = (R ? R.flat : 2) + 1.5;
+  const keep = new Float32Array(NX * NZ), R = L.roads, lines = [...(R ? R.roads : []), ...(L.tracks || [])], flat = S.flat ?? (R ? R.flat : 2) + 1.5; // (S.flat: how far from a road's middle the ground's held)
   const segD = (x, z, p, q) => { const dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t); };
   const boxD = (x, z, B) => Math.hypot(Math.max(B[0] - x, 0, x - B[1]), Math.max(B[2] - z, 0, z - B[3])); // (0 inside)
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
@@ -2472,7 +2473,7 @@ function addSetExtras(L) {
   regradeGround(L, draw, col);
   if (L.smoothGround && params.get('smooth') !== 'off') smoothGround(L, draw, col); // (after the roads are levelled, before the trees are planted on it; ?smooth=off: the ground as modelled)
   if (L.groundFromDrawn) groundFromDrawn(L.groundFromDrawn, draw, col);
-  if (L.flatten && L.flatten.smooth && params.get('smooth') !== 'off') smoothGround(Object.assign({}, L, { smoothGround: L.flatten.smooth }), draw, col); // (the ground as drawn and collided with, together)
+  if (L.flatten && L.flatten.smooth && params.get('smooth') !== 'off') for (const sm of [].concat(L.flatten.smooth)) smoothGround(Object.assign({}, L, { smoothGround: sm }), draw, col); // (the ground as drawn and collided with, together)
   const cm = new THREE.MeshBasicMaterial({ visible: false }), wood = toonMat({ color: 0x6b4a2e }), dark = toonMat({ color: 0x3e2a1a });
   const box = (g, m, x0, x1, y0, y1, z0, z1) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); o.castShadow = o.receiveShadow = true; g.add(o); o.updateMatrixWorld(); return o; };
   const both = (x0, x1, y0, y1, z0, z1, m = wood) => { box(col, cm, x0, x1, y0, y1, z0, z1); box(draw, m, x0, x1, y0, y1, z0, z1); };
