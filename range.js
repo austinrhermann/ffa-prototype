@@ -169,7 +169,7 @@
   let mineN = 0;
   function mineMesh(p, n) { // n: the surface's way out (its top points along it)
     const g = new THREE.Group(); g.position.copy(p).addScaledVector(n, 0.005); g.quaternion.setFromUnitVectors(UP, n);
-    if (NADE_MODEL) { const c = NADE_MODEL.clone(true); c.rotation.z = Math.PI / 2; c.position.y = 0.09; g.add(c); }
+    if (NADE_MODEL) { const c = NADE_MODEL.clone(true); c.rotation.z = Math.PI / 2; c.position.set(FBAT_MID, 0.052, 0); g.add(c); } // (the F battery on its side)
     else { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.06, 14), toonMat({ color: 0x3d4a2a })); c.position.y = 0.03; g.add(c); }
     const light = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a1a })); light.position.y = 0.2; g.add(light);
     const hit = new THREE.Mesh(MINE_HIT_GEO, MINE_HIT_MAT); hit.position.y = 0.1; hit.userData.noHole = true; g.add(hit); // what a shot lands on (a little bigger than the mine)
@@ -397,7 +397,6 @@
     if (!has('F')) { outOf('F'); return; }
     hot = { back: cur }; hotPrev = cur; pick(HANDS + 1, true); spend('F');
     cooking = 0; beepT = 0.5; hotMine = false; sPin();
-    hint('hotnade', typeof isTouch !== 'undefined' && isTouch ? 'Let go of Frag to throw' : 'Let go of F to throw. Right-click while holding F to make it a mine: it sticks to the floor, wall or ceiling you look at', 4, 6);
   }
   function cookHot(dt) {
     if (hotMine) return;
@@ -510,7 +509,7 @@
   function itemMesh(sl) {
     if (sl.model && WEAPONS[sl.model] && WEAPONS[sl.model].scene) { const g = centeredClone(WEAPONS[sl.model].scene, WEAPONS[sl.model].yaw); g.scale.setScalar(1.2); return g; }
     const g = new THREE.Group();
-    if (NADE_MODEL) { const c = NADE_MODEL.clone(true); c.scale.setScalar(2.2); c.position.y = -0.15; if (sl.kind === 'mine') c.rotation.z = Math.PI / 2; g.add(c); }
+    if (NADE_MODEL) { const c = NADE_MODEL.clone(true); c.scale.setScalar(2.2); c.position.y = -FBAT_MID * 2.2; if (sl.kind === 'mine') c.rotation.z = Math.PI / 2; g.add(c); }
     else g.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), toonMat({ color: 0x3d4a2a })));
     if (sl.kind === 'mine') { const l = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a1a })); l.position.y = 0.16; g.add(l); }
     return g;
@@ -520,8 +519,19 @@
     const it = { id, pos: pos.clone(), mesh, load, vel: null, armed: true }; items.push(it); return it;
   }
   const fresh = sl => (sl.model ? clipOf(sl) : 0); // a weapon from its spot comes with its clip full
+  // The battery models (D and F), standing on the group's origin; null until they've loaded
+  function batModel(t, k) {
+    const src = t === 'D' ? DBAT_MODEL : t === 'F' ? NADE_MODEL : null; if (!src) return null;
+    const c = src.clone(true); c.scale.setScalar(k); if (t === 'D') c.position.y = 0.03 * k; // (the D battery is centred on itself; the F battery stands on its base)
+    const g = new THREE.Group(); g.add(c); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+  }
   function packMesh(t) {
     const g = new THREE.Group(), m = toonMat({ color: new THREE.Color(COL[t]).getHex() });
+    if (batModel(t, 1)) { // four D batteries side by side, or two F batteries, twice life size so they read from afar
+      const n = t === 'D' ? 4 : 2, gap = t === 'D' ? 0.15 : 0.23;
+      for (let k = 0; k < n; k++) { const b = batModel(t, 2); b.position.x = (k - (n - 1) / 2) * gap; g.add(b); }
+      return g;
+    }
     const len = t === 'R' ? 0.32 : t === 'F' ? 0.36 : 0.26;
     for (let k = 0; k < (t === 'F' || t === 'R' ? 2 : 4); k++) { // the batteries themselves, side by side, standing on the group's origin (it sits on the ground)
       const b = new THREE.Mesh(t === 'R' ? new THREE.CylinderGeometry(0.035, 0.035, len, 10) : new THREE.CylinderGeometry(0.08, 0.08, len, 14), m);
@@ -564,13 +574,9 @@
   // ---------------------------------------------------------------- HUD: the weapon list and the numbers
   const css = document.createElement('style');
   css.textContent = `
-  #rslots{position:fixed;left:14px;top:50%;transform:translateY(-50%);z-index:6;display:none;flex-direction:column;gap:3px;font:600 13px/1.2 system-ui,sans-serif;color:#e8ece6;pointer-events:none}
-  #rslots div{background:rgba(0,0,0,.45);padding:4px 9px;border-radius:3px;border-left:3px solid transparent}
-  #rslots div.on{background:rgba(0,0,0,.75);border-left-color:#f0874d;color:#fff}
-  #rslots div.no{opacity:.4}#rslots div.am{margin-top:4px;font-weight:500}#rslots b{font-weight:700}
-  #rslots small{opacity:.6;font-weight:500}
-  #healtin{position:fixed;z-index:6;display:none;pointer-events:none}
-  #rhp{position:fixed;left:92px;top:92px;z-index:6;width:92px;height:92px;border-radius:50%;display:none;transition:background-color .15s;pointer-events:none}
+  #rhud{position:fixed;right:92px;bottom:92px;z-index:6;display:none;pointer-events:none;image-rendering:pixelated}
+  #healtin{position:fixed;image-rendering:pixelated;z-index:6;display:none;pointer-events:none}
+  #rhp{position:fixed;left:92px;top:92px;z-index:6;width:92px;height:92px;display:none;pointer-events:none;image-rendering:pixelated}
   body.range-on #hpbar{visibility:hidden}
   #rpanel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:40;background:rgba(18,22,27,.95);color:#e8ece6;font:14px/1.35 system-ui,sans-serif;overflow-y:auto;padding:16px 16px 28px;box-sizing:border-box;display:none;border-left:1px solid #2f3742}
   #rpanel h2{margin:0 0 2px;font-size:20px}#rpanel .sub{color:#9aa5b1;margin:0 0 10px;font-size:13px}
@@ -592,14 +598,14 @@
   #rcross i{position:absolute;left:50%;top:50%;width:2px;height:20px;margin:-10px 0 0 -1px;background:#e51c1c;display:none}#rcross i:first-child{transform:rotate(45deg)}#rcross i:last-child{transform:rotate(-45deg)}
   #rcross.kill i{display:block}
   body.range-on .ch{display:none}
-  body.touch #rslots,body.touch #rhp{display:none!important}`;
+  body.touch #rhp,body.touch #rhud{display:none!important}`;
   document.head.append(css);
-  const slotsEl = document.createElement('div'); slotsEl.id = 'rslots';
 
   const panel = document.createElement('div'); panel.id = 'rpanel';
   const cross = document.createElement('div'); cross.id = 'rcross';
-  const hpEl = document.createElement('div'); hpEl.id = 'rhp';
-  document.body.append(slotsEl, panel, hpEl); ($('hud') || document.body).append(cross);
+  const hpEl = document.createElement('canvas'); hpEl.id = 'rhp';
+  const hudEl = document.createElement('canvas'); hudEl.id = 'rhud';
+  document.body.append(panel, hpEl, hudEl); ($('hud') || document.body).append(cross);
   let crossR = 0, crossV = 0, hitT = 0, hitCol = '#fff', killT = 0, crossCss = '';
   cross.innerHTML = '<i></i><i></i>'; // the kill X's two strokes
   // A health circle over each player's head (and over their name when it shows), so you can see who's hurt
@@ -662,23 +668,63 @@
     const arc = Math.min(1.4, list.length * 0.16);
     list.forEach((k, i) => {
       const mat = gearMat[k] || (gearMat[k] = toonMat({ color: new THREE.Color(COL[k]).getHex() }));
-      const m = k === 'F' ? new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), mat) : new THREE.Mesh(new THREE.CylinderGeometry(GEAR_BAT[k][0], GEAR_BAT[k][0], GEAR_BAT[k][1], 10), mat);
+      const model = (k === 'D' || k === 'F') && batModel(k, 0.8); if (model) model.position.y = k === 'F' ? -FBAT_MID * 0.8 : 0; // (hung by its middle)
+      const m = model ? new THREE.Group().add(model) : k === 'F' ? new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), mat) : new THREE.Mesh(new THREE.CylinderGeometry(GEAR_BAT[k][0], GEAR_BAT[k][0], GEAR_BAT[k][1], 10), mat);
       const th = Math.PI + (list.length > 1 ? (i / (list.length - 1) - 0.5) * 2 * arc : 0);
-      m.position.set(Math.sin(th) * 0.2, beltY, Math.cos(th) * 0.2); m.castShadow = true; body.add(m);
+      m.position.set(Math.sin(th) * 0.2, beltY, Math.cos(th) * 0.2); m.rotation.y = th; m.castShadow = true; body.add(m);
     });
     sp.add(holder); r.gear = holder;
   }
   function hitFeedback(head, kill) { if (kill) killT = 0.5; else { hitT = 0.12; hitCol = head ? '#e51c1c' : '#ffcc00'; } }
-  const batsTxt = t => (S.ammo.infinite ? '∞' : bats[t]);
+  // ---------------------------------------------------------------- the HUD: your health top left, your weapons and batteries bottom right
+  // Drawn into small canvases (HUD_PX screen px to a pixel) and blown up without smoothing, so it has a pixel tooth.
+  // Bottom right: your batteries as dots in a 4 × 3 grid, no gaps, right-justified: D (yellow) along the bottom, a second
+  // row of D past 4, the F batteries (red, up to 4) on the row above those. Above the grid, your weapons as white
+  // silhouettes standing up in profile (muzzle up, top to the left): the one in your hands on the left, then the next up.
+  const HUD_PX = 2, DOT = Math.round(92 / 3 / HUD_PX), GRID_W = DOT * 4, GRID_H = DOT * 3, ICON_W = Math.floor(GRID_W / 3), ICON_H = 72, ICON_GAP = 4;
+  const ICON_PPM = ICON_H / 1.25, ICON_ON = '#ffffff', ICON_OFF = '#d9d3c9'; // (pixels a metre: the longest gun, 1.2 m, fits; the others warm grey)
+  hudEl.width = GRID_W; hudEl.height = ICON_H + ICON_GAP + GRID_H; hudEl.style.width = hudEl.width * HUD_PX + 'px'; hudEl.style.height = hudEl.height * HUD_PX + 'px';
+  const hpSize = Math.round(92 / HUD_PX); hpEl.width = hpEl.height = hpSize;
+  // A hard-edged dot (no blending, so the steps show) d pixels across, at x, y
+  function pxDot(cx, x, y, d, col) {
+    cx.fillStyle = col; const r = d / 2;
+    for (let j = 0; j < d; j++) { const dy = j + 0.5 - r, w = Math.sqrt(Math.max(0, r * r - dy * dy)), x0 = Math.round(r - w); if (d - 2 * x0 > 0) cx.fillRect(x + x0, y + j, d - 2 * x0, 1); }
+  }
+  let hpCol = '';
+  function drawHp(col) { if (col === hpCol) return; hpCol = col; const cx = hpEl.getContext('2d'); cx.clearRect(0, 0, hpSize, hpSize); pxDot(cx, 0, 0, hpSize, col); }
+  // Weapon silhouettes: drawn once per gun with its own little renderer (no smoothing), then tinted
+  const icons = {}; let iconR = null;
+  function icon(model) {
+    if (icons[model]) return icons[model];
+    const w = WEAPONS[model]; if (!w || !w.scene) return null;
+    if (!iconR) { iconR = new THREE.WebGLRenderer({ antialias: false, alpha: true, canvas: document.createElement('canvas') }); iconR.setPixelRatio(1); iconR.setSize(ICON_W, ICON_H, false); }
+    const sc = new THREE.Scene(), g = centeredClone(w.scene, w.yaw), white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    g.traverse(o => { if (o.isMesh) o.material = white; }); sc.add(g); g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(g), hw = ICON_W / 2 / ICON_PPM, hh = ICON_H / 2 / ICON_PPM;
+    // Looking at its +x side with the muzzle (-z) up: the top (+y) is on the left. It stands on its back end (max z).
+    const cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 0.01, 20), cy = (bb.min.y + bb.max.y) / 2, cz = bb.max.z - hh;
+    cam.up.set(0, 0, -1); cam.position.set(5, cy, cz); cam.lookAt(0, cy, cz); cam.updateMatrixWorld();
+    iconR.render(sc, cam);
+    const out = {};
+    for (const [k, col] of [['on', ICON_ON], ['off', ICON_OFF]]) {
+      const c = document.createElement('canvas'); c.width = ICON_W; c.height = ICON_H; const cx = c.getContext('2d');
+      cx.drawImage(iconR.domElement, 0, 0); cx.globalCompositeOperation = 'source-in'; cx.fillStyle = col; cx.fillRect(0, 0, ICON_W, ICON_H); out[k] = c;
+    }
+    return (icons[model] = out);
+  }
   let slotsKey = '';
   function drawSlots() {
-    const keyOf = i => (i < HANDS ? i + 1 : i === HANDS ? 'X' : 'F');
-    const hands = [0, 1, 2, 3, 4].map(i => { const s = handSlot(i); return s ? `<div class="${i === cur ? 'on' : canPick(i) ? '' : 'no'}">${keyOf(i)}&nbsp; ${s.kind === 'throw' && i === cur && (hot ? hotMine : mineMode()) ? 'Mine' : s.name}${s.ammo ? ` <small>${s.ammo === 'R' ? 'clips' : s.ammo} ×${batsTxt(s.ammo)}</small>` : ''}</div>` : `<div class="no">${i + 1}&nbsp; —</div>`; });
-    const am = ['D', 'F', ...(bats.R || held.some(h => h && h.ammo === 'R') ? ['R'] : [])].map(t => `<b style="color:${COL[t]}">${t === 'R' ? 'Rifle clips' : t}</b> ${batsTxt(t)}`).join(' · ');
-    const hk = '';;
-    slotsEl.innerHTML = hands.join('') + hk + `<div class="am">${am}</div>`;
+    const cx = hudEl.getContext('2d'), W = hudEl.width, H = hudEl.height; cx.clearRect(0, 0, W, H);
+    // Weapons: the hands with a gun, starting from the one you hold
+    const start = cur < HANDS ? cur : 0, guns = [];
+    for (let k = 0; k < HANDS; k++) { const i = (start + k) % HANDS, h = held[i]; if (h && h.model) guns.push({ model: h.model, on: i === cur }); }
+    const x0 = W - guns.length * ICON_W;
+    guns.forEach((gn, k) => { const ic = icon(gn.model); if (ic) cx.drawImage(gn.on ? ic.on : ic.off, x0 + k * ICON_W, 0); });
+    // Batteries
+    const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0), y0 = H - DOT;
+    const row = (n, r, col) => { for (let k = 0; k < n; k++) pxDot(cx, W - (k + 1) * DOT, y0 - r * DOT, DOT, col); };
+    row(Math.min(4, d), 0, COL.D); row(Math.max(0, d - 4), 1, COL.D); row(f, d > 4 ? 2 : 1, COL.F);
   }
-  drawSlots();
   const fmt = (n, step) => (step >= 1 ? String(Math.round(n)) : step >= 0.1 ? (+n).toFixed(1) : (+n).toFixed(2));
   const plural = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`;
   // How long n shots take from the first to the last, reloading whenever the clip runs out
@@ -898,14 +944,14 @@
     },
     after(dt) {
       const show = live() && (locked || panelOpen) && P.alive;
-      slotsEl.style.display = show && !VEH.noGuns ? 'flex' : 'none'; // (no weapon slots while you drive)
+      hudEl.style.display = show && !VEH.noGuns ? 'block' : 'none'; // (no weapons or batteries while you drive)
       document.body.classList.toggle('range-on', live());
       cross.style.display = show && !VEH.noGuns ? 'block' : 'none'; hpEl.style.display = show ? 'block' : 'none'; // no crosshair while you can't shoot (driving)
       for (const e of ents) { if (e !== P && (e.hpDot || live())) hpDot(e); if (e.rig && (e.rig.gearKey || live())) gear(e); }
       if (!live()) return;
       const lv = Math.ceil(P.health / K() - 1e-6), hf = HEAL_FX.level(LIFE); // (just ate a crab tin: the circle sweeps up to blue)
-      hpEl.style.backgroundColor = hpColour(hf === null ? lv : Math.min(lv, hf));
-      const k = held.map(h => h && h.id).join() + cur + Object.values(bats).join() + S.ammo.infinite + mineMode() + hotMine; if (k !== slotsKey) { slotsKey = k; drawSlots(); }
+      drawHp(hpColour(hf === null ? lv : Math.min(lv, hf)));
+      const k = held.map(h => h && h.id + (h.model && WEAPONS[h.model] && WEAPONS[h.model].scene ? '' : '?')).join() + cur + bats.D + bats.F + S.ammo.infinite; if (k !== slotsKey) { slotsKey = k; drawSlots(); }
       // The crosshair: the spread cone as it lands on screen, which is the same at any distance. Eased, so it breathes.
       const g = slot().kind === 'gun' ? gunOf(slot()) : null;
       const half = g ? spreadNow(g) * 0.005 : 0, h = renderer.domElement.clientHeight || innerHeight;
