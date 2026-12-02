@@ -684,17 +684,20 @@
   // Master Rifle's): a meter 4 cells wide and 1 high, green, going black from the left as you shoot. Your weapons stay put
   // above the tallest that can get (5 cells): silhouettes standing in profile (muzzle up, top to the left), the one in your
   // hands on the left, then the next up.
-  const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_W = GRID / 3, ICON_H = 144, ICON_GAP = 8;
-  const ICON_PPM = ICON_H / 1.25, ICON_ON = '#dad3c9', ICON_OFF = '#496991'; // (pixels a metre: the longest gun, 1.2 m, fits; in your hands off-white, the others grey blue)
-  const HUD_W = GRID, HUD_H = ICON_H + ICON_GAP + DOT * 5; // (4 rows of ammo and the clip meter)
+  // Weapon icons: James's pixel silhouettes (icons/hud_weapons.png: black on white, one per gun from left to right in
+  // SHEET_ORDER, standing on one baseline, 64 px tall), blown up ICON_SCALE times with no smoothing so the pixels stay hard.
+  // ICON_SPACE: sheet pixels between icons. In your hands off-white, the others grey blue.
+  const SHEET_ORDER = ['pistol', 'carbine', 'uzi', 'shotgun', 'rifle', 'bazooka'], SHEET_H = 64, ICON_SCALE = 2, ICON_SPACE = 3;
+  const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_H = SHEET_H * ICON_SCALE, ICON_GAP = 8;
+  const ICON_ON = '#dad3c9', ICON_OFF = '#496991';
+  const HUD_W = Math.ceil(GRID), HUD_H = Math.ceil(ICON_H + ICON_GAP + DOT * 5); // (4 rows of ammo and the clip meter; whole pixels, so the canvas isn't resampled)
   const fitCanvas = (c, w, h) => { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.width = w + 'px'; c.style.height = h + 'px'; const cx = c.getContext('2d'); cx.setTransform(DPR, 0, 0, DPR, 0, 0); return cx; };
   const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, 92, 92);
   const snap = v => Math.round(v * DPR) / DPR, box = (cx, x, y, w, h) => cx.fillRect(snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); // (edges on whole screen pixels: no seams between cells)
   const dot = (cx, x, y, d, col) => { cx.fillStyle = col; cx.beginPath(); cx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); cx.fill(); };
   let hpCol = '';
   function drawHp(col) { if (col === hpCol) return; hpCol = col; hpCx.clearRect(0, 0, 92, 92); dot(hpCx, 0, 0, 92, col); }
-  // Weapon silhouettes: drawn once per gun with their own little renderer, then tinted
-  const icons = {}; let iconR = null;
+  // Smooth silhouettes from the 3D models (the art for the pixel ones came from these: RANGE.silhouette, for exporting)
   function silhouette(model, w, h, ppm, rend) { // the gun white on clear, w × h, standing on its back end
     const W = WEAPONS[model]; if (!W || !W.scene) return null;
     const sc = new THREE.Scene(), g = centeredClone(W.scene, W.yaw), white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
@@ -705,17 +708,29 @@
     cam.up.set(0, 0, -1); cam.position.set(5, cy, cz); cam.lookAt(0, cy, cz); cam.updateMatrixWorld();
     rend.render(sc, cam); return rend.domElement;
   }
-  function icon(model) {
-    if (icons[model]) return icons[model];
-    if (!iconR) { iconR = new THREE.WebGLRenderer({ antialias: true, alpha: true, canvas: document.createElement('canvas') }); iconR.setPixelRatio(DPR); iconR.setSize(ICON_W, ICON_H, false); }
-    const src = silhouette(model, ICON_W, ICON_H, ICON_PPM, iconR); if (!src) return null;
-    const out = {};
-    for (const [k, col] of [['on', ICON_ON], ['off', ICON_OFF]]) {
-      const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const cx = c.getContext('2d');
-      cx.drawImage(src, 0, 0); cx.globalCompositeOperation = 'source-in'; cx.fillStyle = col; cx.fillRect(0, 0, c.width, c.height); out[k] = c;
+  // The pixel icons: the sheet cut where a column has no ink, each piece tinted both ways (icons[model] = { on, off, w })
+  const icons = {}, sheet = new Image();
+  sheet.onload = () => {
+    const w = sheet.width, h = sheet.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+    const sx = c.getContext('2d'); sx.drawImage(sheet, 0, 0); const d = sx.getImageData(0, 0, w, h).data;
+    const ink = (x, y) => { const k = (y * w + x) * 4; return d[k + 3] > 128 && d[k] + d[k + 1] + d[k + 2] < 384; };
+    const runs = []; let from = -1;
+    for (let x = 0; x <= w; x++) {
+      let any = false; if (x < w) for (let y = 0; y < h && !any; y++) any = ink(x, y);
+      if (any && from < 0) from = x; else if (!any && from >= 0) { runs.push([from, x]); from = -1; }
     }
-    return (icons[model] = out);
-  }
+    runs.slice(0, SHEET_ORDER.length).forEach(([x0, x1], i) => {
+      const iw = x1 - x0, out = { w: iw, h };
+      for (const [k, col] of [['on', ICON_ON], ['off', ICON_OFF]]) {
+        const o = document.createElement('canvas'); o.width = iw; o.height = h; const ox = o.getContext('2d'), id = ox.createImageData(iw, h), n = parseInt(col.slice(1), 16);
+        for (let y = 0; y < h; y++) for (let x = 0; x < iw; x++) if (ink(x0 + x, y)) { const q = (y * iw + x) * 4; id.data[q] = n >> 16; id.data[q + 1] = (n >> 8) & 255; id.data[q + 2] = n & 255; id.data[q + 3] = 255; }
+        ox.putImageData(id, 0, 0); out[k] = o;
+      }
+      icons[SHEET_ORDER[i]] = out;
+    });
+    slotsKey = ''; // (draw them now)
+  };
+  sheet.src = 'icons/hud_weapons.png?v=1';
   RANGE.silhouette = silhouette; // (for exporting the art)
   // The clip bar: what's left in the clip of the gun in your hands, its bottom at y
   function drawClip(cx, s, y) { // y: its bottom edge
@@ -729,8 +744,10 @@
     // Weapons: the hands with a gun, starting from the one you hold
     const start = cur < HANDS ? cur : 0, guns = [];
     for (let k = 0; k < HANDS; k++) { const i = (start + k) % HANDS, h = held[i]; if (h && h.model) guns.push({ model: h.model, on: i === cur }); }
-    const x0 = HUD_W - guns.length * ICON_W;
-    guns.forEach((gn, k) => { const ic = icon(gn.model); if (ic) cx.drawImage(gn.on ? ic.on : ic.off, x0 + k * ICON_W, 0, ICON_W, ICON_H); });
+    const shown = guns.filter(gn => icons[gn.model]), k = ICON_SCALE;
+    let x = Math.round(HUD_W - shown.reduce((t, gn) => t + icons[gn.model].w * k, 0) - Math.max(0, shown.length - 1) * ICON_SPACE * k); // (right-justified, on whole pixels)
+    cx.imageSmoothingEnabled = false;
+    for (const gn of shown) { const ic = icons[gn.model]; cx.drawImage(gn.on ? ic.on : ic.off, x, ICON_H - ic.h * k, ic.w * k, ic.h * k); x += (ic.w + ICON_SPACE) * k; }
     // Ammo: the rows that have something in them, stacked from the bottom
     const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
     const r = inf ? (held.some(h => h && h.ammo === 'R') ? 2 : 0) : Math.min(4, bats.R | 0);
@@ -967,7 +984,7 @@
       if (!live()) return;
       const lv = Math.ceil(P.health / K() - 1e-6), hf = HEAL_FX.level(LIFE); // (just ate a crab tin: the circle sweeps up to blue)
       drawHp(hpColour(hf === null ? lv : Math.min(lv, hf)));
-      const k = held.map(h => h && h.id + (h.model && WEAPONS[h.model] && WEAPONS[h.model].scene ? '' : '?')).join() + cur + bats.D + bats.F + bats.R + S.ammo.infinite + '|' + P.ammo; if (k !== slotsKey) { slotsKey = k; drawSlots(); }
+      const k = held.map(h => h && h.id).join() + cur + bats.D + bats.F + bats.R + S.ammo.infinite + '|' + P.ammo; if (k !== slotsKey) { slotsKey = k; drawSlots(); }
       // The crosshair: the spread cone as it lands on screen, which is the same at any distance. Eased, so it breathes.
       const g = slot().kind === 'gun' ? gunOf(slot()) : null;
       const half = g ? spreadNow(g) * 0.005 : 0, h = renderer.domElement.clientHeight || innerHeight;
