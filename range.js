@@ -41,7 +41,7 @@
   // thrown away); the rifle takes a round; a grenade, a mine or an F tube shot takes one F battery.
   const AMMO = { A: 'A battery', D: 'D battery', F: 'F battery', R: 'rifle clip' };
   const AMMOS = { A: 'A batteries', D: 'D batteries', F: 'F batteries', R: 'rifle clips' };
-  const COL = { A: '#e8c33a', D: '#ae8856', F: '#b55953', R: '#ffffff' }; // D and F: the batteries' own colours, from their textures (the yellow and red bands)
+  const COL = { A: '#e8c33a', D: '#ffb703', F: '#d9261c', R: '#ffffff' }; // D: construction-vehicle yellow; F: red
   // Spread is how wide the shots land: spread N covers a circle N × 10 cm across at 10 m (twice that at 20 m).
   // grow: extra spread built up by holding the trigger (all of it after 8 shots in a row); it settles once you let go.
   // aim: aiming down the sights multiplies the spread by this (1: no help). moving: how much of the walk/run/jump spread the gun takes.
@@ -578,6 +578,7 @@
   #healtin{position:fixed;z-index:6;display:none;pointer-events:none}
   #rhp{position:fixed;left:92px;top:92px;z-index:6;width:92px;height:92px;display:none;pointer-events:none}
   body.range-on #hpbar{visibility:hidden}
+  body.range-on:not(.touch) #ammo{display:none} /* (the old clip and grenade count: the bottom-right HUD has them) */
   #rpanel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:40;background:rgba(18,22,27,.95);color:#e8ece6;font:14px/1.35 system-ui,sans-serif;overflow-y:auto;padding:16px 16px 28px;box-sizing:border-box;display:none;border-left:1px solid #2f3742}
   #rpanel h2{margin:0 0 2px;font-size:20px}#rpanel .sub{color:#9aa5b1;margin:0 0 10px;font-size:13px}
   #rpanel details{border-top:1px solid #2f3742;padding:6px 0}
@@ -677,17 +678,19 @@
   }
   function hitFeedback(head, kill) { if (kill) killT = 0.5; else { hitT = 0.12; hitCol = head ? '#e51c1c' : '#ffcc00'; } }
   // ---------------------------------------------------------------- the HUD: your health top left, your weapons and ammo bottom right
-  // Bottom right, 92 px in from the corner: your ammo as a 4 × 4 grid of dots (no gaps, right-justified), from the bottom
-  // up: D batteries (a second row past 4), F batteries, rifle clips (white squares); each row sits right on the one below.
-  // Left of the grid (a dot's width between), the clip in the gun you hold: a battery gun's D battery, white, going black
-  // from the top as you shoot it; the Master Rifle's 5 rounds, going black from the left. Above the grid, your weapons as
-  // white silhouettes standing in profile (muzzle up, top to the left): the one in your hands on the left, then the next up.
+  // Bottom right, 92 px in from the corner: your ammo as a 4 × 4 grid of square cells (no gaps, right-justified), from the
+  // bottom up: D batteries (yellow; a second row past 4), F batteries (red), rifle clips (white); each row sits right on the
+  // one below. Right against the grid's left side, the clip in the gun you hold: a battery gun's D battery (4 cells high),
+  // white, going black from the top as you shoot it; the Master Rifle's clip, a white square 3 cells high, going black in
+  // fifths from the left. Above the grid, your weapons as white silhouettes standing in profile (muzzle up, top to the
+  // left): the one in your hands on the left, then the next up.
   const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_W = GRID / 3, ICON_H = 144, ICON_GAP = 8;
   const ICON_PPM = ICON_H / 1.25, ICON_ON = '#ffffff', ICON_OFF = '#d9d3c9'; // (pixels a metre: the longest gun, 1.2 m, fits; the others warm grey)
-  const RND_W = GRID * 0.17, RND_GAP = RND_W * 0.25, CLIP_W = 5 * RND_W + 4 * RND_GAP; // (the rifle's rounds: the widest clip)
-  const HUD_W = CLIP_W + DOT + GRID, HUD_H = ICON_H + ICON_GAP + GRID;
+  const DBAT_RATIO = 0.567, CLIP_W = Math.max(GRID * DBAT_RATIO, DOT * 3); // (the D battery's width over its height, standing: 6.8 × 12 cm; the rifle's square)
+  const HUD_W = CLIP_W + GRID, HUD_H = ICON_H + ICON_GAP + GRID;
   const fitCanvas = (c, w, h) => { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.width = w + 'px'; c.style.height = h + 'px'; const cx = c.getContext('2d'); cx.setTransform(DPR, 0, 0, DPR, 0, 0); return cx; };
   const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, 92, 92);
+  const snap = v => Math.round(v * DPR) / DPR, box = (cx, x, y, w, h) => cx.fillRect(snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); // (edges on whole screen pixels: no seams between cells)
   const dot = (cx, x, y, d, col) => { cx.fillStyle = col; cx.beginPath(); cx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); cx.fill(); };
   let hpCol = '';
   function drawHp(col) { if (col === hpCol) return; hpCol = col; hpCx.clearRect(0, 0, 92, 92); dot(hpCx, 0, 0, 92, col); }
@@ -717,21 +720,16 @@
   RANGE.silhouette = silhouette; // (for exporting the art)
   // The clip gauge: what's left in the clip of the gun in your hands
   function drawClip(cx, s, gx, y0) { // gx: the grid's left edge; y0: its top
-    if (!s || s.kind !== 'gun') return;
-    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), right = gx - DOT;
-    if (s.ammo === 'R') { // rounds standing in a row, fired from the left
-      for (let k = 0; k < clip; k++) {
-        const x = right - CLIP_W + k * (RND_W + RND_GAP) + (5 - clip) * (RND_W + RND_GAP), r = RND_W / 2, tip = RND_W * 1.3;
-        cx.fillStyle = k < clip - left ? '#000' : '#fff'; cx.beginPath();
-        cx.moveTo(x, y0 + GRID); cx.lineTo(x, y0 + tip); cx.bezierCurveTo(x, y0 + tip * 0.35, x + r * 0.6, y0, x + r, y0); cx.bezierCurveTo(x + r * 1.4, y0, x + RND_W, y0 + tip * 0.35, x + RND_W, y0 + tip);
-        cx.lineTo(x + RND_W, y0 + GRID); cx.closePath(); cx.fill();
-      }
-    } else if (s.ammo === 'D') { // a D battery in profile: white, black from the top as it's used
-      const w = GRID * DBAT_RATIO, x = right - w, empty = clip ? GRID * (1 - left / clip) : GRID;
-      cx.fillStyle = '#fff'; cx.fillRect(x, y0, w, GRID); cx.fillStyle = '#000'; cx.fillRect(x, y0, w, empty);
+    if (!s || s.kind !== 'gun' || (s.ammo !== 'R' && s.ammo !== 'D')) return;
+    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = clip ? 1 - left / clip : 1;
+    if (s.ammo === 'R') { // a square 3 cells high, on the grid's bottom: black from the left as you fire
+      const a = DOT * 3, x = gx - a, y = y0 + GRID - a;
+      cx.fillStyle = '#fff'; box(cx, x, y, a, a); cx.fillStyle = '#000'; box(cx, x, y, a * used, a);
+    } else { // a D battery in profile, as high as the grid: black from the top
+      const w = GRID * DBAT_RATIO, x = gx - w;
+      cx.fillStyle = '#fff'; box(cx, x, y0, w, GRID); cx.fillStyle = '#000'; box(cx, x, y0, w, GRID * used);
     }
   }
-  const DBAT_RATIO = 0.567; // the D battery's width over its height, standing (Dbattery.glb: 6.8 × 12 cm)
   let slotsKey = '';
   function drawSlots() {
     const cx = hudCx; cx.clearRect(0, 0, HUD_W, HUD_H);
@@ -743,12 +741,12 @@
     // Ammo: the rows that have something in them, stacked from the bottom
     const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
     const r = inf ? (held.some(h => h && h.ammo === 'R') ? 4 : 0) : Math.min(4, bats.R | 0), gx = HUD_W - GRID, gy = HUD_H - GRID;
-    const rows = [[Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D], [f, COL.F], [r, COL.R, true]].filter(([n]) => n > 0);
-    rows.forEach(([n, col, square], j) => {
+    const rows = [[Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D], [f, COL.F], [r, COL.R]].filter(([n]) => n > 0);
+    rows.forEach(([n, col], j) => {
       const y = HUD_H - (j + 1) * DOT;
       for (let k = 0; k < n; k++) {
         const x = HUD_W - (k + 1) * DOT;
-        if (square) { const m = DOT * 0.15; cx.fillStyle = col; cx.fillRect(x + m, y + m, DOT - 2 * m, DOT - 2 * m); } else dot(cx, x, y, DOT, col);
+        cx.fillStyle = col; box(cx, x, y, DOT, DOT);
       }
     });
     drawClip(cx, handSlot(cur), gx, gy);
