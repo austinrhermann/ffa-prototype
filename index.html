@@ -4591,23 +4591,26 @@ function unlitTin(m) {
   return c;
 }
 function startHealFx(was) {
-  HEAL_FX.f = RANGE.hpFrac(was); HEAL_FX.t = 0;
+  HEAL_FX.f = RANGE.hpFrac(was); HEAL_FX.t = 0; if (HEAL_FX.view) HEAL_FX.view.frame = -1;
   sCrab(HEAL_FX.f, (1 - HEAL_FX.f) * HEAL_FX_T); // (the slide takes as long as the circle's sweep)
   if (!HEAL_MODEL) return;
   let v = HEAL_FX.view;
   if (!v) { // its own little canvas, right of the health circle
+    // Orthographic, looking down. The closed tin fills a square the size of the health circle, beside it; the canvas
+    // reaches further (up, and out to the sides) only as far as the opened tin's lid sticks out of that square.
+    // reach: how far each tin reaches from the spin axis, and its highest point
+    const reach = m => { let rad = 0, top = 0; const p = new V3(); if (m) { m.updateMatrixWorld(true); m.traverse(o => { if (!o.isMesh) return; const a = o.geometry.attributes.position;
+      for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); rad = Math.max(rad, Math.hypot(p.x, p.z)); top = Math.max(top, p.y); } }); } return { rad, top }; };
+    const c = reach(HEAL_MODEL), o = reach(HEAL_OPEN), tilt = Math.atan2(0.62, 1.4), sn = Math.sin(tilt), cs = Math.cos(tilt);
+    const lo = -c.rad * sn, hi = c.top * cs + c.rad * sn, h = Math.max(c.rad, (hi - lo) / 2), mid = (lo + hi) / 2; // (the closed tin's square: half-size h)
+    const side = Math.max(h, o.rad), up = Math.max(h, o.top * cs + o.rad * sn - mid), px = 92 / (2 * h), W = Math.round(2 * side * px), H = Math.round((h + up) * px);
     const cv = document.createElement('canvas'); cv.id = 'healtin'; document.body.appendChild(cv);
-    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(92, 92, false);
-    // Orthographic, looking down at the same angle as before. Framed to hold either tin all the way round: rad, how far
-    // anything reaches from the spin axis; top, the highest point (the opened lid)
-    let rad = 0, top = 0; const p = new V3();
-    for (const m of [HEAL_MODEL, HEAL_OPEN]) if (m) { m.updateMatrixWorld(true); m.traverse(o => { if (!o.isMesh) return; const a = o.geometry.attributes.position;
-      for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); rad = Math.max(rad, Math.hypot(p.x, p.z)); top = Math.max(top, p.y); } }); }
-    const tilt = Math.atan2(0.62, 1.4), lo = -rad * Math.sin(tilt), hi = top * Math.cos(tilt) + rad * Math.sin(tilt), h = Math.max(rad, (hi - lo) / 2) * 1.04;
-    const cam = new THREE.OrthographicCamera(-h, h, h, -h, 0.01, 10), sc = new THREE.Scene(), spin = new THREE.Group();
-    cam.position.set(0, 3 * Math.sin(tilt), 3 * Math.cos(tilt)); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
-    spin.position.y = -((lo + hi) / 2) / Math.cos(tilt); sc.add(spin); // (the middle of what it shows on the middle of the canvas)
-    v = HEAL_FX.view = { cv, r, sc, cam, spin };
+    cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.style.left = (184 + 46 - W / 2) + 'px'; cv.style.top = (92 + 92 - H) + 'px'; // (its bottom on the circle's)
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(W, H, false);
+    const cam = new THREE.OrthographicCamera(-W / 2 / px, W / 2 / px, H / px - h, -h, 0.01, 10), sc = new THREE.Scene(), spin = new THREE.Group();
+    cam.position.set(0, 3 * sn, 3 * cs); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+    spin.position.y = -mid / cs; sc.add(spin); // (the middle of the closed tin on the middle of the circle's square)
+    v = HEAL_FX.view = { cv, r, sc, cam, spin, frame: -1 };
   }
   if (!HEAL_FX.closed) { HEAL_FX.closed = unlitTin(HEAL_MODEL); v.spin.add(HEAL_FX.closed); }
   if (!HEAL_FX.open && HEAL_OPEN) { HEAL_FX.open = unlitTin(HEAL_OPEN); v.spin.add(HEAL_FX.open); }
@@ -4618,10 +4621,11 @@ function updateHealFx(dt) {
   HEAL_FX.t += dt;
   if (HEAL_FX.t >= HEAL_FX_T || !P.alive) { HEAL_FX.t = -1; if (v) v.cv.style.display = 'none'; return; }
   if (!v || !HEAL_FX.closed) return;
-  const t = HEAL_FX.t, opened = t >= HEAL_FX_T / 2 && HEAL_FX.open;
+  const frame = Math.floor(HEAL_FX.t * 12); // 12 frames a second, like a flipbook
+  if (frame === v.frame) return; v.frame = frame;
+  const t = frame / 12, opened = t >= HEAL_FX_T / 2 && HEAL_FX.open;
   HEAL_FX.closed.visible = !opened; if (HEAL_FX.open) HEAL_FX.open.visible = !!opened;
   v.spin.rotation.y = t / HEAL_FX_T * Math.PI * 4; // two turns
-  v.spin.scale.setScalar(Math.min(1, t / 0.12, (HEAL_FX_T - t) / 0.15)); // a quick pop in and out
   v.cv.style.display = 'block'; v.r.render(v.sc, v.cam);
 }
 // The fort's health pickups (no collision)
@@ -6229,24 +6233,17 @@ function sTone(freqs, step, type = 'square', v = 0.15) {
     o.connect(g); g.connect(master); o.start(t); o.stop(t + step * 1.7);
   });
 }
-// The crab tin: one note slides up to high C from as far below it as you were from full health (red: low C, an octave down),
-// over slide seconds (the circle's sweep), then the victory jingle, whose first note is that high C: C, G down, C, E up
-// (quarter, eighth, eighth, quarter)
+// The crab tin: one note slides up to high C from as far below it as you were from full health (red: low C, an octave
+// down), over slide seconds (the circle's sweep), and rings on that high C as you reach full health
 function sCrab(f, slide) {
-  if (!AC) return; const t0 = AC.currentTime + 0.02, C5 = 523.25, q = 0.3, tj = t0 + slide;
-  if (slide > 0.05) {
-    const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle';
-    o.frequency.setValueAtTime(C5 * Math.pow(2, -(1 - f)), t0); o.frequency.exponentialRampToValueAtTime(C5, tj); // (even steps in pitch: semitones)
-    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.06); g.gain.setValueAtTime(0.16, tj - 0.01); g.gain.linearRampToValueAtTime(0, tj + 0.02);
-    o.connect(g); g.connect(master); o.start(t0); o.stop(tj + 0.03);
+  if (!AC) return; const t0 = AC.currentTime + 0.02, C5 = 523.25, tc = t0 + Math.max(0, slide), end = tc + 0.9;
+  for (const [type, v, mul] of [['triangle', 0.2, 1], ['square', 0.03, 2]]) {
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = type;
+    o.frequency.setValueAtTime(C5 * mul * Math.pow(2, -(1 - f)), t0); if (slide > 0.02) o.frequency.exponentialRampToValueAtTime(C5 * mul, tc); // (even steps in pitch: semitones)
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v * 0.7, t0 + 0.05); g.gain.setValueAtTime(v * 0.7, tc); // the slide
+    g.gain.linearRampToValueAtTime(v, tc + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, end); // high C: full health
+    o.connect(g); g.connect(master); o.start(t0); o.stop(end + 0.02);
   }
-  [[C5, 0, q], [392, q, q / 2], [C5, q * 1.5, q / 2], [659.25, q * 2, q * 1.6]].forEach(([fr, at, len]) => {
-    for (const [type, v, mul] of [['triangle', 0.34, 1], ['square', 0.05, 2]]) {
-      const t = tj + at, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = fr * mul;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(v * 0.6, t + len); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.12);
-      o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.15);
-    }
-  });
 }
 function sKill() { sTone([880, 1320], 0.07, 'square', 0.12); }
 function sLaser(v) {
@@ -7200,7 +7197,7 @@ function loop(now) {
 requestAnimationFrame(loop);
 </script>
 <script src="vehicles.js?v=40"></script>
-<script src="range.js?v=35"></script>
+<script src="range.js?v=36"></script>
 <script src="art.js?v=13"></script>
 <script src="headlights.js?v=5"></script>
 </body>
