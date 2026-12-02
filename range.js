@@ -688,9 +688,10 @@
   // up ICON_SCALE times with no smoothing so the pixels stay hard, and stacked: the one in your hands on top (off-white),
   // then the next up (grey blue). ICON_SPACE: sheet pixels between them; ICON_ROW: the room each gets (the thickest gun).
   const SHEET_ORDER = ['pistol', 'carbine', 'uzi', 'shotgun', 'rifle', 'bazooka'], SHEET_H = 64, ICON_SCALE = 2, ICON_SPACE = 3, ICON_ROW = 15;
-  // Sizes in screen px. DOT: an ammo cell; GAP: the space between weapons (and under the bottom one, to the meter).
-  const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, GAP = ICON_SPACE * ICON_SCALE, ICON_H = 3 * ICON_ROW * ICON_SCALE + 3 * GAP; // (ICON_H: three guns' worth, each with its gap)
-  const ICON_ON = '#dad3c9', ICON_OFF = '#496991', CLIP_ON = '#dad3c9';
+  // Sizes in screen px. DOT: an ammo cell, a quarter of the longest guns, so the ammo grid, the meter and the guns are all one
+  // width (the Pistol and Izu are shorter, lined up on the left); GAP: the space between weapons (and under the bottom one, to the meter).
+  const DPR = Math.min(devicePixelRatio || 1, 2), DOT = SHEET_H * ICON_SCALE / 4, GRID = DOT * 4, GAP = ICON_SPACE * ICON_SCALE, ICON_H = 3 * ICON_ROW * ICON_SCALE + 3 * GAP; // (ICON_H: three guns' worth, each with its gap)
+  const ICON_ON = '#dad3c9', ICON_OFF = '#496991', CLIP_ON = '#42702e';
   const HUD_W = Math.ceil(Math.max(GRID, SHEET_H * ICON_SCALE)), HUD_H = Math.ceil(ICON_H + DOT * 6); // (the clip meter, a row's gap and 4 rows of ammo; whole pixels, so the canvas isn't resampled)
   const fitCanvas = (c, w, h) => { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.width = w + 'px'; c.style.height = h + 'px'; const cx = c.getContext('2d'); cx.setTransform(DPR, 0, 0, DPR, 0, 0); return cx; };
   const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, 92, 92);
@@ -733,7 +734,7 @@
   };
   sheet.src = 'icons/hud_weapons.png?v=1';
   RANGE.silhouette = silhouette; // (for exporting the art)
-  // The clip bar: what's left in the clip of the gun in your hands, its top at y. A battery gun's or the rifle's: off-white,
+  // The clip bar: what's left in the clip of the gun in your hands, its top at y. A battery gun's or the rifle's: green,
   // going black from the left as you shoot. The F tube's: red with an F battery in it, black from the shot until it's loaded again.
   function drawClip(cx, s, y) { // y: its top edge
     if (!s) return;
