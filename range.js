@@ -41,7 +41,7 @@
   // thrown away); the rifle takes a round; a grenade, a mine or an F tube shot takes one F battery.
   const AMMO = { A: 'A battery', D: 'D battery', F: 'F battery', R: 'rifle clip' };
   const AMMOS = { A: 'A batteries', D: 'D batteries', F: 'F batteries', R: 'rifle clips' };
-  const COL = { A: '#e8c33a', D: '#ffb703', F: '#d9261c', R: '#ffffff' }; // D: construction-vehicle yellow; F: red
+  const COL = { A: '#e8c33a', D: '#ffb705', F: '#ca2d26', R: '#dad3c9' }; // James's HUD colours (2026-12-02): D yellow, F red, rifle clips off-white
   // Spread is how wide the shots land: spread N covers a circle N × 10 cm across at 10 m (twice that at 20 m).
   // grow: extra spread built up by holding the trigger (all of it after 8 shots in a row); it settles once you let go.
   // aim: aiming down the sights multiplies the spread by this (1: no help). moving: how much of the walk/run/jump spread the gun takes.
@@ -681,11 +681,11 @@
   // Bottom right, 92 px in from the corner: your ammo as rows of square cells, 4 wide (no gaps, right-justified), from the
   // bottom up: rifle clips (white), F batteries (red), D batteries (yellow; a second row past 4). Empty rows drop out, so
   // the rows always sit on the bottom. Right on top of them, the clip in the gun you hold: a bar 4 cells wide and 2 high
-  // (kelly green for a battery gun's D battery, white for the Master Rifle's clip), going black from the left as you shoot. Your weapons stay put above
-  // the tallest that can get (6 cells): white silhouettes standing in profile (muzzle up, top to the left), the one in your
+  // (green for a battery gun's D battery, off-white for the Master Rifle's clip), going black from the left as you shoot. Your weapons stay put above
+  // the tallest that can get (6 cells): silhouettes standing in profile (muzzle up, top to the left), the one in your
   // hands on the left, then the next up.
   const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_W = GRID / 3, ICON_H = 144, ICON_GAP = 8;
-  const ICON_PPM = ICON_H / 1.25, ICON_ON = '#ffffff', ICON_OFF = '#d9d3c9'; // (pixels a metre: the longest gun, 1.2 m, fits; the others warm grey)
+  const ICON_PPM = ICON_H / 1.25, ICON_ON = '#dad3c9', ICON_OFF = '#496991'; // (pixels a metre: the longest gun, 1.2 m, fits; in your hands off-white, the others grey blue)
   const HUD_W = GRID, HUD_H = ICON_H + ICON_GAP + DOT * 6; // (4 rows of ammo and the clip's 2)
   const fitCanvas = (c, w, h) => { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.width = w + 'px'; c.style.height = h + 'px'; const cx = c.getContext('2d'); cx.setTransform(DPR, 0, 0, DPR, 0, 0); return cx; };
   const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, 92, 92);
@@ -721,7 +721,7 @@
   function drawClip(cx, s, y) {
     if (!s || s.kind !== 'gun' || (s.ammo !== 'R' && s.ammo !== 'D')) return;
     const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = clip ? 1 - left / clip : 1, h = DOT * 2;
-    cx.fillStyle = s.ammo === 'D' ? '#4cbb17' : '#fff'; box(cx, 0, y - h, GRID, h); cx.fillStyle = '#000'; box(cx, 0, y - h, GRID * used, h);
+    cx.fillStyle = s.ammo === 'D' ? '#42702e' : COL.R; box(cx, 0, y - h, GRID, h); cx.fillStyle = '#000'; box(cx, 0, y - h, GRID * used, h);
   }
   let slotsKey = '';
   function drawSlots() {
