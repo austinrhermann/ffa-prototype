@@ -2869,7 +2869,8 @@ function loadModels() {
     w.scene = sc; w.yaw = w.fixedYaw !== undefined ? w.fixedYaw : orientWeapon(sc);
     addReloadParts(w); // (after the yaw: the muzzle end is worked out from the gun as it was)
   })));
-  const extras = parseGLB('Grenade').then(sc => { NADE_MODEL = sc; });
+  const extras = Promise.all([parseGLB('Grenade').then(sc => { NADE_MODEL = sc; }),
+    parseGLB('MidasCrab').then(sc => { HEAL_MODEL = fitHealModel(sc); HEALS.forEach(h => h.objs.forEach(dressHeal)); }).catch(() => {})]); // (no crab: the white boxes stay)
 
   // Sun grids (the fort): the texture for the shaders, the pixels for sunAtCPU
   const sunGrids = Promise.all(Object.values(LEVEL_DEFS).map(f => f().sun).filter(Boolean).map(d => new Promise(res => {
@@ -4539,6 +4540,21 @@ function updatePickups(dt, now) {
 // Health pickups: a health box restores full health, then comes back after a while
 const HEALS = [];
 const HEAL_MAT = toonMat({ color: 0xf2f0ea }), CROSS_MAT = toonMat({ color: 0xc8302f });
+// The pickup is the Midas Crab (models/MidasCrab.glb), sized to the old box's footprint and stood on the ground; a white box with a red cross until it loads
+let HEAL_MODEL = null;
+function fitHealModel(sc) {
+  const bb = new THREE.Box3().setFromObject(sc), sz = bb.getSize(new V3()), k = 0.6 / Math.max(sz.x, sz.z), g = new THREE.Group();
+  sc.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k); sc.scale.setScalar(k); g.add(sc);
+  g.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+  return g;
+}
+function dressHeal(g) { // (re)fills a pickup's group with the crab, or the box before it has loaded
+  g.clear();
+  if (HEAL_MODEL) { g.add(HEAL_MODEL.clone(true)); return; }
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.45), HEAL_MAT);
+  const bar1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.1), CROSS_MAT), bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.34), CROSS_MAT);
+  box.position.y = 0.175; bar1.position.y = bar2.position.y = 0.355; box.castShadow = box.receiveShadow = bar1.receiveShadow = bar2.receiveShadow = true; g.add(box, bar1, bar2);
+}
 function registerHeal(objs, pos) { objs = objs.filter(Boolean); if (objs.length) HEALS.push({ objs, pos, active: true, t: 0 }); }
 function setHeal(h, on) { h.active = on; h.objs.forEach(o => { o.visible = on; }); }
 function updateHeals(dt) {
@@ -4555,20 +4571,18 @@ function updateHeals(dt) {
     }
   }
 }
-// The fort's health boxes (no collision)
+// The fort's health pickups (no collision)
 let propGroup = null;
 function placeProps() {
   if (propGroup) scene.remove(propGroup);
   propGroup = new THREE.Group(); scene.add(propGroup);
   HEALS.length = 0;
-  // Mesh levels (Fortress): white health boxes with a red cross at the level's listed spots
+  // Mesh levels (Fortress): a health pickup (the crab) at each of the level's listed spots
   if (!(LV.gate && LV.gate.doors)) DOORS = null;
   if (!TG) return; // (the boot room has none)
   for (const spot of LV.heals || []) {
-    const p = settle(spot), g = new THREE.Group(), box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.45), HEAL_MAT);
-    const bar1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.02, 0.1), CROSS_MAT), bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.34), CROSS_MAT);
-    bar1.position.y = bar2.position.y = 0.18; box.castShadow = box.receiveShadow = bar1.receiveShadow = bar2.receiveShadow = true; g.add(box, bar1, bar2);
-    g.position.set(p.x, p.y + 0.18, p.z); propGroup.add(g);
+    const p = settle(spot), g = new THREE.Group(); dressHeal(g);
+    g.position.set(p.x, p.y, p.z); propGroup.add(g);
     registerHeal([g], p);
   }
 }
