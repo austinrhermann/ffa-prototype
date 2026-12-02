@@ -685,12 +685,13 @@
   // above the tallest that can get (5 cells): silhouettes standing in profile (muzzle up, top to the left), the one in your
   // hands on the left, then the next up.
   // Weapon icons: James's pixel silhouettes (icons/hud_weapons.png: black on white, one per gun from left to right in
-  // SHEET_ORDER, standing on one baseline, 64 px tall), blown up ICON_SCALE times with no smoothing so the pixels stay hard.
-  // ICON_SPACE: sheet pixels between icons. In your hands off-white, the others grey blue.
-  const SHEET_ORDER = ['pistol', 'carbine', 'uzi', 'shotgun', 'rifle', 'bazooka'], SHEET_H = 64, ICON_SCALE = 2, ICON_SPACE = 3;
-  const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_H = SHEET_H * ICON_SCALE, ICON_GAP = 8;
+  // SHEET_ORDER, standing on one baseline, 64 px tall), turned to lie flat (muzzle right, butts lined up on the left), blown
+  // up ICON_SCALE times with no smoothing so the pixels stay hard, and stacked: the one in your hands on top (off-white),
+  // then the next up (grey blue). ICON_SPACE: sheet pixels between them; ICON_ROW: the room each gets (the thickest gun).
+  const SHEET_ORDER = ['pistol', 'carbine', 'uzi', 'shotgun', 'rifle', 'bazooka'], SHEET_H = 64, ICON_SCALE = 2, ICON_SPACE = 3, ICON_ROW = 15;
+  const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_H = (3 * ICON_ROW + 2 * ICON_SPACE) * ICON_SCALE, ICON_GAP = 8; // (ICON_H: three guns' worth)
   const ICON_ON = '#dad3c9', ICON_OFF = '#496991';
-  const HUD_W = Math.ceil(GRID), HUD_H = Math.ceil(ICON_H + ICON_GAP + DOT * 5); // (4 rows of ammo and the clip meter; whole pixels, so the canvas isn't resampled)
+  const HUD_W = Math.ceil(Math.max(GRID, SHEET_H * ICON_SCALE)), HUD_H = Math.ceil(ICON_H + ICON_GAP + DOT * 5); // (4 rows of ammo and the clip meter; whole pixels, so the canvas isn't resampled)
   const fitCanvas = (c, w, h) => { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.width = w + 'px'; c.style.height = h + 'px'; const cx = c.getContext('2d'); cx.setTransform(DPR, 0, 0, DPR, 0, 0); return cx; };
   const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, 92, 92);
   const snap = v => Math.round(v * DPR) / DPR, box = (cx, x, y, w, h) => cx.fillRect(snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); // (edges on whole screen pixels: no seams between cells)
@@ -708,7 +709,7 @@
     cam.up.set(0, 0, -1); cam.position.set(5, cy, cz); cam.lookAt(0, cy, cz); cam.updateMatrixWorld();
     rend.render(sc, cam); return rend.domElement;
   }
-  // The pixel icons: the sheet cut where a column has no ink, each piece tinted both ways (icons[model] = { on, off, w })
+  // The pixel icons: the sheet cut where a column has no ink, each piece turned flat and tinted both ways (icons[model] = { on, off, w, h })
   const icons = {}, sheet = new Image();
   sheet.onload = () => {
     const w = sheet.width, h = sheet.height, c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -720,10 +721,10 @@
       if (any && from < 0) from = x; else if (!any && from >= 0) { runs.push([from, x]); from = -1; }
     }
     runs.slice(0, SHEET_ORDER.length).forEach(([x0, x1], i) => {
-      const iw = x1 - x0, out = { w: iw, h };
+      const iw = x1 - x0, out = { w: h, h: iw }; // (turned a quarter clockwise: the muzzle, at the top, goes right; the gun's top, on the left, goes up)
       for (const [k, col] of [['on', ICON_ON], ['off', ICON_OFF]]) {
-        const o = document.createElement('canvas'); o.width = iw; o.height = h; const ox = o.getContext('2d'), id = ox.createImageData(iw, h), n = parseInt(col.slice(1), 16);
-        for (let y = 0; y < h; y++) for (let x = 0; x < iw; x++) if (ink(x0 + x, y)) { const q = (y * iw + x) * 4; id.data[q] = n >> 16; id.data[q + 1] = (n >> 8) & 255; id.data[q + 2] = n & 255; id.data[q + 3] = 255; }
+        const o = document.createElement('canvas'); o.width = h; o.height = iw; const ox = o.getContext('2d'), id = ox.createImageData(h, iw), n = parseInt(col.slice(1), 16);
+        for (let y = 0; y < h; y++) for (let x = 0; x < iw; x++) if (ink(x0 + x, y)) { const q = (x * h + (h - 1 - y)) * 4; id.data[q] = n >> 16; id.data[q + 1] = (n >> 8) & 255; id.data[q + 2] = n & 255; id.data[q + 3] = 255; }
         ox.putImageData(id, 0, 0); out[k] = o;
       }
       icons[SHEET_ORDER[i]] = out;
@@ -745,9 +746,8 @@
     const start = cur < HANDS ? cur : 0, guns = [];
     for (let k = 0; k < HANDS; k++) { const i = (start + k) % HANDS, h = held[i]; if (h && h.model) guns.push({ model: h.model, on: i === cur }); }
     const shown = guns.filter(gn => icons[gn.model]), k = ICON_SCALE;
-    let x = Math.round(HUD_W - shown.reduce((t, gn) => t + icons[gn.model].w * k, 0) - Math.max(0, shown.length - 1) * ICON_SPACE * k); // (right-justified, on whole pixels)
-    cx.imageSmoothingEnabled = false;
-    for (const gn of shown) { const ic = icons[gn.model]; cx.drawImage(gn.on ? ic.on : ic.off, x, ICON_H - ic.h * k, ic.w * k, ic.h * k); x += (ic.w + ICON_SPACE) * k; }
+    let y = 0; cx.imageSmoothingEnabled = false; // (left-justified, from the top down)
+    for (const gn of shown) { const ic = icons[gn.model]; cx.drawImage(gn.on ? ic.on : ic.off, 0, y, ic.w * k, ic.h * k); y += (ic.h + ICON_SPACE) * k; }
     // Ammo: the rows that have something in them, stacked from the bottom
     const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
     const r = inf ? (held.some(h => h && h.ammo === 'R') ? 2 : 0) : Math.min(4, bats.R | 0);
