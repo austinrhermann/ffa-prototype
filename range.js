@@ -679,9 +679,9 @@
   function hitFeedback(head, kill) { if (kill) killT = 0.5; else { hitT = 0.12; hitCol = head ? '#e51c1c' : '#ffcc00'; } }
   // ---------------------------------------------------------------- the HUD: your health top left, your weapons and ammo bottom right
   // Bottom right, 92 px in from the corner: your ammo as rows of square cells, 4 wide (no gaps, right-justified), from the
-  // bottom up: rifle clips (white), D batteries (yellow; a second row past 4), F batteries (red). Empty rows drop out, so
-  // the rows always sit on the bottom. Right on top of them, the clip in the gun you hold (a battery gun's or the Master
-  // Rifle's): a bar 4 cells wide and 2 high, white, going black from the left as you shoot it. Your weapons stay put above
+  // bottom up: rifle clips (white), F batteries (red), D batteries (yellow; a second row past 4). Empty rows drop out, so
+  // the rows always sit on the bottom. Right on top of them, the clip in the gun you hold: a bar 4 cells wide and 2 high
+  // (kelly green for a battery gun's D battery, white for the Master Rifle's clip), going black from the left as you shoot. Your weapons stay put above
   // the tallest that can get (6 cells): white silhouettes standing in profile (muzzle up, top to the left), the one in your
   // hands on the left, then the next up.
   const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_W = GRID / 3, ICON_H = 144, ICON_GAP = 8;
@@ -721,7 +721,7 @@
   function drawClip(cx, s, y) {
     if (!s || s.kind !== 'gun' || (s.ammo !== 'R' && s.ammo !== 'D')) return;
     const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = clip ? 1 - left / clip : 1, h = DOT * 2;
-    cx.fillStyle = '#fff'; box(cx, 0, y - h, GRID, h); cx.fillStyle = '#000'; box(cx, 0, y - h, GRID * used, h);
+    cx.fillStyle = s.ammo === 'D' ? '#4cbb17' : '#fff'; box(cx, 0, y - h, GRID, h); cx.fillStyle = '#000'; box(cx, 0, y - h, GRID * used, h);
   }
   let slotsKey = '';
   function drawSlots() {
@@ -734,7 +734,7 @@
     // Ammo: the rows that have something in them, stacked from the bottom
     const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
     const r = inf ? (held.some(h => h && h.ammo === 'R') ? 2 : 0) : Math.min(4, bats.R | 0);
-    const rows = [[r, COL.R], [Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D], [f, COL.F]].filter(([n]) => n > 0);
+    const rows = [[r, COL.R], [f, COL.F], [Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D]].filter(([n]) => n > 0);
     rows.forEach(([n, col], j) => {
       const y = HUD_H - (j + 1) * DOT;
       for (let k = 0; k < n; k++) {
