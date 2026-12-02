@@ -35,8 +35,10 @@
     ['gravity', 'Gravity', 2, 40, 0.5, 'm/s²', 'all', 'Air and crashes'],
     ['airPitch', 'Nose control in the air', 0, 10, 0.1, '', 'all', 'Air and crashes'],
     ['bounce', 'Bounce off walls', 0, 1.5, 0.05, '', 'all', 'Air and crashes'],
+    ['hp', 'Health', 20, 1000, 10, '', 'all', 'Damage'],
   ];
   const HELP = {
+    hp: 'How much damage wrecks it. A Carbine hit does 6, a Battery Gun pellet 5; a grenade or F tube shell does up to 25 to a person and 2.5 times that to a vehicle. It smokes from 60% health, thick and black from a third. Changing it repairs it.',
     steerFall: 'The steering lock fades as you go faster; this is the speed where you get half of it. Max it for full lock at any speed (grip still limits the turn).',
     steerRate: 'How quickly the wheels turn when you press A or D. Higher is twitchier.',
     downforce: 'Extra grip that grows with speed, like a race car\'s wings (0 is none): this many g more at 62 mph, four times as much at 124.',
@@ -54,11 +56,12 @@
   const PRESETS = {
     // Austin's tuning (2026-11-22). It never goes faster than its top speed setting, downhill included (a fixed 42 mph until then).
     // Its wheelbase and wheel size come from the Motorcycle model once that has loaded (setMotorcycleModel).
-    motorcycle: { kind: 'motorcycle', name: 'Motorcycle', color: 0xc9342b, p: { power: 13.5, top: 80, brake: 10, rev: 10, hand: 7, slide: 2.4, steer: 40, steerFall: 210, grip: 10, maxLat: 3.7, mass: 230, wheelbase: 1.5832, track: 0.3, wheelR: 0.3689, spring: 2.4, damp: 0.5, travel: 0.8, lean: 1, gravity: 14, airPitch: 2.2, bounce: 0.1, steerRate: 19, downforce: 0 } },
+    motorcycle: { kind: 'motorcycle', name: 'Motorcycle', color: 0xc9342b, p: { power: 13.5, top: 80, brake: 10, rev: 10, hand: 7, slide: 2.4, steer: 40, steerFall: 210, grip: 10, maxLat: 3.7, mass: 230, wheelbase: 1.5832, track: 0.3, wheelR: 0.3689, spring: 2.4, damp: 0.5, travel: 0.8, lean: 1, gravity: 14, airPitch: 2.2, bounce: 0.1, steerRate: 19, downforce: 0, hp: 120 } },
     // The truck (Austin's tuning, 2026-11-03, on James's jeep): two seats in front, six on benches in the back. Drawn from the Cargo Truck
     // model once it has loaded (setModel), which also sets its wheelbase, track and wheel size; until then built from boxes.
-    truck: { kind: 'truck', name: 'Truck', color: 0x5b6142, p: { power: 6.5, top: 55, brake: 2, rev: 40, hand: 9, slide: 4.3, steer: 34, steerFall: 65, grip: 3, maxLat: 2.75, mass: 4460, wheelbase: 3.0433, track: 1.9286, wheelR: 0.5704, spring: 1.6, damp: 0.6, travel: 0.5, lean: 0, gravity: 14, airPitch: 2.2, bounce: 0.25, steerRate: 9, downforce: 0 } },
+    truck: { kind: 'truck', name: 'Truck', color: 0x5b6142, p: { power: 6.5, top: 55, brake: 2, rev: 40, hand: 9, slide: 4.3, steer: 34, steerFall: 65, grip: 3, maxLat: 2.75, mass: 4460, wheelbase: 3.0433, track: 1.9286, wheelR: 0.5704, spring: 1.6, damp: 0.6, travel: 0.5, lean: 0, gravity: 14, airPitch: 2.2, bounce: 0.25, steerRate: 9, downforce: 0, hp: 480 } },
   };
+  const DEAD_LEAN = 1.32; // a wrecked motorcycle lies on its side
   const LEAN_MAX = 0.85 * 0.7; // the furthest a motorcycle leans in a turn, radians (~34°; 0.85, ~49°, until 2026-11-22: cut by 30%)
   const defaults = key => Object.assign({}, PRESETS[key].kind === 'motorcycle' ? BASE_MOTORCYCLE : BASE_TRUCK, PRESETS[key].p);
 
@@ -219,7 +222,7 @@
   function rebuild(v) {
     if (v.g) scene.remove(v.g);
     v.model = v.shell = v.wreckMesh = null;
-    v.heads = v.tails = v.lens = null; // (a model's lenses, or none for one built from boxes)
+    v.heads = v.tails = v.lens = v.tailLens = v.tailAt = v.dome = v.cabDome = null; // (a model's lenses, or none for one built from boxes)
     Object.assign(v, v.kind === 'motorcycle' ? buildMotorcycle(v) : buildTruck(v));
     v.lamps = lampsOf(v);
     if (!v.occ || v.occ.length !== v.seats.length) v.occ = v.seats.map((_, k) => (v.occ && v.occ[k]) || null); // occ[k]: who's in seat k (0 is the driver's, kept in owner)
@@ -232,7 +235,8 @@
   // points there, how far it reaches, how wide (the cosine of the cone's half angle; fov: the shadow camera's) and its colour.
   // Headlights point ahead and down (LAMP_DIP), so the light lands just in front. The truck's sit on its headlight lenses;
   // the motorcycle's one is on its model's lens. Tail lights are only the truck's brake-light lenses (lampGlow), no beam.
-  const LAMP_DIP = { truck: 0.42, motorcycle: 0.3 }, HEAD_COL = new V3(1.5, 1.45, 1.3);
+  // Each beam is a wide oval (LAMP_ASP: how many times wider than tall; round cones until 2026-11-23)
+  const LAMP_DIP = { truck: 0.42, motorcycle: 0.3 }, LAMP_ASP = { truck: 2, motorcycle: 1.8 }, HEAD_COL = new V3(1.5, 1.45, 1.3);
   // The middle and the front (or back) of some meshes' vertices, in o's frame: per side (x < 0 and x > 0) or all together
   function lensSpots(meshes, o, split, front) {
     const inv = new THREE.Matrix4().copy(o.matrixWorld).invert(), v = new V3(), out = split ? [[], []] : [[]];
@@ -250,13 +254,10 @@
     v.g.updateMatrixWorld(true);
     const M = new THREE.Matrix4().copy(o.matrixWorld).invert().multiply(v.g.matrixWorld);
     const dip = LAMP_DIP[v.kind], ahead = new V3(0, -Math.sin(dip), Math.cos(dip)).transformDirection(M);
-    const head = p => ({ o, p, d: ahead.clone(), far: moto ? 30 : 40, cone: 0.92, fov: 46, col: HEAD_COL });
-    if (v.heads && v.heads.length) { // the truck, from its model's lenses
-      const out = lensSpots(v.heads, o, true, true).map(head);
-      return out;
-    }
-    let at;
-    if (v.model && v.kind === 'truck') at = [[0.62, 1.76, 3.6], [-0.62, 1.76, 3.6]];
+    const head = p => ({ o, p, d: ahead.clone(), far: moto ? 30 : 40, cone: 0.92, fov: 46, asp: LAMP_ASP[v.kind] || 1, col: HEAD_COL });
+    let at, lamps = null;
+    if (v.heads && v.heads.length) lamps = lensSpots(v.heads, o, true, true).map(head); // the truck, from its model's lenses
+    else if (v.model && v.kind === 'truck') at = [[0.62, 1.76, 3.6], [-0.62, 1.76, 3.6]];
     else if (moto && MODELS[v.key] && MODELS[v.key].motorcycle) at = [[0, 1.085, 0.655]]; // the middle of the model's headlight lens
     else if (moto) at = [[0, v.p.wheelR + 0.5, v.p.wheelbase / 2 + 0.2]];
     else {
@@ -265,23 +266,36 @@
       if (b.isEmpty()) return [];
       at = [1, -1].map(sd => [sd * (b.max.x - b.min.x) * 0.3, b.min.y + (b.max.y - b.min.y) * 0.3, b.max.z + 0.05]);
     }
-    const lamps = at.map(a => head(new V3(a[0], a[1], a[2]).applyMatrix4(M)));
+    if (!lamps) lamps = at.map(a => head(new V3(a[0], a[1], a[2]).applyMatrix4(M)));
     if (moto) { // the motorcycle's lens: a disc over the model's own, which glows at night
       const lens = new THREE.Mesh(new THREE.CircleGeometry(0.072, 20), new THREE.MeshBasicMaterial({ color: 0x5a5648, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
       lens.position.copy(lamps[0].p); lens.lookAt(lens.position.clone().add(new V3(0, 0, 1).transformDirection(M))); o.add(lens);
       v.lens = lens;
     }
+    if (moto && MODELS[v.key] && MODELS[v.key].motorcycle) { // a tail light on the tip of the back mudguard (the model has none): red, dim with the headlights, bright on the brakes
+      v.body.updateMatrixWorld(true);
+      const Mb = new THREE.Matrix4().copy(v.body.matrixWorld).invert().multiply(v.g.matrixWorld), tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.05, 0.03), new THREE.MeshBasicMaterial({ color: TAIL_OFF }));
+      tail.position.set(0, 0.94, -1.315).applyMatrix4(Mb); v.body.add(tail); v.tailLens = tail;
+    }
+    if (v.tails && v.tails.length) v.tailAt = lensSpots(v.tails, v.body, false, false)[0]; // the truck's brake lights: the middle of the two, just behind them (their glow)
+    if (v.model && v.kind === 'truck') { // a dome light under the container's roof, on with the headlights, that lights the back
+      const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.05, 14), new THREE.MeshBasicMaterial({ color: DOME_OFF }));
+      dome.position.set(0, 3.615, -1.2); v.body.add(dome); v.dome = dome;
+      const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.03, 12), new THREE.MeshBasicMaterial({ color: DOME_OFF })); // and a small dim one on the cab's ceiling, between the two seats
+      cab.position.set(0, 2.785, 1.55); v.body.add(cab); v.cabDome = cab;
+    }
     return lamps;
   }
-  // The lit ones, in the world: [{ o: where, d: which way, far, cone, fov, col, v: the vehicle }]. They're on while someone
-  // drives
+  // The lit ones, in the world: [{ o: where, d: which way, far, cone, fov, asp, col, v: the vehicle }]. They're on while the headlights are (lightsOn: L at the
+  // wheel; they come on by themselves when you get in at dusk or night, unless someone has switched them, and they stay as they are when you get out; until
+  // 2026-11-23 they were on only while someone drove)
   function lampBeams() {
     const out = [];
     for (const v of list) {
-      if (v.dead || !v.lamps || !v.owner) continue;
+      if (v.dead || !v.lamps || !v.lightsOn) continue;
       for (const l of v.lamps) {
         l.o.updateWorldMatrix(true, false);
-        out.push({ o: l.p.clone().applyMatrix4(l.o.matrixWorld), d: l.d.clone().transformDirection(l.o.matrixWorld), far: l.far, cone: l.cone, fov: l.fov, col: l.col, v });
+        out.push({ o: l.p.clone().applyMatrix4(l.o.matrixWorld), d: l.d.clone().transformDirection(l.o.matrixWorld), far: l.far, cone: l.cone, fov: l.fov, asp: l.asp, col: l.col, v });
       }
     }
     return out;
@@ -289,20 +303,129 @@
   // The lenses: headlights glow white when they're on; the brake lights glow red only while braking, day or night: for
   // the driver, the whole time S (back) or Space is held; everyone else gets the driver's word (brakeOn, in the vehicle's
   // network state)
-  const _lampOn = new THREE.Color(0xfff2c8), _tailOn = new THREE.Color(0xff1a10), _off = new THREE.Color(0x000000);
+  const _lampOn = new THREE.Color(0xfff2c8), _tailOn = new THREE.Color(0xff1a10), _tailDim = new THREE.Color(0x5a0a06), _off = new THREE.Color(0x000000);
+  const TAIL_OFF = 0x3a1210, TAIL_DIM = 0x8a1a12, TAIL_ON = 0xff3020, DOME_OFF = 0x5a5650, DOME_ON = 0xfff0c8, CAB_ON = 0xd8c8a0;
   function lampGlow(v) {
-    const lit = !v.dead && !!v.owner && nightOn();
+    const lit = !v.dead && !!v.lightsOn; // (day or night, since 2026-11-24)
     if (v === cur) { const inp = input(); v.brakeOn = inp.hand || inp.thr < 0; }
     else v.brakeOn = !!v.owner && !!v.netBrake;
     for (const m of v.heads || []) m.material.emissive.copy(lit ? _lampOn : _off);
-    for (const m of v.tails || []) m.material.emissive.copy(v.brakeOn ? _tailOn : _off);
+    for (const m of v.tails || []) m.material.emissive.copy(v.brakeOn ? _tailOn : lit ? _tailDim : _off); // (dim with the headlights on, like the motorcycle's)
     if (v.lens) v.lens.material.color.setHex(lit ? 0xfff6d8 : 0x5a5648);
+    if (v.tailLens) v.tailLens.material.color.setHex(v.brakeOn ? TAIL_ON : lit ? TAIL_DIM : TAIL_OFF);
+    if (v.dome) v.dome.material.color.setHex(lit ? DOME_ON : DOME_OFF);
+    if (v.cabDome) v.cabDome.material.color.setHex(lit ? CAB_ON : DOME_OFF);
   }
+  // Their glows (index.html's GLOW): the dome light fills the truck's back with warm light, and a dim one lights the cab; the brake lights (the motorcycle's and the truck's) throw red on the ground
+  // behind (a little with only the headlights on). Stronger at night, faint by day
+  const _gp = new V3();
+  GLOW_SRC.push(() => {
+    const out = [], k = nightOn() ? 1 : 0.3;
+    for (const v of list) {
+      if (v.dead) continue;
+      if (v.cabDome && v.lightsOn) out.push({ p: v.cabDome.getWorldPosition(new V3()).add(_gp.set(0, -0.2, 0)), c: new V3(1, 0.84, 0.6).multiplyScalar(0.7 * k), r: 1.8 }); // (dim: just enough to see the dash and your hands by)
+      if (v.dome && v.lightsOn) out.push({ p: v.dome.getWorldPosition(new V3()).add(_gp.set(0, -0.35, 0)), c: new V3(1, 0.82, 0.55).multiplyScalar(1.5 * k), r: 3.4 });
+      if (v.tailLens && (v.brakeOn || v.lightsOn)) {
+        const p = v.tailLens.getWorldPosition(new V3()).add(_gp.set(-Math.sin(v.yaw) * 0.3, 0, -Math.cos(v.yaw) * 0.3));
+        out.push({ p, c: new V3(1, 0.06, 0.04).multiplyScalar((v.brakeOn ? 1.1 : 0.3) * k), r: 3 });
+      }
+      if (v.tailAt && (v.brakeOn || v.lightsOn)) { // the truck's, the same, wider for its two lamps
+        const p = v.tailAt.clone().applyMatrix4(v.body.matrixWorld).add(_gp.set(-Math.sin(v.yaw) * 0.3, 0, -Math.cos(v.yaw) * 0.3));
+        out.push({ p, c: new V3(1, 0.06, 0.04).multiplyScalar((v.brakeOn ? 1.3 : 0.35) * k), r: 3.8 });
+      }
+    }
+    return out;
+  });
+
+  // L at the wheel: the headlights on or off (they stay that way when you get out)
+  function toggleLights() { const v = cur; if (!v) return; v.lightsOn = !v.lightsOn; v.lightsSet = true; note(`Headlights ${v.lightsOn ? 'on' : 'off'}`, 1); }
 
   // Wrecked: a model swaps to its wreck (burnt darker, on its own wheels); anything else just goes dark
   function darken(v) {
     if (v.wreckMesh) { v.shell.visible = false; v.wreckMesh.visible = true; v.steerWheel.parent.visible = false; v.wheels.forEach(w => { w.piv.visible = false; }); }
-    (v.wreckMesh || v.g).traverse(o => { if (o.isMesh && o.material.color && !o.userData.dark) { o.material = o.material.clone(); o.material.color.multiplyScalar(v.wreckMesh ? 0.55 : 0.25); o.userData.dark = true; } });
+    if (v.kind === 'motorcycle' && v.wheels[0]) v.wheels[0].piv.visible = false; // its front wheel blew off (blowWheel)
+    (v.wreckMesh || v.g).traverse(o => { if (o.isMesh && o.material.color && !o.userData.dark) { o.material = o.material.clone(); o.material.color.multiplyScalar(v.wreckMesh ? 0.55 : v.kind === 'motorcycle' ? 0.4 : 0.25); o.userData.dark = true; } });
+  }
+
+  // ---------------------------------------------------------------- damage (Austin, 2026-11-26): each vehicle has health (p.hp, in the same units as people's), that
+  // shots into its body (armorRay: the truck's armour, the motorcycle's frame) and blasts (BLAST_K times what a person would take) wear down. The host keeps the count; a
+  // guest's hits go to it ('vdmg'), and everyone learns how hurt each one is from the host's vehicle state (status: dmg). It smokes from 60% health, thick and black from a
+  // third; at nothing it blows up (as big a blast as a grenade's, which hurts whoever's near, aboard or not; anyone aboard bails out) and is wrecked: the truck swaps to
+  // its wreck, the motorcycle's front wheel flies off and it falls on its side. A wreck smoulders, and stays a wreck till the round starts again (onLevel: the lot again)
+  const BLAST_K = 2.5, SMOKE_AT = 0.4, BLACK_AT = 0.67; // (smoke from 60% health, thick and black from a third)
+  const hurt = v => (v.dead ? 1 : NET.role === 'guest' ? v.netDmg || 0 : Math.max(0, Math.min(1, 1 - v.hp / v.p.hp))); // 0 whole .. 1 wrecked
+  function damageV(v, d, by) { // by: whoever did it (the wreck's blast is theirs)
+    if (!v || v.dead || !(d > 0) || matchOver) return;
+    if (NET.role === 'guest') { if (NET.conn && NET.conn.open) NET.conn.send({ t: 'vdmg', i: v.i, d: Math.round(d * 100) / 100 }); return; }
+    if (by) v.lastBy = by;
+    v.hp -= d; if (v.hp <= 0) { v.hp = 0; VEH.wreck(v); }
+  }
+  // A blast at o: how far it is to the nearest of the body's boxes, and the damage at that distance (dmgAt, what a person there would take) times BLAST_K
+  const _bo2 = new V3();
+  function blastV(o, dmgAt, by) {
+    for (const v of list) {
+      if (v.dead || !v.armInv) continue;
+      _bo2.copy(o).applyMatrix4(v.armInv); let gap = Infinity;
+      for (const b of armorOf(v) || [[-0.5, 0.5, 0, 1.2, -1, 1]]) gap = Math.min(gap, Math.hypot(Math.max(0, b[0] - _bo2.x, _bo2.x - b[1]), Math.max(0, b[2] - _bo2.y, _bo2.y - b[3]), Math.max(0, b[4] - _bo2.z, _bo2.z - b[5])));
+      const d = dmgAt(gap); if (d > 0) damageV(v, d * BLAST_K, by);
+    }
+  }
+  // Where the engine is, in the body's frame (the smoke comes from there, and the blast)
+  const engineAt = v => (v.kind === 'motorcycle' ? new V3(0, 0.7, 0.15) : v.model ? new V3(0, 2.45, 2.6) : new V3(0, 0.9, v.p.wheelbase / 2));
+  const engineWorld = v => { if (!v.armM) bodyMatrix(v); return engineAt(v).applyMatrix4(v.armM); };
+  function wreckFx(v) {
+    const p = engineWorld(v);
+    if (NET.role !== 'guest') RANGE.boom(p, v.lastBy || null, 'wreck'); // a grenade's blast (its flash, its sound and its damage, to people and vehicles near; guests see it from the host)
+    for (let i = 0; i < 6; i++) _puff(GUN_FX.shotgun.flash.tex, p.clone().add(new V3((Math.random() - 0.5) * 1.2, Math.random() * 0.8, (Math.random() - 0.5) * 1.2)), 1.2 + Math.random(), 0.3, { flash: true, additive: true });
+    if (simulated(v)) v.vy = (v.vy || 0) + (v.kind === 'motorcycle' ? 2.5 : 1.5); // it jumps a little
+    v.smokeDeadT = 0;
+    if (v.kind === 'motorcycle') blowWheel(v);
+  }
+  // The motorcycle's front wheel, off and away: forward and up, spinning, bouncing on the ground until it lies flat
+  function blowWheel(v) {
+    const w = v.wheels[0]; if (!w) return; dropWheel(v);
+    w.spin.updateWorldMatrix(true, false);
+    const g = new THREE.Group(), c = w.spin.clone(); g.add(c); c.position.set(0, 0, 0); c.quaternion.identity();
+    w.spin.getWorldPosition(g.position); w.spin.getWorldQuaternion(g.quaternion); c.scale.copy(w.spin.getWorldScale(new V3()));
+    c.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.45); o.castShadow = true; } });
+    scene.add(g); w.piv.visible = false;
+    const [fx, fz] = fwdOfYaw(v.yaw), side = Math.random() < 0.5 ? -1 : 1;
+    v.loose = { g, vel: new V3(fx * 3 + fz * side * 1.5, 5 + Math.random() * 2, fz * 3 - fx * side * 1.5), spin: new V3(8 + Math.random() * 6, Math.random() * 4, Math.random() * 3), r: v.p.wheelR, rest: false };
+  }
+  function dropWheel(v) { if (v.loose) { scene.remove(v.loose.g); v.loose = null; } }
+  function wheelTick(v, dt) { // (it bounces off walls and floors like a grenade: small steps, one axis at a time)
+    const L = v.loose; if (!L || L.rest) return;
+    const P0 = L.g.position, sub = Math.max(1, Math.ceil(L.vel.length() * dt / 0.1)), h = dt / sub, rr = Math.min(0.3, L.r * 0.6);
+    for (let k = 0; k < sub; k++) {
+      L.vel.y -= 14 * h;
+      for (const ax of ['x', 'y', 'z']) {
+        const q = P0.clone(); q[ax] += L.vel[ax] * h;
+        if (!solidPt(q.x, q.y, q.z, rr)) { P0[ax] = q[ax]; continue; }
+        if (ax === 'y' && L.vel.y < 0 && Math.abs(L.vel.y) < 2 && Math.hypot(L.vel.x, L.vel.z) < 0.8) { // down and slow: it falls flat (its axle upright)
+          L.rest = true; const g = groundAt(P0.x, P0.z, P0.y + 0.3); L.g.rotation.set(0, L.g.rotation.y, Math.PI / 2, 'YXZ'); P0.y = (g === null ? P0.y - rr : g) + 0.09; return;
+        }
+        L.vel[ax] *= -0.35; for (const o of ['x', 'y', 'z']) if (o !== ax) L.vel[o] *= 0.7; L.spin.multiplyScalar(0.6);
+      }
+    }
+    L.g.rotation.x += L.spin.x * dt; L.g.rotation.y += L.spin.y * dt; L.g.rotation.z += L.spin.z * dt;
+    if (P0.y < KILL_Y) dropWheel(v);
+  }
+  // Smoke off a hurt vehicle's engine (and a wreck's, thick for a while, then a wisp)
+  function smokeTick(v, dt) {
+    const h = hurt(v); if (h < SMOKE_AT) return;
+    if (v.dead) v.smokeDeadT = (v.smokeDeadT || 0) + dt;
+    const heavy = h >= BLACK_AT, every = v.dead ? (v.smokeDeadT < 25 ? 0.05 : 0.3) : heavy ? 0.06 : 0.12;
+    if ((v.dmgSmokeT = (v.dmgSmokeT || 0) - dt) > 0) return; v.dmgSmokeT = every;
+    const tex = GUN_FX.shotgun && GUN_FX.shotgun.smoke.tex; if (!tex) return;
+    const p = engineWorld(v), dark = v.dead || heavy;
+    _puff(tex, p.add(new V3((Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3)), (dark ? 1.1 : 0.8) + Math.random() * 0.4, (dark ? 3.4 : 2.4) + Math.random() * 0.8,
+      { color: dark ? 0x1e1c1b : 0xa8a6a2, grow: dark ? 3.6 : 2.6, rise: dark ? 2 : 1.4, opacity: dark ? 0.85 : 0.6, spin: 0.8, vel: new V3((Math.random() - 0.5) * 0.4, 0.9, (Math.random() - 0.5) * 0.4) });
+  }
+  // Back as good as new, where it started the round (a guest, when the host's vehicles say so)
+  function revive(v) {
+    if (v === cur) leave(true); if (v === ride) unride(true);
+    v.dead = false; v.hp = v.p.hp; v.netDmg = 0; v.smokeDeadT = 0; v.lastBy = null; dropWheel(v); v.occ = v.occ.map(() => null); v.owner = null; v.net = null;
+    rebuild(v); if (NET.role !== 'guest') respawn(v);
   }
 
   // ---------------------------------------------------------------- armour: the parts of a body bullets and eyes can't get through
@@ -319,18 +442,21 @@
     [-1.17, 1.17, 3.64, 3.72, -3.31, 0.87], [-1.17, 1.17, 1.47, 3.72, 0.79, 0.87], // its roof and front wall
     [-1.14, 1.14, 0.6, 1.6, -3.17, 2.64], // the chassis and the container's floor
   ];
+  // The motorcycle: one box round its frame, tank and engine, below the saddle (a rider above it is shot as a rider)
+  const MOTO_ARMOR = [[-0.22, 0.22, 0.3, 0.95, -1.0, 0.95]];
+  const armorOf = v => (v.model && v.kind === 'truck' ? TRUCK_ARMOR : v.kind === 'motorcycle' ? MOTO_ARMOR : null);
   const _ai = new THREE.Matrix4(), _ao = new V3(), _ad = new V3(), _an = new V3();
   // First armour along a ray within far: { t, n (the face's normal, world), v }, or null. A box the ray starts inside doesn't
   // count, so whoever sits in a seat shoots (and sees) out through the windows, and the open back.
   function armorRay(o, d, far) {
     let best = null;
     for (const v of list) {
-      if (!v.model || v.layout !== 'truck') continue;
+      const boxes = armorOf(v); if (!boxes) continue; // (v.layout until 337b2e1 renamed it: since then nothing stopped at a truck's walls)
       const cx = v.pos.x - o.x, cy = v.pos.y + 2 - o.y, cz = v.pos.z - o.z, along = cx * d.x + cy * d.y + cz * d.z; // skip it unless the ray passes within 4.5 m of its middle
       if (along < -4.5 || along > far + 4.5 || cx * cx + cy * cy + cz * cz - along * along > 20.25) continue;
       if (!v.armM) continue; _ai.copy(v.armInv);
       _ao.copy(o).applyMatrix4(_ai); _ad.copy(d).transformDirection(_ai);
-      for (const b of TRUCK_ARMOR) {
+      for (const b of boxes) {
         let t0 = -Infinity, t1 = Infinity, ax = -1, inside = true;
         for (let a = 0; a < 3; a++) {
           const oa = a === 0 ? _ao.x : a === 1 ? _ao.y : _ao.z, da = a === 0 ? _ad.x : a === 1 ? _ad.y : _ad.z, lo = b[a * 2], hi = b[a * 2 + 1];
@@ -361,13 +487,13 @@
     const pr = PRESETS[key];
     const v = { i: list.length, key, kind: pr.kind, name: pr.name, color: pr.color, p: defaults(key), home: [x, z, yaw], pos: new V3(), vel: new V3(), yaw, pitch: 0, roll: 0, lean: 0, vy: 0,
       pitchRate: 0, steer: 0, spin: 0, onGround: true, owner: null, net: null, dead: false, susp: { h: 0, hv: 0, p: 0, pv: 0, r: 0, rv: 0 }, prevV: new V3(), prevYaw: yaw, speed: 0, slip: 0 };
-    list.push(v); rebuild(v); place(v); return v;
+    v.hp = v.p.hp; list.push(v); rebuild(v); place(v); return v;
   }
-  function clearAll() { for (const v of list) scene.remove(v.g); list.length = 0; if (cur) soundStop(); cur = null; ride = null; setTune(false); }
+  function clearAll() { for (const v of list) { scene.remove(v.g); dropWheel(v); } list.length = 0; if (cur) soundStop(); cur = null; ride = null; setTune(false); }
   function spawnLot(lot) { clearAll(); for (const [key, x, z, yaw] of lot) make(key, x, z, yaw); }
   // Take vehicles out: anyone in them gets out first; the rest keep their order
   function removeVehicles(vs) {
-    for (const v of vs) { if (v === cur) leave(true); if (v === ride) unride(true); scene.remove(v.g); }
+    for (const v of vs) { if (v === cur) leave(true); if (v === ride) unride(true); scene.remove(v.g); dropWheel(v); }
     for (let k = list.length - 1; k >= 0; k--) if (vs.includes(list[k])) list.splice(k, 1);
     list.forEach((v, k) => { v.i = k; });
   }
@@ -439,7 +565,8 @@
   function drive(v, dt, inp) {
     const p = v.p, top = p.top / 3.6, rev = p.rev / 3.6, G = p.gravity;
     let [fx, fz] = fwdOfYaw(v.yaw), vf = v.vel.x * fx + v.vel.z * fz;
-    if (v.onGround) {
+    const near = v.onGround || v.pos.y - (v.gcPrev === undefined ? -1e3 : v.gcPrev) < 0.3; // (skimming a crest, a hand's breadth up: it still steers)
+    if (near) {
       const sMax = p.steer * Math.PI / 180 / (1 + Math.abs(vf) / (p.steerFall / 3.6));
       v.steer += (inp.steer * sMax - v.steer) * Math.min(1, dt * p.steerRate);
       let yr = vf * Math.tan(v.steer) / p.wheelbase;
@@ -456,13 +583,13 @@
     } else { v.steer *= 1 - Math.min(1, dt * 3); v.steerVis = v.steer; }
     [fx, fz] = fwdOfYaw(v.yaw); const rx = -fz, rz = fx;
     vf = v.vel.x * fx + v.vel.z * fz; let vr = v.vel.x * rx + v.vel.z * rz;
-    const touching = v.onGround || v.pos.y - (v.gcPrev === undefined ? -1e3 : v.gcPrev) < 0.3; // a hop over a bump still has the tyres on the ground
+    const touching = near; // a hop over a bump still has the tyres on the ground
     if (touching) {
       const up = Math.sin(v.pitch) > 0; // (rolling back down a hill on the gas, the engine pulls as well as the brakes)
       if (inp.thr > 0 && !inp.hand) vf += (vf < -0.5 ? Math.max(p.brake, up ? p.power : 0) : p.power * Math.max(0, 1 - (vf / top) ** 2)) * inp.thr * dt; // the handbrake cuts the engine
       else if (inp.thr < 0) vf -= (vf > 0.5 ? p.brake : p.power * 0.5 * Math.max(0, 1 + vf / rev)) * -inp.thr * dt;
       const sl = G * Math.sin(v.pitch); // rolling up and down slopes and ramps (before the brakes, so a handbrake holds on a hill)
-      vf -= (sl > 0 && inp.thr > 0 ? Math.min(sl, p.power * 0.75) : sl) * dt; // (on the gas, a climb never takes more than 3/4 of the engine: every vehicle gets up every hill)
+      vf -= (sl > 0 && inp.thr > 0 ? Math.min(sl, p.power * 0.5) : sl) * dt; // (on the gas, a climb never takes more than half the engine: every vehicle gets up every hill, the truck too at a fair pace; 3/4 until 2026-11-25, when it crawled up the island's hills)
       const res = (0.5 + (inp.hand ? p.hand : 0)) * dt; vf -= Math.sign(vf) * Math.min(Math.abs(vf), res);
       vr *= Math.exp(-(inp.hand ? p.slide : p.grip) * dt);
     }
@@ -496,8 +623,15 @@
     const FR = corner(1, 1), FL = corner(1, -1), BR = corner(-1, 1), BL = corner(-1, -1);
     const hf = Math.max(FR, FL), hb = Math.max(BR, BL);
     const gc = Math.max((hf + hb) / 2, Math.min(hf, hb) + 0.02), pT = Math.atan2(hf - hb, 2 * L), rT = v.kind === 'motorcycle' ? 0 : Math.atan2(Math.max(FL, BL) - Math.max(FR, BR), 2 * W);
+    // Momentum (Austin, 2026-11-25: the truck followed the ground up and down however fast it went): it leaves the ground wherever the ground falls away faster than
+    // gravity can bring it down, going on along the way it was moving, up off a crest or a ramp, out over a drop. Not slower than LAUNCH_V, where it just rolls over
+    // (and the motorcycle, lighter on its springs, a little sooner than the truck: LIFT)
+    const hs = Math.hypot(v.vel.x, v.vel.z), free = v.pos.y + v.vy * dt - 0.5 * G * dt * dt, lift = v.kind === 'motorcycle' ? 0.004 : 0.012;
     if (v.onGround) {
-      if (gc < v.pos.y - 0.6 || (v.vy > 3 && gc < v.pos.y + v.vy * dt - 0.12)) { v.onGround = false; v.pitchRate = Math.max(-1.5, Math.min(1.5, v.pitchRate)); } // off a ramp's lip, or a real drop (not every bump)
+      if (gc < v.pos.y - 0.6 || (v.vy > 3 && gc < v.pos.y + v.vy * dt - 0.12) || (hs > LAUNCH_V && gc < free - lift)) { // off a crest, a ramp's lip, or a real drop
+        v.onGround = false; v.pitchRate = Math.max(-1.5, Math.min(1.5, v.pitchRate));
+        if (v.vy > 0) v.vy = Math.min(v.vy, hs * Math.tan(Math.max(0, Math.min(0.8, v.pitch))), hs * 0.6, LAUNCH_VY); // (up only as steeply as the body was climbing: a jolt in the ground doesn't fire it into the sky)
+      }
       else {
         const vy = (gc - v.pos.y) / Math.max(dt, 1e-3); v.vy += (Math.min(25, vy) - v.vy) * Math.min(1, dt * 20); v.pos.y = gc;
         const np = v.pitch + (pT - v.pitch) * Math.min(1, dt * 12); v.pitchRate = (np - v.pitch) / Math.max(dt, 1e-3); v.pitch = np;
@@ -508,7 +642,7 @@
       v.vy -= G * dt; v.pos.y += v.vy * dt;
       v.pitchRate += (-inp.thr * p.airPitch - v.pitchRate * 0.6) * dt; v.pitch = Math.max(-1.1, Math.min(1.1, v.pitch + v.pitchRate * dt));
       if (v.pos.y <= gc) {
-        const hit = -v.vy; v.pos.y = gc; v.vy = 0; v.onGround = true; v.pitch += (pT - v.pitch) * 0.6;
+        const gv = vf * Math.tan(pT), hit = Math.max(0, gv - v.vy); v.pos.y = gc; v.vy = gv; v.onGround = true; v.pitch += (pT - v.pitch) * 0.6; // (the hit: how fast it meets the ground, not just how fast it falls: landing on a down slope is soft)
         v.susp.hv -= Math.min(4, hit * 0.25) * p.travel; // the body dips on landing
         if (hit > 5) { if (v === cur) shake = Math.max(shake, Math.min(0.09, hit * 0.006)); v.vel.multiplyScalar(Math.max(0.75, 1 - hit * 0.012)); thud(v, hit); }
       }
@@ -517,7 +651,8 @@
     if (v.onGround) { v.safe = v.safe || {}; Object.assign(v.safe, { x: v.pos.x, z: v.pos.z, yaw: v.yaw }); v.lastGround = [+v.pos.x.toFixed(1), +v.pos.y.toFixed(1), +v.pos.z.toFixed(1)]; }
     if (v.kind === 'motorcycle') { // lean into turns (what keeps a motorcycle up), never past LEAN_MAX; on the kickstand when stopped
       const yawRate = vf * Math.tan(v.steer) / p.wheelbase, want = Math.abs(vf) > 1.5 ? Math.atan(vf * yawRate / 9.8) * p.lean : 0.22;
-      v.lean += (Math.max(-LEAN_MAX, Math.min(LEAN_MAX, want)) - v.lean) * Math.min(1, dt * 6);
+      if (v.dead) v.lean += (DEAD_LEAN - v.lean) * Math.min(1, dt * 2.5); // wrecked: down on its side
+      else v.lean += (Math.max(-LEAN_MAX, Math.min(LEAN_MAX, want)) - v.lean) * Math.min(1, dt * 6);
       v.roll = v.lean;
     }
     if (inp.reset) unstick(v); // R: onto the nearest flat, open ground
@@ -567,6 +702,7 @@
       _c.set(x, y, z);
       sphereTris(_c, r, (t, q, dist) => {
         if (TG.leaf && TG.leaf.tris.length && t >= TG.leaf.tris[0]) return; // the gate doors stop people, not cars (they squeeze through)
+        if (TG.BOTW && TG.BOTW[t]) return; // nor the walls only bots keep to (the valley's fence)
         const ny = Math.abs(TG.NR[t * 3 + 1]); if (ny >= FLOOR_NY || (TR[t] && ny >= 0.3)) return; // floors, and the island's hillsides short of a cliff, are the suspension's business
         if (q.y < v.pos.y + 0.45) return; // nor anything below the axles (a ramp's lip as you leave it)
         let nx = _c.x - q.x, nz = _c.z - q.z, l = Math.hypot(nx, nz); if (l < 1e-5) { nx = TG.NR[t * 3]; nz = TG.NR[t * 3 + 2]; l = Math.hypot(nx, nz) || 1; }
@@ -632,7 +768,7 @@
   // A wheel that skids leaves a black line on the ground (art.js's spray in black, as wide as the tyre: everyone sees it, like paint): every wheel braking hard
   // on S or sliding sideways, the back ones on the handbrake (they lock). A burnout (drive) lays a fat streak under the back tyre(s), and the next few metres
   // after its launch keep laying one. Only the machine that runs the vehicle draws them; its smoke and spinning wheels everyone works out (burnOf)
-  const BURN_V = 2.5, BURN_SPIN = 32, BURN_TRAIL = 3.5, LAUNCH_T = 0.6, SKID_V = 2.5, SLIDE_V = 3.5, BURN_FAT = 1.5;
+  const LAUNCH_V = 7, LAUNCH_VY = 10, BURN_V = 2.5, BURN_SPIN = 32, BURN_TRAIL = 3.5, LAUNCH_T = 0.6, SKID_V = 2.5, SLIDE_V = 3.5, BURN_FAT = 1.5;
   const BURN_TURN = 0.45; // how fast a burnout turns at full steer, radians a second: slow, a full circle in about 14 s (1.8 until 2026-11-22)
   const wheelSpots = v => { const L = v.p.wheelbase / 2, T = v.p.track / 2; return v.kind === 'motorcycle' ? [[0, L], [0, -L]] : [[T, L], [-T, L], [T, -L], [-T, -L]]; }; // front first, as the wheels are built
   const rearFrom = v => (v.kind === 'motorcycle' ? 1 : 2);
@@ -780,8 +916,9 @@
     // a motorcycle starts in the rider's own eyes, the handlebars across the bottom of the screen (it started in the chase view until 2026-11-21); the truck behind it
     v.owner = me(); v.net = null; cur = v; view = v.kind === 'motorcycle' ? 'seat' : 'chase'; camYaw = 0; camPitch = view === 'chase' ? CAM_PITCH : seatPitch();
     camPos.copy(camera.position); camLook.copy(v.pos);
+    if (!v.lightsSet && nightOn()) v.lightsOn = true; // headlights on by themselves at dusk and night, the first time (after that they're as someone left them)
     if (NET.role === 'guest' && NET.conn && NET.conn.open) NET.conn.send({ t: 'vreq', i: v.i });
-    note(TOUCH ? `${v.name}: left stick up to drive, down to brake and reverse, sideways to steer. Brake is the handbrake, Exit gets out` : `${v.name}: W/S drive, A/D steer, Space handbrake, R puts you back on your wheels. V changes view, E gets out`, 4);
+    note(TOUCH ? `${v.name}: left stick up to drive, down to brake and reverse, sideways to steer. Brake is the handbrake, Exit gets out` : `${v.name}: W/S drive, A/D steer, Space handbrake, R puts you back on your wheels. L headlights, V changes view, E gets out`, 4);
   }
   function leave(force) {
     const v = cur; if (!v) return false;
@@ -790,7 +927,7 @@
     P.pos.copy(spot); P.vel.set(v.vel.x * 0.5, 0, v.vel.z * 0.5);
     P.yaw = Math.atan2(-_f.x, -_f.z); P.pitch = -0.1; P.viewY = spot.y + 1.6;
     cur = null; v.owner = null; setTune(false); soundStop();
-    if (NET.role === 'guest' && NET.conn && NET.conn.open) NET.conn.send({ t: 'vfree', i: v.i, s: stateOf(v) });
+    if (NET.role === 'guest' && NET.conn && NET.conn.open) NET.conn.send({ t: 'vfree', i: v.i, s: [...stateOf(v), v.brakeOn ? 1 : 0, 0, v.lightsOn ? 1 : 0] }); // (its headlights stay as you left them)
     return true;
   }
 
@@ -812,7 +949,9 @@
   #vtune .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
   #vtune button{flex:1 1 auto;padding:8px 10px;border-radius:4px;border:1px solid #3a4450;background:#232a33;color:#e8ece6;font:600 13px system-ui,sans-serif;cursor:pointer}
   #vtune button.go{background:#f0874d;color:#1a1208;border-color:#f0874d}
-  #vtune .info{color:#9aa5b1;font-size:12px;margin-top:10px}`;
+  #vtune .info{color:#9aa5b1;font-size:12px;margin-top:10px}
+  #vhud .vhp{display:block;width:120px;height:6px;margin:5px 0 2px auto;background:rgba(0,0,0,.45);border-radius:3px;overflow:hidden}
+  #vhud .vhp i{display:block;height:100%}`;
   document.head.append(css);
   const hud = document.createElement('div'); hud.id = 'vhud';
   const prompt = document.createElement('div'); prompt.id = 'vprompt';
@@ -835,7 +974,7 @@
       <p class="info">Copy settings puts the numbers on your clipboard, to paste to Claude or a friend.</p>`;
     panel.innerHTML = html; turnInfo();
     panel.querySelectorAll('input[type=range]').forEach(el => el.oninput = () => {
-      const k = el.dataset.k, row = TUNE.find(t => t[0] === k); cur.p[k] = +el.value;
+      const k = el.dataset.k, row = TUNE.find(t => t[0] === k); cur.p[k] = +el.value; if (k === 'hp' && !cur.dead) cur.hp = cur.p.hp; // (a new health is a full tank)
       panel.querySelector('#vo-' + k).textContent = shown(cur.p[k], row[4], row[5]);
       if (['steer', 'wheelbase', 'maxLat', 'downforce', 'top'].includes(k)) turnInfo();
       paramsChanged(cur, ['wheelbase', 'track', 'wheelR'].includes(k));
@@ -870,15 +1009,16 @@
   // The page is only touched when something on it changes (it was rewritten every frame)
   const shownAs = new WeakMap();
   function setShown(el, key, val, apply) { const m = shownAs.get(el) || {}; if (m[key] === val) return; m[key] = val; shownAs.set(el, m); apply(val); }
+  const hpBar = v => { const k = 1 - hurt(v), c = k > 0.5 ? '#8fd16a' : k > 0.25 ? '#f0c040' : '#f05a3c'; return `<span class="vhp"><i style="width:${Math.round(k * 100)}%;background:${c}"></i></span>`; };
   function hudTick() {
     const on = list.length > 0 && (locked || tuneOpen);
     let html = null;
     if (cur && on) {
       const v = cur, mph = Math.round(Math.abs(v.speed) * 2.23694);
-      html = `<b>${mph} mph</b><br>${v.name}${v.speed < -0.5 ? ' · reverse' : ''}${TOUCH ? '' : '<br><small>Tab tune · R back on your wheels · V view · E out</small>'}`;
+      html = `<b>${mph} mph</b><br>${v.name}${v.speed < -0.5 ? ' · reverse' : ''}${hpBar(v)}${TOUCH ? '' : '<br><small>Tab tune · R back on your wheels · V view · E out</small>'}`;
     } else if (ride && on) {
       const v = ride, mph = Math.round(Math.abs(v.speed) * 2.23694), d = ents.find(e => e.id === v.owner && e !== P);
-      html = `<b>${mph} mph</b><br>${rideSeat > 1 ? 'In the back of' : 'Riding along in'} the ${v.name.toLowerCase()}${d ? ` with ${esc(d.name)}` : ''}${TOUCH ? '' : '<br><small>V view · E out</small>'}`;
+      html = `<b>${mph} mph</b><br>${rideSeat > 1 ? 'In the back of' : 'Riding along in'} the ${v.name.toLowerCase()}${d ? ` with ${esc(d.name)}` : ''}${hpBar(v)}${TOUCH ? '' : '<br><small>V view · E out</small>'}`;
     }
     if (html !== null) setShown(hud, 'html', html, h => { hud.innerHTML = h; });
     setShown(hud, 'display', html !== null ? 'block' : 'none', d => { hud.style.display = d; });
@@ -895,12 +1035,13 @@
     if (![x, y, z, yaw].every(Number.isFinite)) return;
     if (s.length > 11) v.netBrake = s[11] === 1; // (a driver's own state message: its brake lights, and whether it's doing a burnout)
     if (s.length > 12) v.netBurn = s[12] === 1;
+    if (s.length > 13) { v.lightsOn = s[13] === 1; v.lightsSet = true; } // its headlights
     v.net = { x, y, z, yaw, pitch: pitch || 0, roll: roll || 0, vx: vx || 0, vy: vy || 0, vz: vz || 0, steer: steer || 0, t: performance.now() };
   }
   function applyParams(v, p) {
     if (!v || !p || typeof p !== 'object') return;
     let shape = false;
-    for (const [k, , min, max] of TUNE) if (Number.isFinite(+p[k])) { const n = Math.max(min, Math.min(max, +p[k])); if (['wheelbase', 'track', 'wheelR'].includes(k) && n !== v.p[k]) shape = true; v.p[k] = n; }
+    for (const [k, , min, max] of TUNE) if (Number.isFinite(+p[k])) { const n = Math.max(min, Math.min(max, +p[k])); if (['wheelbase', 'track', 'wheelR'].includes(k) && n !== v.p[k]) shape = true; if (k === 'hp' && n !== v.p[k] && !v.dead) v.hp = n; v.p[k] = n; }
     if (shape) rebuild(v);
   }
   function sendParams(v) {
@@ -930,12 +1071,30 @@
   const seatWorld = (v, k) => { v.body.updateMatrixWorld(true); return v.seats[k].p.clone().applyMatrix4(v.body.matrixWorld); };
   // A driver's hands are on the wheel or the bars: the gun is put away (after() brings it back once they're out of the seat)
   function stowGun(rig) { if (rig.gunVis) { rig.gunVis.visible = false; rig.seatHid = true; } }
+  // The truck's passengers. The front one sits back from the seat's point (crouched over it, as until 2026-11-24, the gun came out through the front of the cab), a little
+  // up, turned toward their own window; the ones on the benches in the back sit in from the sides (rearIn), so legs and backs stay inside the bed
+  const PASS = { back: 0.2, turn: 0.75, lift: 0.16, rearIn: 0.18, maxYaw: 2.4 }, _sb = new V3();
+  // Where seat k's body faces (the way the rig is turned before a passenger twists at the waist toward their aim)
+  const seatFace = (v, k) => v.yaw + v.seats[k].yaw + (k === 1 && !v.seats[k].yaw ? Math.sign(v.seats[k].p.x) * PASS.turn : 0);
   function seat(rig, wrap, v, dt, k, who) {
     rig.amp = 0; // (the game walks your body at the vehicle's speed: sitting, the legs stay still)
     if (v.seats[k].peg && rig.bones.thighL && rig.piv1) return seatMotorcycle(rig, wrap, v, dt, k, who);
-    const p = seatWorld(v, k);
-    wrap.position.set(p.x, p.y - 0.5, p.z); wrap.rotation.set(-v.pitch, v.yaw + v.seats[k].yaw, v.roll, 'YXZ'); wrap.visible = true;
-    animRig(rig, dt, 0, true, 0.2);
+    const s = v.seats[k], front = k === 1 && !s.yaw, rear = !!s.yaw;
+    v.body.updateMatrixWorld(true);
+    const p = s.p.clone().add(_sb.set(rear ? -Math.sign(s.p.x) * PASS.rearIn : 0, 0, front ? -PASS.back : 0)).applyMatrix4(v.body.matrixWorld);
+    const face = seatFace(v, k);
+    wrap.position.set(p.x, p.y - 0.5 + (front ? PASS.lift : 0), p.z); wrap.rotation.set(-v.pitch, face, v.roll, 'YXZ'); wrap.visible = true;
+    // A passenger aims: up and down with the arms (the rig's pitch), and round at the waist toward where they look, as on the motorcycle
+    const pass = k > 0 && who && who.alive !== false;
+    animRig(rig, dt, 0, true, pass ? who.pitch || 0 : 0.2);
+    if (pass && rig.upper.length && rig.piv1) {
+      const look = who.isPlayer ? who.yaw + Math.PI : who.yawV !== undefined ? who.yawV : who.yaw; // (your own yaw is the way you look; everyone else's is the way their body faces)
+      const yaw = Math.max(-PASS.maxYaw, Math.min(PASS.maxYaw, wrapA(look - face)));
+      wrap.updateMatrixWorld(true);
+      const up = _b1.copy(_UP).applyQuaternion(wrap.quaternion).applyQuaternion(rig.upper[0].b.parent.getWorldQuaternion(_bq2).invert());
+      _bq3.setFromAxisAngle(up, yaw);
+      for (const u of rig.upper) { u.b.position.sub(rig.piv1).applyQuaternion(_bq3).add(rig.piv1); u.b.quaternion.premultiply(_bq3); }
+    }
     if (k === 0) stowGun(rig); // (the truck's driver; until 2026-11-22 they sat holding it, and it showed in the driver's seat view)
   }
   // Astride a motorcycle: hips on the saddle and feet on the pegs; the rider leans to the grips with both hands (the gun put away:
@@ -1085,13 +1244,22 @@
     spawn: (key, pos, yaw) => { const v = make(key, pos.x, pos.z, yaw); return v; },
     remove: removeVehicles,
     // A vehicle is wrecked: nobody can drive it, and anyone in it bails out
-    wreck(v) { if (!v || v.dead) return; v.dead = true; darken(v); },
+    wreck(v) { if (!v || v.dead) return; v.dead = true; v.hp = 0; darken(v); wreckFx(v); },
+    damage: damageV, // (v, amount, who): a shot into its body; on a guest it's sent to the host
+    blast: blastV,   // (where, distance -> damage to a person there, who): a grenade, mine or F tube shell
+    carrying: id => list.find(v => !v.dead && (v.owner === id || v.occ.includes(id))) || null, // the vehicle someone's driving or riding in
     update(dt) {
       if (!list.length) return;
       for (const v of list) {
         if (![v.pos.x, v.pos.y, v.pos.z, v.vel.x, v.vel.z, v.yaw, v.pitch, v.roll].every(Number.isFinite)) place(v);
         if (simulated(v)) { // fell out of the world, or sank in the sea: back where it was parked
           v.wet = v.pos.y < waterAt(v.pos.x, v.pos.z) - 0.6 ? (v.wet || 0) + dt : 0;
+          // (and down by the sea, below the level's line for people too: whoever's in it is lost with it, the driver's game for them and the host's for its bots)
+          if (v.pos.y < seaLine(v.pos.x, v.pos.z) && !v.dead) {
+            if (cur === v || ride === v) damage(P, 999, P, 'fall', false);
+            for (const e of ents) if (e.bot && e.alive && (v.owner === e.id || (v.occ && v.occ.includes(e.id)))) damage(e, 999, e, 'fall', false);
+            respawn(v); continue;
+          }
           if (v.pos.y < KILL_Y || v.wet > 2) { console.warn('Vehicle fell out of the world; last on the ground at [x, y, z]:', v.lastGround, v.name); v.wet = 0; respawn(v); }
         }
         if (simulated(v)) { drive(v, dt, v.dead ? parked : v === cur && locked ? Object.assign(input(), { reset: resetQ }) : v === cur ? idle : parked); hitWalls(v); tyreMarks(v); }
@@ -1100,7 +1268,7 @@
       resetQ = false;
       bumpVehicles();
       for (const v of list) if (simulated(v) && v.owner && !v.dead && !matchOver) runOver(v);
-      for (const v of list) { suspension(v, dt); pose(v, dt); bodyMatrix(v); }
+      for (const v of list) { suspension(v, dt); pose(v, dt); bodyMatrix(v); smokeTick(v, dt); wheelTick(v, dt); }
       // Dying in a vehicle leaves it where it is (you come back at a spawn point, on foot)
       if (!P.alive) { if (cur) leave(true); if (ride) unride(true); }
       if (cur && cur.dead) { leave(true); note('Bail out! It\'s wrecked', 2); }
@@ -1120,7 +1288,11 @@
     armorRay,
     inArmour: id => list.some(v => v.model && v.kind === 'truck' && (v.owner === id || v.occ.includes(id))), // someone sits in a truck (behind its armour)
     setModel,
-    lampBeams, // the headlights of everything being driven (headlights.js lights them at dusk and night)
+    lampBeams, // the headlights that are on (headlights.js lights them at dusk and night)
+    // For bots riding along (index.html's botRide): where seat k is in the world, where to get out of it, and a free seat to take (the front passenger's, else the back's)
+    seatAt: seatWorld, seatFace, exitSpot: spotFor, passPose: PASS,
+    freeSeat: v => (v.seats.length > 1 && !v.occ[1] && !v.seats[1].blocked ? 1 : freeRear(v)),
+    toggleLights: () => (cur ? (toggleLights(), true) : false), // L at the wheel (and the touch Light button)
     driving: () => cur,
     rearOf: v => lenOf(v) / 2 - midOf(v), // how far the back of the body is behind the vehicle's position
     lenOf,
@@ -1139,6 +1311,7 @@
       }
       if ((cur || ride) && code === 'KeyV') { view = view === 'chase' ? 'seat' : 'chase'; camYaw = 0; camPitch = view === 'chase' ? CAM_PITCH : seatPitch(); return true; } // (each view starts from its own default)
       if (cur && code === 'KeyR') { resetQ = true; return true; }
+      if (cur && code === 'KeyL') { toggleLights(); return true; } // the headlights (on foot, L is the flashlight)
       const gunKeys = ['KeyR', 'KeyF', 'KeyG', 'KeyQ', 'KeyX', 'Digit1', 'Digit2', 'Digit3', 'Digit4'];
       return (VEH.noGuns && gunKeys.includes(code)) || (!!cur && code === 'KeyC');
     },
@@ -1190,9 +1363,9 @@
     },
     exit: () => (cur ? leave(true) : unride(true)),
     // Networking: the host's snapshot carries every vehicle; a guest's state message carries the one they drive
-    // vh entry: [preset, driver, x, y, z, yaw, pitch, roll, vx, vy, vz, steer, status (1 wrecked; + 4 brake lights on, + 8 a burnout), who's in seat 1, seat 2, ...]
-    netSnapshot: () => list.map(v => [v.key, v.owner || 0, ...stateOf(v).slice(1), (v.dead ? 1 : 0) + (v.brakeOn ? 4 : 0) + (burnOf(v) ? 8 : 0), ...v.occ.slice(1).map(o => o || 0)]),
-    myState: () => (cur && simulated(cur) ? [...stateOf(cur), cur.brakeOn ? 1 : 0, cur.burning ? 1 : 0] : null),
+    // vh entry: [preset, driver, x, y, z, yaw, pitch, roll, vx, vy, vz, steer, status (1 wrecked; + 4 brake lights on, + 8 a burnout, + 16 headlights on, + 32 × how hurt, 0-15), who's in seat 1, seat 2, ...]
+    netSnapshot: () => list.map(v => [v.key, v.owner || 0, ...stateOf(v).slice(1), (v.dead ? 1 : 0) + (v.brakeOn ? 4 : 0) + (burnOf(v) ? 8 : 0) + (v.lightsOn ? 16 : 0) + Math.round(hurt(v) * 15) * 32, ...v.occ.slice(1).map(o => o || 0)]),
+    myState: () => (cur && simulated(cur) ? [...stateOf(cur), cur.brakeOn ? 1 : 0, cur.burning ? 1 : 0, cur.lightsOn ? 1 : 0] : null),
     applyNet(vh) {
       if (!Array.isArray(vh)) return;
       // Match the host's vehicles: rebuild from the first one that differs
@@ -1203,7 +1376,9 @@
         const v = list[i]; if (!v || !Array.isArray(s)) return;
         const st = s[12] | 0;
         if ((st & 3) === 1 && !v.dead) VEH.wreck(v);
-        if (v !== cur) { v.netBrake = !!(st & 4); v.netBurn = !!(st & 8); }
+        else if (!(st & 1) && v.dead) revive(v); // (back as good as new)
+        v.netDmg = ((st >> 5) & 15) / 15;
+        if (v !== cur) { v.netBrake = !!(st & 4); v.netBurn = !!(st & 8); v.lightsOn = !!(st & 16); v.lightsSet = true; }
         for (let q = 1; q < v.seats.length; q++) if (!(v === ride && q === rideSeat)) v.occ[q] = s[12 + q] || null; // (our own seat stands until the host says otherwise)
         if (v === cur) return; // ours: we're the authority (the host says no with 'vdeny')
         v.owner = s[1] || null; setNet(v, [i, ...s.slice(2, 12)]);
@@ -1218,6 +1393,7 @@
       else if (m.t === 'vfree' && v && v.owner === r.id) { if (Array.isArray(m.s)) { setNet(v, m.s); v.pos.set(v.net.x, v.net.y, v.net.z); v.yaw = v.net.yaw; v.vel.set(v.net.vx, 0, v.net.vz); } v.owner = null; v.net = null; }
       else if (m.t === 'vp' && v && v.owner === r.id) { applyParams(v, m.p); broadcast({ t: 'vp', i: v.i, p: v.p }, r.conn); }
       else if (m.t === 'vride' && v) { const q = m.s | 0; if (q > 0 && q < v.seats.length && (!v.occ[q] || v.occ[q] === r.id) && !v.dead) v.occ[q] = r.id; else sendTo(r, { t: 'vdeny', i: v.i, ride: 1 }); }
+      else if (m.t === 'vdmg' && v) damageV(v, Math.min(500, +m.d || 0), r); // a guest's shot
       else if (m.t === 'vunride' && v) { const q = m.s | 0; if (v.occ[q] === r.id) v.occ[q] = null; }
     },
     onHostMsg(m) { // guest side; true when handled
