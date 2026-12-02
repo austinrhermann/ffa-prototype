@@ -470,7 +470,7 @@
     if (held.indexOf(null) < 0) { if (fullT <= 0) { fullT = 2; note('Your hands are full (3 weapons): Q drops the one you hold', 1.8); } return false; }
     // ammo: rounds that come with it (none given: from its spot, a full clip, and the rifle a spare clip as well). The rifle's
     // rounds past the clip in it are spare clips
-    const c = clipOf(sl), total = ammo === undefined ? (sl.ammo === 'R' ? 2 * c : c) : Math.max(0, ammo);
+    const c = clipOf(sl), total = ammo === undefined ? (sl.ammo === 'R' ? 2 * c : sl.kind === 'tube' ? 0 : c) : Math.max(0, ammo); // (the F tube comes empty: taking it in hand loads one of your F batteries)
     if (!take({ id: sl.id, load: Math.min(c, total) })) return false;
     if (sl.ammo === 'R' && c > 0) { const spare = Math.round((total - Math.min(c, total)) / c); if (spare > 0) { bats.R = Math.min(S.ammo.R.max, bats.R + spare); note(`Picked up the ${sl.name}, with ${spare + (total >= c ? 1 : 0)} clips of ${c}`, 2); } }
     return true;
@@ -577,6 +577,7 @@
   #rhud{position:fixed;right:92px;bottom:92px;z-index:6;display:none;pointer-events:none}
   #healtin{position:fixed;z-index:6;display:none;pointer-events:none}
   #rhp{position:fixed;left:92px;top:92px;z-index:6;width:92px;height:92px;display:none;pointer-events:none}
+  #rhud,#rhp{image-rendering:crisp-edges;image-rendering:pixelated}
   body.range-on #hpbar{visibility:hidden}
   body.range-on:not(.touch) #ammo{display:none} /* (the old clip and grenade count: the bottom-right HUD has them) */
   #rpanel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:40;background:rgba(18,22,27,.95);color:#e8ece6;font:14px/1.35 system-ui,sans-serif;overflow-y:auto;padding:16px 16px 28px;box-sizing:border-box;display:none;border-left:1px solid #2f3742}
@@ -680,8 +681,8 @@
   // ---------------------------------------------------------------- the HUD: your health top left, your weapons and ammo bottom right
   // Bottom right, 92 px in from the corner: your ammo in rows 4 cells wide (no gaps, right-justified), from the bottom up:
   // rifle clips (off-white squares), F batteries (red dots), D batteries (yellow dots; a second row past 4). Empty rows drop
-  // out, so the rows always sit on the bottom. Right on top of them, the clip in the gun you hold (a battery gun's or the
-  // Master Rifle's): a meter 4 cells wide and 1 high, green, going black from the left as you shoot. Your weapons stay put
+  // out, so the rows always sit on the bottom. A row above them, the clip in the gun you hold (a battery gun's, the Master
+  // Rifle's or the F tube's): a meter 4 cells wide and 1 high (see drawClip). Your weapons stay put
   // above the tallest that can get (5 cells): silhouettes standing in profile (muzzle up, top to the left), the one in your
   // hands on the left, then the next up.
   // Weapon icons: James's pixel silhouettes (icons/hud_weapons.png: black on white, one per gun from left to right in
@@ -689,15 +690,21 @@
   // up ICON_SCALE times with no smoothing so the pixels stay hard, and stacked: the one in your hands on top (off-white),
   // then the next up (grey blue). ICON_SPACE: sheet pixels between them; ICON_ROW: the room each gets (the thickest gun).
   const SHEET_ORDER = ['pistol', 'carbine', 'uzi', 'shotgun', 'rifle', 'bazooka'], SHEET_H = 64, ICON_SCALE = 2, ICON_SPACE = 3, ICON_ROW = 15;
-  const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_H = (3 * ICON_ROW + 2 * ICON_SPACE) * ICON_SCALE, ICON_GAP = 8; // (ICON_H: three guns' worth)
-  const ICON_ON = '#dad3c9', ICON_OFF = '#496991';
-  const HUD_W = Math.ceil(Math.max(GRID, SHEET_H * ICON_SCALE)), HUD_H = Math.ceil(ICON_H + ICON_GAP + DOT * 5); // (4 rows of ammo and the clip meter; whole pixels, so the canvas isn't resampled)
-  const fitCanvas = (c, w, h) => { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.width = w + 'px'; c.style.height = h + 'px'; const cx = c.getContext('2d'); cx.setTransform(DPR, 0, 0, DPR, 0, 0); return cx; };
-  const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, 92, 92);
-  const snap = v => Math.round(v * DPR) / DPR, box = (cx, x, y, w, h) => cx.fillRect(snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); // (edges on whole screen pixels: no seams between cells)
-  const dot = (cx, x, y, d, col) => { cx.fillStyle = col; cx.beginPath(); cx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); cx.fill(); };
+  // The whole HUD (bar the crab tin) is drawn in the icons' pixels: canvases sized in them, shown ICON_SCALE times as big with
+  // no smoothing. Sizes below are in those pixels (DOT: an ammo cell, 30 screen px; the health dot is 92 screen px across).
+  const DOT = 15, GRID = DOT * 4, ICON_H = 3 * ICON_ROW + 2 * ICON_SPACE, ICON_GAP = 4, HP_D = 46; // (ICON_H: three guns' worth)
+  const ICON_ON = '#dad3c9', ICON_OFF = '#496991', CLIP_ON = '#dad3c9';
+  const HUD_W = Math.max(GRID, SHEET_H), HUD_H = ICON_H + ICON_GAP + DOT * 6; // (4 rows of ammo, a row's gap and the clip meter)
+  const fitCanvas = (c, w, h) => { c.width = w; c.height = h; c.style.width = w * ICON_SCALE + 'px'; c.style.height = h * ICON_SCALE + 'px'; const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false; return cx; };
+  const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, HP_D, HP_D);
+  const box = (cx, x, y, w, h) => cx.fillRect(x, y, w, h);
+  // A hard-edged pixel circle, d across, row by row
+  const dot = (cx, x, y, d, col) => {
+    cx.fillStyle = col; const r = d / 2;
+    for (let j = 0; j < d; j++) { const dy = j + 0.5 - r, w = Math.sqrt(Math.max(0, r * r - dy * dy)), a = Math.round(r - w), b = Math.round(r + w); if (b > a) cx.fillRect(x + a, y + j, b - a, 1); }
+  };
   let hpCol = '';
-  function drawHp(col) { if (col === hpCol) return; hpCol = col; hpCx.clearRect(0, 0, 92, 92); dot(hpCx, 0, 0, 92, col); }
+  function drawHp(col) { if (col === hpCol) return; hpCol = col; hpCx.clearRect(0, 0, HP_D, HP_D); dot(hpCx, 0, 0, HP_D, col); }
   // Smooth silhouettes from the 3D models (the art for the pixel ones came from these: RANGE.silhouette, for exporting)
   function silhouette(model, w, h, ppm, rend) { // the gun white on clear, w × h, standing on its back end
     const W = WEAPONS[model]; if (!W || !W.scene) return null;
@@ -733,11 +740,15 @@
   };
   sheet.src = 'icons/hud_weapons.png?v=1';
   RANGE.silhouette = silhouette; // (for exporting the art)
-  // The clip bar: what's left in the clip of the gun in your hands, its bottom at y
+  // The clip bar: what's left in the clip of the gun in your hands, its bottom at y. A battery gun's or the rifle's: off-white,
+  // going black from the left as you shoot. The F tube's: red with an F battery in it, black from the shot until it's loaded again.
   function drawClip(cx, s, y) { // y: its bottom edge
-    if (!s || s.kind !== 'gun' || (s.ammo !== 'R' && s.ammo !== 'D')) return;
-    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = clip ? 1 - left / clip : 1;
-    cx.fillStyle = '#42702e'; box(cx, 0, y - DOT, GRID, DOT); cx.fillStyle = '#000'; box(cx, 0, y - DOT, GRID * used, DOT);
+    if (!s) return;
+    const x = HUD_W - GRID;
+    if (s.kind === 'tube') { cx.fillStyle = P.ammo > 0 ? COL.F : '#000'; box(cx, x, y - DOT, GRID, DOT); return; }
+    if (s.kind !== 'gun' || (s.ammo !== 'R' && s.ammo !== 'D')) return;
+    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = Math.round(GRID * (clip ? 1 - left / clip : 1));
+    cx.fillStyle = CLIP_ON; box(cx, x, y - DOT, GRID, DOT); cx.fillStyle = '#000'; box(cx, x, y - DOT, used, DOT);
   }
   let slotsKey = '';
   function drawSlots() {
@@ -745,9 +756,9 @@
     // Weapons: the hands with a gun, starting from the one you hold
     const start = cur < HANDS ? cur : 0, guns = [];
     for (let k = 0; k < HANDS; k++) { const i = (start + k) % HANDS, h = held[i]; if (h && h.model) guns.push({ model: h.model, on: i === cur }); }
-    const shown = guns.filter(gn => icons[gn.model]), k = ICON_SCALE;
-    let y = 0; cx.imageSmoothingEnabled = false; // (left-justified, from the top down)
-    for (const gn of shown) { const ic = icons[gn.model]; cx.drawImage(gn.on ? ic.on : ic.off, 0, y, ic.w * k, ic.h * k); y += (ic.h + ICON_SPACE) * k; }
+    const shown = guns.filter(gn => icons[gn.model]);
+    let y = 0; cx.imageSmoothingEnabled = false; // (left-justified, from the top down, one sheet pixel to a HUD pixel)
+    for (const gn of shown) { const ic = icons[gn.model]; cx.drawImage(gn.on ? ic.on : ic.off, 0, y); y += ic.h + ICON_SPACE; }
     // Ammo: the rows that have something in them, stacked from the bottom
     const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
     const r = inf ? (held.some(h => h && h.ammo === 'R') ? 2 : 0) : Math.min(4, bats.R | 0);
@@ -756,7 +767,7 @@
       const y = HUD_H - (j + 1) * DOT;
       for (let k = 0; k < n; k++) { const x = HUD_W - (k + 1) * DOT; if (square) { cx.fillStyle = col; box(cx, x, y, DOT, DOT); } else dot(cx, x, y, DOT, col); }
     });
-    drawClip(cx, handSlot(cur), HUD_H - rows.length * DOT);
+    drawClip(cx, handSlot(cur), HUD_H - (rows.length ? rows.length + 1 : 0) * DOT); // (a row's gap above the ammo)
   }
   const fmt = (n, step) => (step >= 1 ? String(Math.round(n)) : step >= 0.1 ? (+n).toFixed(1) : (+n).toFixed(2));
   const plural = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`;
