@@ -678,16 +678,15 @@
   }
   function hitFeedback(head, kill) { if (kill) killT = 0.5; else { hitT = 0.12; hitCol = head ? '#e51c1c' : '#ffcc00'; } }
   // ---------------------------------------------------------------- the HUD: your health top left, your weapons and ammo bottom right
-  // Bottom right, 92 px in from the corner: your ammo as a 4 × 4 grid of square cells (no gaps, right-justified), from the
-  // bottom up: D batteries (yellow; a second row past 4), F batteries (red), rifle clips (white); each row sits right on the
-  // one below. Right against the grid's left side, the clip in the gun you hold: a battery gun's D battery (4 cells high),
-  // white, going black from the top as you shoot it; the Master Rifle's clip, a white square 3 cells high, going black in
-  // fifths from the left. Above the grid, your weapons as white silhouettes standing in profile (muzzle up, top to the
-  // left): the one in your hands on the left, then the next up.
+  // Bottom right, 92 px in from the corner: your ammo as rows of square cells, 4 wide (no gaps, right-justified), from the
+  // bottom up: rifle clips (white), D batteries (yellow; a second row past 4), F batteries (red). Empty rows drop out, so
+  // the rows always sit on the bottom. Right on top of them, the clip in the gun you hold (a battery gun's or the Master
+  // Rifle's): a bar 4 cells wide and 2 high, white, going black from the left as you shoot it. Your weapons stay put above
+  // the tallest that can get (6 cells): white silhouettes standing in profile (muzzle up, top to the left), the one in your
+  // hands on the left, then the next up.
   const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_W = GRID / 3, ICON_H = 144, ICON_GAP = 8;
   const ICON_PPM = ICON_H / 1.25, ICON_ON = '#ffffff', ICON_OFF = '#d9d3c9'; // (pixels a metre: the longest gun, 1.2 m, fits; the others warm grey)
-  const DBAT_RATIO = 0.567, CLIP_W = Math.max(GRID * DBAT_RATIO, DOT * 3); // (the D battery's width over its height, standing: 6.8 × 12 cm; the rifle's square)
-  const HUD_W = CLIP_W + GRID, HUD_H = ICON_H + ICON_GAP + GRID;
+  const HUD_W = GRID, HUD_H = ICON_H + ICON_GAP + DOT * 6; // (4 rows of ammo and the clip's 2)
   const fitCanvas = (c, w, h) => { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.width = w + 'px'; c.style.height = h + 'px'; const cx = c.getContext('2d'); cx.setTransform(DPR, 0, 0, DPR, 0, 0); return cx; };
   const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, 92, 92);
   const snap = v => Math.round(v * DPR) / DPR, box = (cx, x, y, w, h) => cx.fillRect(snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); // (edges on whole screen pixels: no seams between cells)
@@ -718,17 +717,11 @@
     return (icons[model] = out);
   }
   RANGE.silhouette = silhouette; // (for exporting the art)
-  // The clip gauge: what's left in the clip of the gun in your hands
-  function drawClip(cx, s, gx, y0) { // gx: the grid's left edge; y0: its top
+  // The clip bar: what's left in the clip of the gun in your hands, its bottom at y
+  function drawClip(cx, s, y) {
     if (!s || s.kind !== 'gun' || (s.ammo !== 'R' && s.ammo !== 'D')) return;
-    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = clip ? 1 - left / clip : 1;
-    if (s.ammo === 'R') { // a square 3 cells high, on the grid's bottom: black from the left as you fire
-      const a = DOT * 3, x = gx - a, y = y0 + GRID - a;
-      cx.fillStyle = '#fff'; box(cx, x, y, a, a); cx.fillStyle = '#000'; box(cx, x, y, a * used, a);
-    } else { // a D battery in profile, as high as the grid: black from the top
-      const w = GRID * DBAT_RATIO, x = gx - w;
-      cx.fillStyle = '#fff'; box(cx, x, y0, w, GRID); cx.fillStyle = '#000'; box(cx, x, y0, w, GRID * used);
-    }
+    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = clip ? 1 - left / clip : 1, h = DOT * 2;
+    cx.fillStyle = '#fff'; box(cx, 0, y - h, GRID, h); cx.fillStyle = '#000'; box(cx, 0, y - h, GRID * used, h);
   }
   let slotsKey = '';
   function drawSlots() {
@@ -740,8 +733,8 @@
     guns.forEach((gn, k) => { const ic = icon(gn.model); if (ic) cx.drawImage(gn.on ? ic.on : ic.off, x0 + k * ICON_W, 0, ICON_W, ICON_H); });
     // Ammo: the rows that have something in them, stacked from the bottom
     const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
-    const r = inf ? (held.some(h => h && h.ammo === 'R') ? 4 : 0) : Math.min(4, bats.R | 0), gx = HUD_W - GRID, gy = HUD_H - GRID;
-    const rows = [[Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D], [f, COL.F], [r, COL.R]].filter(([n]) => n > 0);
+    const r = inf ? (held.some(h => h && h.ammo === 'R') ? 2 : 0) : Math.min(4, bats.R | 0);
+    const rows = [[r, COL.R], [Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D], [f, COL.F]].filter(([n]) => n > 0);
     rows.forEach(([n, col], j) => {
       const y = HUD_H - (j + 1) * DOT;
       for (let k = 0; k < n; k++) {
@@ -749,7 +742,7 @@
         cx.fillStyle = col; box(cx, x, y, DOT, DOT);
       }
     });
-    drawClip(cx, handSlot(cur), gx, gy);
+    drawClip(cx, handSlot(cur), HUD_H - rows.length * DOT);
   }
   const fmt = (n, step) => (step >= 1 ? String(Math.round(n)) : step >= 0.1 ? (+n).toFixed(1) : (+n).toFixed(2));
   const plural = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`;
