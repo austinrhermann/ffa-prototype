@@ -4597,7 +4597,7 @@ function updateHeals(dt) {
 // after 1 s), and your health circle sweeping up to blue while one note slides up to C and rings there (sCrab).
 // The sweep runs at one speed: from red it takes all 4 s, from half health the first 2. The note starts as far below
 // the C as you were from full (red: an octave down), so you hear where you were.
-const HEAL_TIN_DROP = 0; // screen px the spinning tin sits lower than the maths says (its bottom edge reads as the circle's)
+const HEAL_TIN_DROP = 4; // screen px the spinning tin sits lower than the maths says (its bottom edge reads as the circle's)
 const HEAL_FX_T = 4, HEAL_FX_OPEN = 1, HEAL_FX_FPS = 8, HEAL_FX = { t: -1, f: 1, view: null, closed: null, open: null };
 HEAL_FX.level = L => (HEAL_FX.t < 0 ? null : 1 + Math.min(1, HEAL_FX.f + Math.floor(HEAL_FX.t * HEAL_FX_FPS) / HEAL_FX_FPS / HEAL_FX_T) * (L - 1)); // the health the circle shows (range.js), in the tin's 8 fps steps
 function unlitTin(m) {
