@@ -569,6 +569,7 @@
   #rslots div.on{background:rgba(0,0,0,.75);border-left-color:#f0874d;color:#fff}
   #rslots div.no{opacity:.4}#rslots div.am{margin-top:4px;font-weight:500}#rslots b{font-weight:700}
   #rslots small{opacity:.6;font-weight:500}
+  #healtin{position:fixed;left:62px;top:1px;width:72px;height:72px;z-index:6;display:none;pointer-events:none}
   #rhp{position:fixed;left:14px;top:14px;z-index:6;width:46px;height:46px;border-radius:50%;display:none;transition:background-color .15s;pointer-events:none}
   body.range-on #hpbar{visibility:hidden}
   #rpanel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:40;background:rgba(18,22,27,.95);color:#e8ece6;font:14px/1.35 system-ui,sans-serif;overflow-y:auto;padding:16px 16px 28px;box-sizing:border-box;display:none;border-left:1px solid #2f3742}
@@ -834,6 +835,7 @@
       clearMines(); for (const it of items) scene.remove(it.mesh); items.length = 0; setPanel(false);
     },
     kit() { if (live()) kit(); },
+    hpFrac: h => (live() ? Math.max(0, Math.min(1, (Math.ceil(h / K() - 1e-6) - 1) / (LIFE - 1))) : Math.max(0, Math.min(1, h / maxHp(P)))), // 0 red .. 1 blue, as the circle shows it
     doorHp: (kind, base) => (live() ? (kind === 'gate' ? S.game.gateHp : S.game.doorHp) : base), give, addBats, packMesh, knifeDmg,
     mine(p, owner, n) { if (live() && p.distanceTo(owner.pos) < MINE_REACH + 2.5) addMine(p, owner, mineN3(n)); }, // a guest set one (host): within reach of their eyes, on whatever surface (n)
     mineShot(id, by) { if (live()) shootMine(id, by); }, // a guest shot one (host)
@@ -901,7 +903,8 @@
       cross.style.display = show && !VEH.noGuns ? 'block' : 'none'; hpEl.style.display = show ? 'block' : 'none'; // no crosshair while you can't shoot (driving)
       for (const e of ents) { if (e !== P && (e.hpDot || live())) hpDot(e); if (e.rig && (e.rig.gearKey || live())) gear(e); }
       if (!live()) return;
-      hpEl.style.backgroundColor = hpColour(Math.ceil(P.health / K() - 1e-6));
+      const lv = Math.ceil(P.health / K() - 1e-6), hf = HEAL_FX.level(LIFE); // (just ate a crab tin: the circle sweeps up to blue)
+      hpEl.style.backgroundColor = hpColour(hf === null ? lv : Math.min(lv, hf));
       const k = held.map(h => h && h.id).join() + cur + Object.values(bats).join() + S.ammo.infinite + mineMode() + hotMine; if (k !== slotsKey) { slotsKey = k; drawSlots(); }
       // The crosshair: the spread cone as it lands on screen, which is the same at any distance. Eased, so it breathes.
       const g = slot().kind === 'gun' ? gunOf(slot()) : null;

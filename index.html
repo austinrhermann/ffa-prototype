@@ -884,7 +884,7 @@ let SNOW = null, curLevel = null;
 // Mesh levels (Fortress) collide against the level's triangles (TG) and walk a terrain nav grid (EDGE = open directions per cell)
 let TG = null, MODE = 'ffa', KILL_Y = -8, LV = null;
 // The new weapon system (range.js fills it in); declared up here because level setup asks it questions from the start
-const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, mine() {}, mineShot() {}, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group() };
+const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, mine() {}, mineShot() {}, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group(), hpFrac: h => Math.max(0, Math.min(1, h / maxHp(P))) };
 // Draw mode, the pen and the spray can (art.js fills it in)
 const LAMPS = { after() {} }; // the headlights and flashlights (headlights.js fills it in)
 // Everyone's flashlight (L), as a lamp for headlights.js: from just by your eyes along your aim. Yours follows the camera; others' their head
@@ -2870,7 +2870,8 @@ function loadModels() {
     addReloadParts(w); // (after the yaw: the muzzle end is worked out from the gun as it was)
   })));
   const extras = Promise.all([parseGLB('Grenade').then(sc => { NADE_MODEL = sc; }),
-    parseGLB('MidasCrab').then(sc => { HEAL_MODEL = fitHealModel(sc); HEALS.forEach(h => h.objs.forEach(dressHeal)); }).catch(() => {})]); // (no crab: the white boxes stay)
+    parseGLB('MidasCrab').then(sc => { HEAL_MODEL = fitHealModel(sc); HEALS.forEach(h => h.objs.forEach(dressHeal)); }).catch(() => {}), // (no crab: the white boxes stay)
+    parseGLB('MidasCrab_open').then(sc => { HEAL_OPEN = fitHealModel(sc); }).catch(() => {})]);
 
   // Sun grids (the fort): the texture for the shaders, the pixels for sunAtCPU
   const sunGrids = Promise.all(Object.values(LEVEL_DEFS).map(f => f().sun).filter(Boolean).map(d => new Promise(res => {
@@ -4541,7 +4542,7 @@ function updatePickups(dt, now) {
 const HEALS = [];
 const HEAL_MAT = toonMat({ color: 0xf2f0ea }), CROSS_MAT = toonMat({ color: 0xc8302f });
 // The pickup is the Midas Crab (models/MidasCrab.glb), sized to the old box's footprint and stood on the ground; a white box with a red cross until it loads
-let HEAL_MODEL = null;
+let HEAL_MODEL = null, HEAL_OPEN = null; // (the opened tin, lid peeled back: only for the one that spins by your health circle)
 function fitHealModel(sc) {
   const bb = new THREE.Box3().setFromObject(sc), sz = bb.getSize(new V3()), k = 0.6 / Math.max(sz.x, sz.z), g = new THREE.Group();
   sc.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k, -(bb.min.z + bb.max.z) / 2 * k); sc.scale.setScalar(k); g.add(sc);
@@ -4563,13 +4564,51 @@ function updateHeals(dt) {
     for (const e of ents) {
       if (!e.alive || e.health >= maxHp(e) || (e.isPlayer ? VEH.riding : VEH.rides(e.id))) continue; // nobody in a vehicle (any seat) picks one up
       if (Math.hypot(e.pos.x - h.pos.x, e.pos.z - h.pos.z) < 1.0 && Math.abs(e.pos.y - h.pos.y) < 1.2) {
-        e.health = maxHp(e); setHeal(h, false); h.t = 30;
-        if (e.isRemote) sendTo(e, { t: 'heal' });
-        if (e.isPlayer) note('Health restored', 1);
+        const was = e.health; e.health = maxHp(e); setHeal(h, false); h.t = 30;
+        if (e.isRemote) sendTo(e, { t: 'heal', h: was });
+        if (e.isPlayer) { note('Health restored', 1); startHealFx(was); }
         break;
       }
     }
   }
+}
+// Eating a crab tin (you): a jingle (bum, ba da bum!), the tin spinning by your health circle for 4 s (two turns: closed,
+// then opened at the halfway mark), and your health circle sweeping up to blue while one note slides up to high C.
+// The sweep runs at one speed: from red it takes all 4 s, from half health the first 2. The note starts as far below
+// high C as you were from full (red: low C, an octave down), so you hear where you were.
+const HEAL_FX_T = 4, HEAL_FX = { t: -1, f: 1, view: null, closed: null, open: null };
+HEAL_FX.level = L => (HEAL_FX.t < 0 ? null : 1 + Math.min(1, HEAL_FX.f + HEAL_FX.t / HEAL_FX_T) * (L - 1)); // the health the circle shows (range.js)
+function unlitTin(m) {
+  const c = m.clone(true);
+  c.traverse(o => { if (o.isMesh) { const s = o.material; o.material = new THREE.MeshBasicMaterial({ map: s.map || null, color: s.map ? 0xffffff : s.color }); } });
+  return c;
+}
+function startHealFx(was) {
+  HEAL_FX.f = RANGE.hpFrac(was); HEAL_FX.t = 0;
+  sCrab(HEAL_FX.f, (1 - HEAL_FX.f) * HEAL_FX_T);
+  if (!HEAL_MODEL) return;
+  let v = HEAL_FX.view;
+  if (!v) { // its own little canvas, right of the health circle
+    const cv = document.createElement('canvas'); cv.id = 'healtin'; document.body.appendChild(cv);
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(72, 72, false);
+    const sc = new THREE.Scene(), spin = new THREE.Group(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 10);
+    cam.position.set(0, 0.62, 1.2); cam.lookAt(0, 0.13, 0); sc.add(spin);
+    v = HEAL_FX.view = { cv, r, sc, cam, spin };
+  }
+  if (!HEAL_FX.closed) { HEAL_FX.closed = unlitTin(HEAL_MODEL); v.spin.add(HEAL_FX.closed); }
+  if (!HEAL_FX.open && HEAL_OPEN) { HEAL_FX.open = unlitTin(HEAL_OPEN); v.spin.add(HEAL_FX.open); }
+}
+function updateHealFx(dt) {
+  const v = HEAL_FX.view;
+  if (HEAL_FX.t < 0) return;
+  HEAL_FX.t += dt;
+  if (HEAL_FX.t >= HEAL_FX_T || !P.alive) { HEAL_FX.t = -1; if (v) v.cv.style.display = 'none'; return; }
+  if (!v || !HEAL_FX.closed) return;
+  const t = HEAL_FX.t, opened = t >= HEAL_FX_T / 2 && HEAL_FX.open;
+  HEAL_FX.closed.visible = !opened; if (HEAL_FX.open) HEAL_FX.open.visible = !!opened;
+  v.spin.rotation.y = t / HEAL_FX_T * Math.PI * 4; // two turns
+  v.spin.scale.setScalar(Math.min(1, t / 0.12, (HEAL_FX_T - t) / 0.15)); // a quick pop in and out
+  v.cv.style.display = 'block'; v.r.render(v.sc, v.cam);
 }
 // The fort's health pickups (no collision)
 let propGroup = null;
@@ -6176,6 +6215,21 @@ function sTone(freqs, step, type = 'square', v = 0.15) {
     o.connect(g); g.connect(master); o.start(t); o.stop(t + step * 1.7);
   });
 }
+// The crab tin: bum, ba da bum! and, under it, one note sliding up to high C over slide seconds from f (0: an octave down .. 1: there)
+function sCrab(f, slide) {
+  if (!AC) return; const t0 = AC.currentTime + 0.02, C5 = 523.25;
+  [[392, 0, 0.2], [329.63, 0.3, 0.08], [392, 0.42, 0.08], [C5, 0.56, 0.45]].forEach(([fr, at, len]) => {
+    for (const [type, v, mul] of [['triangle', 0.34, 1], ['square', 0.05, 2]]) {
+      const t = t0 + at, o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = fr * mul;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.18);
+      o.connect(g); g.connect(master); o.start(t); o.stop(t + len + 0.2);
+    }
+  });
+  const o = AC.createOscillator(), g = AC.createGain(), end = t0 + 4; o.type = 'triangle';
+  o.frequency.setValueAtTime(C5 * Math.pow(2, -(1 - f)), t0); o.frequency.exponentialRampToValueAtTime(C5, t0 + Math.max(0.05, slide)); // (even steps in pitch: semitones)
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.13, t0 + 0.15); g.gain.setValueAtTime(0.13, end - 0.4); g.gain.exponentialRampToValueAtTime(0.0001, end);
+  o.connect(g); g.connect(master); o.start(t0); o.stop(end + 0.02);
+}
 function sKill() { sTone([880, 1320], 0.07, 'square', 0.12); }
 function sLaser(v) {
   if (!AC || v < 0.02) return; const t = AC.currentTime;
@@ -6752,7 +6806,7 @@ function onHostMsg(m) {
     case 'bat': RANGE.addBats(String(m.k), m.n === undefined ? undefined : Math.max(0, m.n | 0)); break; // a battery pack (n: how many, from a pack the dead dropped)
     case 'full': note('Your hands are full (3 weapons): Q drops the one you hold', 1.8); break; // a weapon you walked over
     case 'nade': P.nades = Math.min(maxNades(P), P.nades + 1); note('+1 grenade', 1); break;
-    case 'heal': note('Health restored', 1); break;
+    case 'heal': note('Health restored', 1); startHealFx(typeof m.h === 'number' ? m.h : P.health); break;
     case 'chat': chatLine(String(m.n || '?').slice(0, 16), String(m.x || '').slice(0, 120), false); break;
     case 'end': showGuestResults(m); break;
     case 'reset': // the host started a new round: the round's end let go of the mouse, so offer it back
@@ -7097,7 +7151,7 @@ function loop(now) {
   updateHoverTags(dt);
   updatePlayerRig(dt);
   renderPreview(dt);
-  updateFx(dt);
+  updateFx(dt); updateHealFx(dt);
   updateGate(dt);
   updateTowerDoorVis(dt);
   updateLockDoor(dt);
