@@ -678,16 +678,15 @@
   }
   function hitFeedback(head, kill) { if (kill) killT = 0.5; else { hitT = 0.12; hitCol = head ? '#e51c1c' : '#ffcc00'; } }
   // ---------------------------------------------------------------- the HUD: your health top left, your weapons and ammo bottom right
-  // Bottom right, 92 px in from the corner: your ammo as columns of square cells, 4 high (no gaps, standing on the bottom),
-  // from the right edge leftwards: rifle clips (off-white), F batteries (red), D batteries (yellow; a second column past 4).
-  // Each column fills from the bottom, so it empties from the top, and the left D column goes first. Empty columns drop
-  // out, so the columns always sit against the right edge. Right against them on the left, the clip in the gun you hold
-  // (a battery gun's or the Master Rifle's): a meter 1 cell wide and 4 high, green, going black from the top as you shoot.
-  // Your weapons stay put above: silhouettes standing in profile (muzzle up, top to the left), the one in your hands on
-  // the left, then the next up.
+  // Bottom right, 92 px in from the corner: your ammo in rows 4 cells wide (no gaps, right-justified), from the bottom up:
+  // rifle clips (off-white squares), F batteries (red dots), D batteries (yellow dots; a second row past 4). Empty rows drop
+  // out, so the rows always sit on the bottom. Right on top of them, the clip in the gun you hold (a battery gun's or the
+  // Master Rifle's): a meter 4 cells wide and 1 high, green, going black from the left as you shoot. Your weapons stay put
+  // above the tallest that can get (5 cells): silhouettes standing in profile (muzzle up, top to the left), the one in your
+  // hands on the left, then the next up.
   const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_W = GRID / 3, ICON_H = 144, ICON_GAP = 8;
   const ICON_PPM = ICON_H / 1.25, ICON_ON = '#dad3c9', ICON_OFF = '#496991'; // (pixels a metre: the longest gun, 1.2 m, fits; in your hands off-white, the others grey blue)
-  const HUD_W = DOT * 5, HUD_H = ICON_H + ICON_GAP + GRID; // (4 columns of ammo and the clip meter)
+  const HUD_W = GRID, HUD_H = ICON_H + ICON_GAP + DOT * 5; // (4 rows of ammo and the clip meter)
   const fitCanvas = (c, w, h) => { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.width = w + 'px'; c.style.height = h + 'px'; const cx = c.getContext('2d'); cx.setTransform(DPR, 0, 0, DPR, 0, 0); return cx; };
   const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, 92, 92);
   const snap = v => Math.round(v * DPR) / DPR, box = (cx, x, y, w, h) => cx.fillRect(snap(x), snap(y), snap(x + w) - snap(x), snap(y + h) - snap(y)); // (edges on whole screen pixels: no seams between cells)
@@ -719,10 +718,10 @@
   }
   RANGE.silhouette = silhouette; // (for exporting the art)
   // The clip bar: what's left in the clip of the gun in your hands, its bottom at y
-  function drawClip(cx, s, x) { // x: its right edge
+  function drawClip(cx, s, y) { // y: its bottom edge
     if (!s || s.kind !== 'gun' || (s.ammo !== 'R' && s.ammo !== 'D')) return;
-    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = clip ? 1 - left / clip : 1, y = HUD_H - GRID;
-    cx.fillStyle = '#42702e'; box(cx, x - DOT, y, DOT, GRID); cx.fillStyle = '#000'; box(cx, x - DOT, y, DOT, GRID * used);
+    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = clip ? 1 - left / clip : 1;
+    cx.fillStyle = '#42702e'; box(cx, 0, y - DOT, GRID, DOT); cx.fillStyle = '#000'; box(cx, 0, y - DOT, GRID * used, DOT);
   }
   let slotsKey = '';
   function drawSlots() {
@@ -732,15 +731,15 @@
     for (let k = 0; k < HANDS; k++) { const i = (start + k) % HANDS, h = held[i]; if (h && h.model) guns.push({ model: h.model, on: i === cur }); }
     const x0 = HUD_W - guns.length * ICON_W;
     guns.forEach((gn, k) => { const ic = icon(gn.model); if (ic) cx.drawImage(gn.on ? ic.on : ic.off, x0 + k * ICON_W, 0, ICON_W, ICON_H); });
-    // Ammo: the columns that have something in them, from the right edge
+    // Ammo: the rows that have something in them, stacked from the bottom
     const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
     const r = inf ? (held.some(h => h && h.ammo === 'R') ? 2 : 0) : Math.min(4, bats.R | 0);
-    const cols = [[r, COL.R], [f, COL.F], [Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D]].filter(([n]) => n > 0);
-    cols.forEach(([n, col], j) => {
-      const x = HUD_W - (j + 1) * DOT;
-      for (let k = 0; k < n; k++) { cx.fillStyle = col; box(cx, x, HUD_H - (k + 1) * DOT, DOT, DOT); }
+    const rows = [[r, COL.R, true], [f, COL.F], [Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D]].filter(([n]) => n > 0);
+    rows.forEach(([n, col, square], j) => {
+      const y = HUD_H - (j + 1) * DOT;
+      for (let k = 0; k < n; k++) { const x = HUD_W - (k + 1) * DOT; if (square) { cx.fillStyle = col; box(cx, x, y, DOT, DOT); } else dot(cx, x, y, DOT, col); }
     });
-    drawClip(cx, handSlot(cur), HUD_W - cols.length * DOT);
+    drawClip(cx, handSlot(cur), HUD_H - rows.length * DOT);
   }
   const fmt = (n, step) => (step >= 1 ? String(Math.round(n)) : step >= 0.1 ? (+n).toFixed(1) : (+n).toFixed(2));
   const plural = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`;
