@@ -4618,11 +4618,10 @@ function startHealFx(was) {
       for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); rad = Math.max(rad, Math.hypot(p.x, p.z)); top = Math.max(top, p.y); } }); } return { rad, top }; };
     const c = reach(HEAL_MODEL), o = reach(HEAL_OPEN), tilt = Math.atan2(0.62, 1.4), sn = Math.sin(tilt), cs = Math.cos(tilt);
     const lo = -c.rad * sn, up = Math.max(c.top * cs + c.rad * sn, o.top * cs + o.rad * sn) - lo; // (lo: the closed tin's lowest point on screen)
-    // Drawn small (HUD_PX screen px to a pixel, like the rest of the HUD) and blown up without smoothing
-    const HUD_PX = 2, side = Math.max(c.rad, o.rad), px = 92 / HUD_PX / (2 * c.rad), W = Math.round(2 * side * px), H = Math.round(up * px) + 1, GAP = 16;
+    const HUD_PX = 1, side = Math.max(c.rad, o.rad), px = 92 / HUD_PX / (2 * c.rad), W = Math.round(2 * side * px), H = Math.round(up * px) + 1, GAP = 16;
     const cv = document.createElement('canvas'); cv.id = 'healtin'; document.body.appendChild(cv);
     cv.style.width = W * HUD_PX + 'px'; cv.style.height = H * HUD_PX + 'px'; cv.style.left = (184 + GAP + 46 - W * HUD_PX / 2) + 'px'; cv.style.top = (92 + 92 + HEAL_TIN_DROP - H * HUD_PX) + 'px'; // (its bottom on the circle's)
-    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: false, alpha: true }); r.setPixelRatio(1); r.setSize(W, H, false);
+    const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(W, H, false);
     const cam = new THREE.OrthographicCamera(-W / 2 / px, W / 2 / px, H / px, 0, 0.01, 10), sc = new THREE.Scene(), spin = new THREE.Group();
     cam.position.set(0, 3 * sn, 3 * cs); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
     spin.position.y = -lo / cs; sc.add(spin); // (the closed tin's lowest point on the canvas's bottom edge)
@@ -7214,7 +7213,7 @@ function loop(now) {
 requestAnimationFrame(loop);
 </script>
 <script src="vehicles.js?v=40"></script>
-<script src="range.js?v=37"></script>
+<script src="range.js?v=38"></script>
 <script src="art.js?v=13"></script>
 <script src="headlights.js?v=5"></script>
 </body>

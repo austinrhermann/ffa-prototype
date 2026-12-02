@@ -41,7 +41,7 @@
   // thrown away); the rifle takes a round; a grenade, a mine or an F tube shot takes one F battery.
   const AMMO = { A: 'A battery', D: 'D battery', F: 'F battery', R: 'rifle clip' };
   const AMMOS = { A: 'A batteries', D: 'D batteries', F: 'F batteries', R: 'rifle clips' };
-  const COL = { A: '#e8c33a', D: '#ffb703', F: '#d9261c', R: '#d9d9d9' }; // D: construction-vehicle yellow; F: red
+  const COL = { A: '#e8c33a', D: '#ae8856', F: '#b55953', R: '#ffffff' }; // D and F: the batteries' own colours, from their textures (the yellow and red bands)
   // Spread is how wide the shots land: spread N covers a circle N × 10 cm across at 10 m (twice that at 20 m).
   // grow: extra spread built up by holding the trigger (all of it after 8 shots in a row); it settles once you let go.
   // aim: aiming down the sights multiplies the spread by this (1: no help). moving: how much of the walk/run/jump spread the gun takes.
@@ -574,9 +574,9 @@
   // ---------------------------------------------------------------- HUD: the weapon list and the numbers
   const css = document.createElement('style');
   css.textContent = `
-  #rhud{position:fixed;right:92px;bottom:92px;z-index:6;display:none;pointer-events:none;image-rendering:pixelated}
-  #healtin{position:fixed;image-rendering:pixelated;z-index:6;display:none;pointer-events:none}
-  #rhp{position:fixed;left:92px;top:92px;z-index:6;width:92px;height:92px;display:none;pointer-events:none;image-rendering:pixelated}
+  #rhud{position:fixed;right:92px;bottom:92px;z-index:6;display:none;pointer-events:none}
+  #healtin{position:fixed;z-index:6;display:none;pointer-events:none}
+  #rhp{position:fixed;left:92px;top:92px;z-index:6;width:92px;height:92px;display:none;pointer-events:none}
   body.range-on #hpbar{visibility:hidden}
   #rpanel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:40;background:rgba(18,22,27,.95);color:#e8ece6;font:14px/1.35 system-ui,sans-serif;overflow-y:auto;padding:16px 16px 28px;box-sizing:border-box;display:none;border-left:1px solid #2f3742}
   #rpanel h2{margin:0 0 2px;font-size:20px}#rpanel .sub{color:#9aa5b1;margin:0 0 10px;font-size:13px}
@@ -676,54 +676,82 @@
     sp.add(holder); r.gear = holder;
   }
   function hitFeedback(head, kill) { if (kill) killT = 0.5; else { hitT = 0.12; hitCol = head ? '#e51c1c' : '#ffcc00'; } }
-  // ---------------------------------------------------------------- the HUD: your health top left, your weapons and batteries bottom right
-  // Drawn into small canvases (HUD_PX screen px to a pixel) and blown up without smoothing, so it has a pixel tooth.
-  // Bottom right: your batteries as dots in a 4 × 3 grid, no gaps, right-justified: D (yellow) along the bottom, a second
-  // row of D past 4, the F batteries (red, up to 4) on the row above those. Above the grid, your weapons as white
-  // silhouettes standing up in profile (muzzle up, top to the left): the one in your hands on the left, then the next up.
-  const HUD_PX = 2, DOT = Math.round(92 / 3 / HUD_PX), GRID_W = DOT * 4, GRID_H = DOT * 3, ICON_W = Math.floor(GRID_W / 3), ICON_H = 72, ICON_GAP = 4;
+  // ---------------------------------------------------------------- the HUD: your health top left, your weapons and ammo bottom right
+  // Bottom right, 92 px in from the corner: your ammo as a 4 × 4 grid of dots (no gaps, right-justified), from the bottom
+  // up: D batteries (a second row past 4), F batteries, rifle clips (white squares); each row sits right on the one below.
+  // Left of the grid (a dot's width between), the clip in the gun you hold: a battery gun's D battery, white, going black
+  // from the top as you shoot it; the Master Rifle's 5 rounds, going black from the left. Above the grid, your weapons as
+  // white silhouettes standing in profile (muzzle up, top to the left): the one in your hands on the left, then the next up.
+  const DPR = Math.min(devicePixelRatio || 1, 2), DOT = 92 / 3, GRID = DOT * 4, ICON_W = GRID / 3, ICON_H = 144, ICON_GAP = 8;
   const ICON_PPM = ICON_H / 1.25, ICON_ON = '#ffffff', ICON_OFF = '#d9d3c9'; // (pixels a metre: the longest gun, 1.2 m, fits; the others warm grey)
-  hudEl.width = GRID_W; hudEl.height = ICON_H + ICON_GAP + GRID_H; hudEl.style.width = hudEl.width * HUD_PX + 'px'; hudEl.style.height = hudEl.height * HUD_PX + 'px';
-  const hpSize = Math.round(92 / HUD_PX); hpEl.width = hpEl.height = hpSize;
-  // A hard-edged dot (no blending, so the steps show) d pixels across, at x, y
-  function pxDot(cx, x, y, d, col) {
-    cx.fillStyle = col; const r = d / 2;
-    for (let j = 0; j < d; j++) { const dy = j + 0.5 - r, w = Math.sqrt(Math.max(0, r * r - dy * dy)), x0 = Math.round(r - w); if (d - 2 * x0 > 0) cx.fillRect(x + x0, y + j, d - 2 * x0, 1); }
-  }
+  const RND_W = GRID * 0.17, RND_GAP = RND_W * 0.25, CLIP_W = 5 * RND_W + 4 * RND_GAP; // (the rifle's rounds: the widest clip)
+  const HUD_W = CLIP_W + DOT + GRID, HUD_H = ICON_H + ICON_GAP + GRID;
+  const fitCanvas = (c, w, h) => { c.width = Math.round(w * DPR); c.height = Math.round(h * DPR); c.style.width = w + 'px'; c.style.height = h + 'px'; const cx = c.getContext('2d'); cx.setTransform(DPR, 0, 0, DPR, 0, 0); return cx; };
+  const hudCx = fitCanvas(hudEl, HUD_W, HUD_H), hpCx = fitCanvas(hpEl, 92, 92);
+  const dot = (cx, x, y, d, col) => { cx.fillStyle = col; cx.beginPath(); cx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2); cx.fill(); };
   let hpCol = '';
-  function drawHp(col) { if (col === hpCol) return; hpCol = col; const cx = hpEl.getContext('2d'); cx.clearRect(0, 0, hpSize, hpSize); pxDot(cx, 0, 0, hpSize, col); }
-  // Weapon silhouettes: drawn once per gun with its own little renderer (no smoothing), then tinted
+  function drawHp(col) { if (col === hpCol) return; hpCol = col; hpCx.clearRect(0, 0, 92, 92); dot(hpCx, 0, 0, 92, col); }
+  // Weapon silhouettes: drawn once per gun with their own little renderer, then tinted
   const icons = {}; let iconR = null;
-  function icon(model) {
-    if (icons[model]) return icons[model];
-    const w = WEAPONS[model]; if (!w || !w.scene) return null;
-    if (!iconR) { iconR = new THREE.WebGLRenderer({ antialias: false, alpha: true, canvas: document.createElement('canvas') }); iconR.setPixelRatio(1); iconR.setSize(ICON_W, ICON_H, false); }
-    const sc = new THREE.Scene(), g = centeredClone(w.scene, w.yaw), white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  function silhouette(model, w, h, ppm, rend) { // the gun white on clear, w × h, standing on its back end
+    const W = WEAPONS[model]; if (!W || !W.scene) return null;
+    const sc = new THREE.Scene(), g = centeredClone(W.scene, W.yaw), white = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
     g.traverse(o => { if (o.isMesh) o.material = white; }); sc.add(g); g.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(g), hw = ICON_W / 2 / ICON_PPM, hh = ICON_H / 2 / ICON_PPM;
-    // Looking at its +x side with the muzzle (-z) up: the top (+y) is on the left. It stands on its back end (max z).
+    const bb = new THREE.Box3().setFromObject(g), hw = w / 2 / ppm, hh = h / 2 / ppm;
+    // Looking at its +x side with the muzzle (-z) up: the top (+y) is on the left
     const cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 0.01, 20), cy = (bb.min.y + bb.max.y) / 2, cz = bb.max.z - hh;
     cam.up.set(0, 0, -1); cam.position.set(5, cy, cz); cam.lookAt(0, cy, cz); cam.updateMatrixWorld();
-    iconR.render(sc, cam);
+    rend.render(sc, cam); return rend.domElement;
+  }
+  function icon(model) {
+    if (icons[model]) return icons[model];
+    if (!iconR) { iconR = new THREE.WebGLRenderer({ antialias: true, alpha: true, canvas: document.createElement('canvas') }); iconR.setPixelRatio(DPR); iconR.setSize(ICON_W, ICON_H, false); }
+    const src = silhouette(model, ICON_W, ICON_H, ICON_PPM, iconR); if (!src) return null;
     const out = {};
     for (const [k, col] of [['on', ICON_ON], ['off', ICON_OFF]]) {
-      const c = document.createElement('canvas'); c.width = ICON_W; c.height = ICON_H; const cx = c.getContext('2d');
-      cx.drawImage(iconR.domElement, 0, 0); cx.globalCompositeOperation = 'source-in'; cx.fillStyle = col; cx.fillRect(0, 0, ICON_W, ICON_H); out[k] = c;
+      const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const cx = c.getContext('2d');
+      cx.drawImage(src, 0, 0); cx.globalCompositeOperation = 'source-in'; cx.fillStyle = col; cx.fillRect(0, 0, c.width, c.height); out[k] = c;
     }
     return (icons[model] = out);
   }
+  RANGE.silhouette = silhouette; // (for exporting the art)
+  // The clip gauge: what's left in the clip of the gun in your hands
+  function drawClip(cx, s, gx, y0) { // gx: the grid's left edge; y0: its top
+    if (!s || s.kind !== 'gun') return;
+    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), right = gx - DOT;
+    if (s.ammo === 'R') { // rounds standing in a row, fired from the left
+      for (let k = 0; k < clip; k++) {
+        const x = right - CLIP_W + k * (RND_W + RND_GAP) + (5 - clip) * (RND_W + RND_GAP), r = RND_W / 2, tip = RND_W * 1.3;
+        cx.fillStyle = k < clip - left ? '#000' : '#fff'; cx.beginPath();
+        cx.moveTo(x, y0 + GRID); cx.lineTo(x, y0 + tip); cx.bezierCurveTo(x, y0 + tip * 0.35, x + r * 0.6, y0, x + r, y0); cx.bezierCurveTo(x + r * 1.4, y0, x + RND_W, y0 + tip * 0.35, x + RND_W, y0 + tip);
+        cx.lineTo(x + RND_W, y0 + GRID); cx.closePath(); cx.fill();
+      }
+    } else if (s.ammo === 'D') { // a D battery in profile: white, black from the top as it's used
+      const w = GRID * DBAT_RATIO, x = right - w, empty = clip ? GRID * (1 - left / clip) : GRID;
+      cx.fillStyle = '#fff'; cx.fillRect(x, y0, w, GRID); cx.fillStyle = '#000'; cx.fillRect(x, y0, w, empty);
+    }
+  }
+  const DBAT_RATIO = 0.567; // the D battery's width over its height, standing (Dbattery.glb: 6.8 × 12 cm)
   let slotsKey = '';
   function drawSlots() {
-    const cx = hudEl.getContext('2d'), W = hudEl.width, H = hudEl.height; cx.clearRect(0, 0, W, H);
+    const cx = hudCx; cx.clearRect(0, 0, HUD_W, HUD_H);
     // Weapons: the hands with a gun, starting from the one you hold
     const start = cur < HANDS ? cur : 0, guns = [];
     for (let k = 0; k < HANDS; k++) { const i = (start + k) % HANDS, h = held[i]; if (h && h.model) guns.push({ model: h.model, on: i === cur }); }
-    const x0 = W - guns.length * ICON_W;
-    guns.forEach((gn, k) => { const ic = icon(gn.model); if (ic) cx.drawImage(gn.on ? ic.on : ic.off, x0 + k * ICON_W, 0); });
-    // Batteries
-    const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0), y0 = H - DOT;
-    const row = (n, r, col) => { for (let k = 0; k < n; k++) pxDot(cx, W - (k + 1) * DOT, y0 - r * DOT, DOT, col); };
-    row(Math.min(4, d), 0, COL.D); row(Math.max(0, d - 4), 1, COL.D); row(f, d > 4 ? 2 : 1, COL.F);
+    const x0 = HUD_W - guns.length * ICON_W;
+    guns.forEach((gn, k) => { const ic = icon(gn.model); if (ic) cx.drawImage(gn.on ? ic.on : ic.off, x0 + k * ICON_W, 0, ICON_W, ICON_H); });
+    // Ammo: the rows that have something in them, stacked from the bottom
+    const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
+    const r = inf ? (held.some(h => h && h.ammo === 'R') ? 4 : 0) : Math.min(4, bats.R | 0), gx = HUD_W - GRID, gy = HUD_H - GRID;
+    const rows = [[Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D], [f, COL.F], [r, COL.R, true]].filter(([n]) => n > 0);
+    rows.forEach(([n, col, square], j) => {
+      const y = HUD_H - (j + 1) * DOT;
+      for (let k = 0; k < n; k++) {
+        const x = HUD_W - (k + 1) * DOT;
+        if (square) { const m = DOT * 0.15; cx.fillStyle = col; cx.fillRect(x + m, y + m, DOT - 2 * m, DOT - 2 * m); } else dot(cx, x, y, DOT, col);
+      }
+    });
+    drawClip(cx, handSlot(cur), gx, gy);
   }
   const fmt = (n, step) => (step >= 1 ? String(Math.round(n)) : step >= 0.1 ? (+n).toFixed(1) : (+n).toFixed(2));
   const plural = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`;
@@ -951,7 +979,7 @@
       if (!live()) return;
       const lv = Math.ceil(P.health / K() - 1e-6), hf = HEAL_FX.level(LIFE); // (just ate a crab tin: the circle sweeps up to blue)
       drawHp(hpColour(hf === null ? lv : Math.min(lv, hf)));
-      const k = held.map(h => h && h.id + (h.model && WEAPONS[h.model] && WEAPONS[h.model].scene ? '' : '?')).join() + cur + bats.D + bats.F + S.ammo.infinite; if (k !== slotsKey) { slotsKey = k; drawSlots(); }
+      const k = held.map(h => h && h.id + (h.model && WEAPONS[h.model] && WEAPONS[h.model].scene ? '' : '?')).join() + cur + bats.D + bats.F + bats.R + S.ammo.infinite + '|' + P.ammo; if (k !== slotsKey) { slotsKey = k; drawSlots(); }
       // The crosshair: the spread cone as it lands on screen, which is the same at any distance. Eased, so it breathes.
       const g = slot().kind === 'gun' ? gunOf(slot()) : null;
       const half = g ? spreadNow(g) * 0.005 : 0, h = renderer.domElement.clientHeight || innerHeight;
