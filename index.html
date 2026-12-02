@@ -4580,7 +4580,7 @@ const HEAL_FX_T = 4, HEAL_FX = { t: -1, f: 1, view: null, closed: null, open: nu
 HEAL_FX.level = L => (HEAL_FX.t < 0 ? null : 1 + Math.min(1, HEAL_FX.f + HEAL_FX.t / HEAL_FX_T) * (L - 1)); // the health the circle shows (range.js)
 function unlitTin(m) {
   const c = m.clone(true);
-  c.traverse(o => { if (o.isMesh) { const s = o.material; o.material = new THREE.MeshBasicMaterial({ map: s.map || null, color: s.map ? 0xffffff : s.color }); } });
+  c.traverse(o => { if (o.isMesh) { const s = o.material; o.material = new THREE.MeshBasicMaterial({ map: s.map || null, color: s.map ? 0xffffff : s.color, side: THREE.DoubleSide }); } }); // (double sided: the inside of the opened tin shows)
   return c;
 }
 function startHealFx(was) {
@@ -4592,7 +4592,7 @@ function startHealFx(was) {
     const cv = document.createElement('canvas'); cv.id = 'healtin'; document.body.appendChild(cv);
     const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(72, 72, false);
     const sc = new THREE.Scene(), spin = new THREE.Group(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 10);
-    cam.position.set(0, 0.62, 1.2); cam.lookAt(0, 0.13, 0); sc.add(spin);
+    cam.position.set(0, 0.74, 1.4); cam.lookAt(0, 0.12, 0); sc.add(spin);
     v = HEAL_FX.view = { cv, r, sc, cam, spin };
   }
   if (!HEAL_FX.closed) { HEAL_FX.closed = unlitTin(HEAL_MODEL); v.spin.add(HEAL_FX.closed); }
