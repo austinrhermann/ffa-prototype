@@ -680,9 +680,9 @@
   // ---------------------------------------------------------------- the HUD: your health top left, your weapons and ammo bottom right
   // Bottom right, 92 px in from the corner: your ammo in rows 4 cells wide (no gaps, right-justified), from the bottom up:
   // rifle clips (off-white squares), F batteries (red dots), D batteries (yellow dots; a second row past 4). Empty rows drop
-  // out, so the rows always sit on the bottom. Your weapons stay put at the top, and right under the bottom one (as far
-  // below it as they are apart), the clip in the gun you hold (a battery gun's, the Master Rifle's or the F tube's): a meter
-  // 4 cells wide and 1 high (see drawClip). The HUD is tall enough for three weapons, the meter, a row's gap and 4 rows of ammo.
+  // out, so the rows always sit on the bottom. A row's gap above the full 4-row grid, the clip in the gun you hold (a
+  // battery gun's, the Master Rifle's or the F tube's): a meter 4 cells wide and 1 high (see drawClip); your weapons stack up
+  // from it, as far apart as the bottom one is from the meter. The HUD is tall enough for three weapons, the meter, a row's gap and 4 rows of ammo.
   // Weapon icons: James's pixel silhouettes (icons/hud_weapons.png: black on white, one per gun from left to right in
   // SHEET_ORDER, standing on one baseline, 64 px tall), turned to lie flat (muzzle right, butts lined up on the left), blown
   // up ICON_SCALE times with no smoothing so the pixels stay hard, and stacked: the one in your hands on top (off-white),
@@ -750,13 +750,14 @@
     const start = cur < HANDS ? cur : 0, guns = [];
     for (let k = 0; k < HANDS; k++) { const i = (start + k) % HANDS, h = held[i]; if (h && h.model) guns.push({ model: h.model, on: i === cur }); }
     const shown = guns.filter(gn => icons[gn.model]);
-    let y = 0; const k = ICON_SCALE; cx.imageSmoothingEnabled = false; // (left-justified, from the top down; blown up with the pixels kept hard)
+    // The meter sits a row above the 4-row ammo grid, the weapons stacked on it one gap apart (left-justified; blown up with the pixels kept hard)
+    const k = ICON_SCALE, meterY = HUD_H - 6 * DOT, stackH = shown.reduce((t, gn) => t + icons[gn.model].h * k + GAP, 0);
+    let y = meterY - stackH; cx.imageSmoothingEnabled = false;
     for (const gn of shown) { const ic = icons[gn.model]; cx.drawImage(gn.on ? ic.on : ic.off, 0, y, ic.w * k, ic.h * k); y += ic.h * k + GAP; }
     // Ammo: the rows that have something in them, stacked from the bottom
     const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
     const r = inf ? (held.some(h => h && h.ammo === 'R') ? 2 : 0) : Math.min(4, bats.R | 0);
     const rows = [[r, COL.R, true], [f, COL.F], [Math.min(4, d), COL.D], [Math.max(0, d - 4), COL.D]].filter(([n]) => n > 0);
-    const meterY = y; // (one weapon-gap under the bottom weapon)
     rows.forEach(([n, col, square], j) => {
       const y = HUD_H - (j + 1) * DOT;
       for (let k = 0; k < n; k++) { const x = HUD_W - (k + 1) * DOT; if (square) { cx.fillStyle = col; box(cx, x, y, DOT, DOT); } else dot(cx, x, y, DOT, col); }
