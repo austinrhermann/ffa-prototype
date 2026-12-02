@@ -702,6 +702,7 @@
       _c.set(x, y, z);
       sphereTris(_c, r, (t, q, dist) => {
         if (TG.leaf && TG.leaf.tris.length && t >= TG.leaf.tris[0]) return; // the gate doors stop people, not cars (they squeeze through)
+        if (TG.BOTW && TG.BOTW[t]) return; // nor the walls only bots keep to (the valley's fence)
         const ny = Math.abs(TG.NR[t * 3 + 1]); if (ny >= FLOOR_NY || (TR[t] && ny >= 0.3)) return; // floors, and the island's hillsides short of a cliff, are the suspension's business
         if (q.y < v.pos.y + 0.45) return; // nor anything below the axles (a ramp's lip as you leave it)
         let nx = _c.x - q.x, nz = _c.z - q.z, l = Math.hypot(nx, nz); if (l < 1e-5) { nx = TG.NR[t * 3]; nz = TG.NR[t * 3 + 2]; l = Math.hypot(nx, nz) || 1; }
@@ -1253,6 +1254,12 @@
         if (![v.pos.x, v.pos.y, v.pos.z, v.vel.x, v.vel.z, v.yaw, v.pitch, v.roll].every(Number.isFinite)) place(v);
         if (simulated(v)) { // fell out of the world, or sank in the sea: back where it was parked
           v.wet = v.pos.y < waterAt(v.pos.x, v.pos.z) - 0.6 ? (v.wet || 0) + dt : 0;
+          // (and down by the sea, below the level's line for people too: whoever's in it is lost with it, the driver's game for them and the host's for its bots)
+          if (v.pos.y < seaLine(v.pos.x, v.pos.z) && !v.dead) {
+            if (cur === v || ride === v) damage(P, 999, P, 'fall', false);
+            for (const e of ents) if (e.bot && e.alive && (v.owner === e.id || (v.occ && v.occ.includes(e.id)))) damage(e, 999, e, 'fall', false);
+            respawn(v); continue;
+          }
           if (v.pos.y < KILL_Y || v.wet > 2) { console.warn('Vehicle fell out of the world; last on the ground at [x, y, z]:', v.lastGround, v.name); v.wet = 0; respawn(v); }
         }
         if (simulated(v)) { drive(v, dt, v.dead ? parked : v === cur && locked ? Object.assign(input(), { reset: resetQ }) : v === cur ? idle : parked); hitWalls(v); tyreMarks(v); }
