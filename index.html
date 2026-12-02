@@ -2539,7 +2539,7 @@ const WEAPONS = {
   uzi:     { key: 'Izu',           name: 'Izu',           auto: true,  rate: 0.0625, dmg: 10, head: 26, mag: 32, startRes: 64, maxRes: 128, spread: 0.03,  hip: 0,    sprayAdd: 0.16, kick: 0.036, reload: 1.8, fov: 60, tracer: 0xffd27a, sound: 'uzi', trW: 0.014, trLife: 0.1, rangeSpread: 0.17, falloff: [10, 30, 0.5], botAcc: 0.24, vmDrop: 0.075 },
   // Rocket launcher: one rocket in the tube, three in all, and a slow reload. The rocket flies (rocketSpeed m/s) and blows up where it lands:
   // blast radius and damage are rocketR and rocketD (a grenade is 8 m and 130). yaw is fixed: the model already points down -z.
-  bazooka: { key: 'Ftube',         name: 'F Tube',        auto: false, rate: 0.5, dmg: 0, head: 0, mag: 1, startRes: 2, maxRes: 4, spread: 0, hip: 0.006, sprayAdd: 0.3, kick: 0.16, reload: 4.5, fov: 55, tracer: 0xffd28a, sound: 'bazooka', rocket: true, rocketSpeed: 38, rocketR: 11.5, rocketD: 240, fixedYaw: 0, vmScale: 0.775, vmDrop: 0.03, respawn: 60 },
+  bazooka: { key: 'Ftube',         name: 'F Tube',        auto: false, rate: 0.5, dmg: 0, head: 0, mag: 1, startRes: 2, maxRes: 4, spread: 0, hip: 0.006, sprayAdd: 0.3, kick: 0.16, reload: 4.5, fov: 55, tracer: 0xffd28a, sound: 'bazooka', rocket: true, rocketSpeed: 38, rocketR: 11.5, rocketD: 240, fixedYaw: Math.PI, /* the F Tube's open end is its +z */ vmScale: 0.775, vmDrop: 0.03, respawn: 60 },
 };
 for (const [wid, w] of Object.entries(WEAPONS)) w.id = wid;
 // Damage multiplier with distance for guns that set falloff: [full until (m), weakest from (m), weakest multiplier]. Others: always 1.
