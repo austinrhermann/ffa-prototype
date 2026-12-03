@@ -3504,7 +3504,7 @@ const PROC_CURL = [0.7, 0.9, 0.6]; // poseArms' finger curl, knuckle to tip
 // rifle); drop: in place of HAND.drop. The Master Rifle and the Battery Gun have no pistol grip or trigger guard:
 // the hand takes the wrist of the stock, with the finger under the gun just ahead of it
 const GRIPS = {
-  pistol:  { y: -0.015, z: 0.107, lean: 0.43, d: 0.075, w: 0.036, trig: [0.013, 0.012],  thumb: [[0, 0.6], [0, 1.55]] },
+  pistol:  { y: -0.015, z: 0.107, lean: 0.43, d: 0.075, w: 0.036, trig: [0.013, 0.012],  thumb: [[0, 0.5], [0, 1.25]] }, // (the thumb angled out from the gun's side: straighter ahead, its tip went into the gun)
   carbine: { y: -0.04,  z: 0.222, lean: 0.42, d: 0.074, w: 0.036, trig: [-0.015, 0.127], thumb: [[0, 0.6], [0, 1.45]] },
   uzi:     { y: -0.048, z: 0.362, lean: 0.41, d: 0.075, w: 0.03,  trig: [-0.04, 0.283],  thumb: [[0, 0.6], [0, 1.45]],
     fore: { y: -0.045, z: 0.031, d: 0.047, w: 0.04, aim: 0.3, roll: -0.5, x: -0.025 }, tuck: [0.04, -0.32, 0.25], elbowR: [-3.2, -1.2, -0.5], elbowL: [3.2, -2.6, -0.2] }, // (James's Izu, 2026-11: a raked pistol grip at the back with the orange trigger on its front, and a hex foregrip under the middle of the receiver for the left hand)
@@ -3786,13 +3786,14 @@ function loadModels() {
     }
     return { label, scene: sc, headY: hp.y, muzzle, gunDir, gunHand, gunBoneInv, wristParent, gunBoneName, sway, tpose, poses, sockets, procHold };
   }))).then(ms => { MODELS.push(...ms); });
-  const weps = Promise.all(Object.values(WEAPONS).filter(w => w.key).map(w => parseGLB(w.key).then(sc => {
+  const dbat = parseGLB('Dbattery').then(sc => { DBAT_MODEL = homeModel(sc, true); }).catch(() => {}); // (before the guns: the Laser Pistol's battery is one)
+  const weps = dbat.then(() => Promise.all(Object.values(WEAPONS).filter(w => w.key).map(w => parseGLB(w.key).then(sc => {
     if (w.key === 'Master_Rifle') sc.traverse(o => { if (o.isMesh) o.material = new THREE.MeshPhongMaterial({ color: 0xd4a52a, specular: 0xfff1b8, shininess: 70, emissive: 0x2a1c00, side: o.material.side }); });
     if (w.key === 'Battery_Gun') liftPart(sc, BATTERY_BOX, 'Battery');
     w.scene = sc; w.yaw = w.fixedYaw !== undefined ? w.fixedYaw : orientWeapon(sc);
     addReloadParts(w); // (after the yaw: the muzzle end is worked out from the gun as it was)
-  })));
-  const extras = Promise.all([parseGLB('Fbattery').then(sc => { NADE_MODEL = homeModel(sc); }), parseGLB('Dbattery').then(sc => { DBAT_MODEL = homeModel(sc, true); }).catch(() => {}),
+  }))));
+  const extras = Promise.all([parseGLB('Fbattery').then(sc => { NADE_MODEL = homeModel(sc); }), dbat,
     Promise.all([parseGLB('MidasCrab'), parseGLB('MidasCrab_open').catch(() => null)]).then(([sc, open]) => {
       HEAL_MODEL = fitHealModel(sc); HEALS.forEach(h => h.objs.forEach(dressHeal)); if (open) HEAL_OPEN = fitHealModel(open);
     }).catch(() => {})]); // (no crab: the white boxes stay)
@@ -4326,8 +4327,8 @@ const RL = { e0: 0.085, eLen: 0.58, handAt: 0.5, hit: 0.74, dx: -1.34, vy: 1.55,
 const RL_AXIS = new V3(0.5, 0.35, 0.8).normalize(), Y_UP = new V3(0, 1, 0);
 const RLS = {
   shotgun: { part: 'Battery', side: true, long: [0, 0, 1], fly: RL },
-  pistol: { part: 'Mag', prop: { n: 3, r: 0.0125, h: 0.04, col: 0xe8c33a }, at: [0, -0.0745, -0.067], long: [0, 0.92, 0.39], ins: [0, 0.92, 0.39], hov: 0.2,
-    fly: { e0: 0.16, eLen: 0.5, dx: 0.15, vy: -0.15, g: 3.4, spin: 3, slide: 0.15, slideT: 0.22 }, hold: { x: -0.1, y: 0.2, z: -0.02, pitch: 0.45, roll: 0 } },
+  pistol: { part: 'Mag', dbat: true, at: [0, 0.052, -0.03], rq: [0, 0, 1, 0], long: [0, 0, 1], ins: [0, -1, 0], hov: 0.08, // (dbat: a whole D battery sits in the top of the body, like the Carbine's)
+    fly: { e0: 0.08, eLen: 0.55, dx: 0.2, vy: 2.6, g: 6, spin: 4, slide: 0.08, slideT: 0.12 }, hold: { x: 0, y: 0, z: 0, pitch: 0, roll: 0 } }, // (shot straight up out of the top; no tilt: the reload is too quick)
   uzi: { part: 'Clip', prim: true, long: [0, 0, 1], ins: [0, -1, 0], hov: 0.24, // (prim: the D battery is its own piece of the model, with its own material)
     fly: { e0: 0.16, eLen: 0.55, dx: 0.1, vy: -0.1, g: 3.6, spin: 1.5, slide: 0.045, slideT: 0.15 }, hold: { x: -0.08, y: 0, z: 0.02, pitch: 0.1, roll: -0.9, tiltAt: 0.25 } },
   rifle: { part: 'Mag', prop: { n: 1, r: 0.02, h: 0.09, col: 0xd9d9d9, cap: 0xd4a52a }, at: [0, -0.01, -0.05], long: [0, 1, 0], ins: [0, -1, 0], hov: 0.17,
@@ -4365,6 +4366,13 @@ function addReloadParts(w) {
     if (clip && sp.cells) { // hidden until it is the fresh one in your hand (rlTick)
       const c = sp.cells, bb = clip.geometry.boundingBox || (clip.geometry.computeBoundingBox(), clip.geometry.boundingBox), cells = makeMag({ ...c, side: true });
       cells.name = 'Cells'; cells.rotation.y = Math.PI / 2; cells.position.set(0, bb.max.y + c.h / 2 - 0.004, (bb.min.z + bb.max.z) / 2); cells.visible = false; clip.add(cells);
+    }
+  } else if (sp.dbat) { // the D battery mesh as it was modelled (long along +z, like the gun), in the top of the gun, always in view
+    let dm = null; if (DBAT_MODEL) DBAT_MODEL.traverse(o => { if (!dm && o.isMesh) dm = o; });
+    if (dm) {
+      const g = dm.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()); g.translate(-c.x, -c.y, -c.z);
+      const bat = new THREE.Mesh(g, dm.material); bat.name = sp.part; bat.castShadow = gm.castShadow; bat.receiveShadow = gm.receiveShadow;
+      bat.position.fromArray(sp.at); bat.userData.rest = sp.at.slice(); bat.userData.restQ = sp.rq || [0, 0, 0, 1]; bat.quaternion.fromArray(bat.userData.restQ); gm.add(bat); // (rq: turned so its label shows)
     }
   } else if (sp.prop) {
     const m = makeMag(sp.prop); m.name = sp.part; m.position.fromArray(sp.at); m.quaternion.setFromUnitVectors(Y_UP, new V3(...sp.long).normalize()); m.visible = false;
