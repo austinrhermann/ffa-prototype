@@ -3389,10 +3389,10 @@ const WEAPONS = {
   // (0.20 hip spread at 40 m and beyond) and its bullets weaken with distance (falloff: full damage to 10 m, half from 30 m).
   // Bigger magazine, quicker reload, its own sound (sounds/uzi.wav).
   // vmDrop lowers it in first person: the long magazine makes it much taller than the other guns, so centred it would cover the crosshair.
-  uzi:     { key: 'Izu',           name: 'Izu',           auto: true,  rate: 0.0625, dmg: 10, head: 26, mag: 32, startRes: 64, maxRes: 128, spread: 0.03,  hip: 0,    sprayAdd: 0.16, kick: 0.036, reload: 1.8, fov: 60, tracer: 0xffd27a, sound: 'uzi', trW: 0.014, trLife: 0.1, rangeSpread: 0.17, falloff: [10, 30, 0.5], botAcc: 0.24, vmDrop: 0.075 },
+  uzi:     { key: 'Izu',           name: 'Izu',           auto: true,  rate: 0.0625, dmg: 10, head: 26, mag: 32, startRes: 64, maxRes: 128, spread: 0.03,  hip: 0,    sprayAdd: 0.16, kick: 0.036, reload: 1.8, fov: 60, tracer: 0xffd27a, sound: 'uzi', trW: 0.014, trLife: 0.1, rangeSpread: 0.17, falloff: [10, 30, 0.5], botAcc: 0.24, vmDrop: 0.075, fpvFwd: 0, fpvUp: 0.09, fpvX: -0.12 },
   // Rocket launcher: one rocket in the tube, three in all, and a slow reload. The rocket flies (rocketSpeed m/s) and blows up where it lands:
   // blast radius and damage are rocketR and rocketD (a grenade is 8 m and 130). yaw is fixed: the model already points down -z.
-  bazooka: { key: 'Ftube',         name: 'F Tube',        auto: false, rate: 0.5, dmg: 0, head: 0, mag: 1, startRes: 2, maxRes: 4, spread: 0, hip: 0.006, sprayAdd: 0.3, kick: 0.16, reload: 4.5, fov: 55, tracer: 0xffd28a, sound: 'bazooka', rocket: true, rocketSpeed: 38, rocketR: 11.5, rocketD: 240, fixedYaw: Math.PI, /* the F Tube's open end is its +z */ vmScale: 0.775, vmDrop: 0.03, respawn: 60 },
+  bazooka: { key: 'Ftube',         name: 'F Tube',        auto: false, rate: 0.5, dmg: 0, head: 0, mag: 1, startRes: 2, maxRes: 4, spread: 0, hip: 0.006, sprayAdd: 0.3, kick: 0.16, reload: 4.5, fov: 55, tracer: 0xffd28a, sound: 'bazooka', rocket: true, rocketSpeed: 38, rocketR: 11.5, rocketD: 240, fixedYaw: Math.PI, /* the F Tube's open end is its +z */ vmScale: 0.775, vmDrop: 0.03, fpvUp: 0.1, respawn: 60 },
 };
 for (const [wid, w] of Object.entries(WEAPONS)) w.id = wid;
 // Damage multiplier with distance for guns that set falloff: [full until (m), weakest from (m), weakest multiplier]. Others: always 1.
@@ -3502,7 +3502,8 @@ const PROC_CURL = [0.7, 0.9, 0.6]; // poseArms' finger curl, knuckle to tip
 const GRIPS = {
   pistol:  { y: -0.015, z: 0.107, lean: 0.43, d: 0.075, w: 0.036, trig: [0.013, 0.012],  thumb: [[0, 0.6], [0, 1.55]] },
   carbine: { y: -0.04,  z: 0.222, lean: 0.42, d: 0.074, w: 0.036, trig: [-0.015, 0.127], thumb: [[0, 0.6], [0, 1.45]] },
-  uzi:     { y: 0.047,  z: 0.082, lean: 0,    d: 0.075, w: 0.036, trig: [0.073, 0.014],  thumb: [[0.4, 0.2], [0, 1.6]] },
+  uzi:     { y: -0.048, z: 0.362, lean: 0.41, d: 0.075, w: 0.03,  trig: [-0.04, 0.283],  thumb: [[0, 0.6], [0, 1.45]],
+    fore: { y: -0.075, z: 0.031, d: 0.047, w: 0.04 }, tuck: [0.15, -0.3, 0.29], elbowR: [-1.1, -0.8, -0.5], elbowL: [1.0, -1, -0.2] }, // (James's Izu, 2026-11: a raked pistol grip at the back with the orange trigger on its front, and a hex foregrip under the middle of the receiver for the left hand)
   bazooka: { y: -0.045, z: 0.003, lean: 0.14, d: 0.05,  w: 0.038, trig: [-0.043, -0.05], thumb: [[-0.6, 0.4], [0.3, 1.45]], drop: 0 }, // (a bar under its short grip would come through the fingers)
   rifle:   { y: -0.01,  z: 0.37,  lean: 0.9,  d: 0.06,  w: 0.05,  trig: [-0.024, 0.29],  thumb: [[-0.4, 0.2], [0.8, 1.45]] },
   shotgun: { y: 0.016,  z: 0.287, lean: 0.9,  d: 0.051, w: 0.05,  trig: [-0.022, 0.176], thumb: [[-0.15, 0.6], [0, 1.55]] },
@@ -3517,6 +3518,7 @@ const HAND = {
   palm: 0.02, finger: 0.012, knuckle: 0.144, turn: 0.3, drop: 0.02, tip: 0.03,
   trig: { out: 0.028, pole: [1, -0.6, 0] },
   curl: { Middle: [1.45, 1.65, 0.5], Ring: [1.1, 1.75, 0.5], Pinky: [0.8, 1.5, 0.45] }, // (the ring and little knuckles sit further back, so they reach forward before wrapping)
+  curlL: 1, // (the left hand's fingers close the same way)
 };
 // How the hand takes gun id: it turns about the wrist partway (HAND.turn) toward the grip's lean, and the gun goes where the palm and
 // the closed fingers hold that grip, its barrel along the aim. Model space, from the procedural hold; worked out once per model and gun
@@ -3524,28 +3526,71 @@ function gripFit(m, id) {
   const cache = m.grips || (m.grips = {}); if (id in cache) return cache[id];
   const g = GRIPS[id], w = WEAPONS[id];
   if (!g || !m.sway || !m.procHold || !m.wristParent || !w || !w.scene) return null; // (not cached: the gun may not have loaded yet)
-  const W0 = m.gunBoneInv.clone().invert(), pw = new V3().setFromMatrixPosition(W0), w0q = new THREE.Quaternion().setFromRotationMatrix(W0);
+  const H = holdFor(m, id), inv = H ? H.inv : m.gunBoneInv, wristParent = H ? H.wristParent : m.wristParent, hold = H ? H.dict : m.procHold;
+  const { Q, pw, w0q, W1, T } = gunPlace(m, g, inv.clone().invert());
+  const wrist = new THREE.Quaternion(); wristParent.clone().invert().multiply(W1).decompose(new V3(), wrist, new V3());
+  const child = centeredClone(w.scene, w.yaw).children[0]; child.updateMatrix();
+  const muzzle = nativeMuzzlePoint(w.scene, w.yaw).applyMatrix4(child.matrix).applyMatrix4(T);
+  const holder = W1.clone().invert().multiply(T), f = fingerHold(m, g, holder, hold, inv);
+  return cache[id] = { Q, pivot: pw, wrist, thumb: Q.clone().multiply(w0q).multiply(f.thumb), bones: f.bones, T, holder, muzzle, hold: H ? H.dict : null };
+}
+// Where a gun goes for a right wrist with world matrix W0 (model space): the hand turns about the wrist partway (HAND.turn) toward the
+// grip's lean, and the gun lies level along the aim with its grip in the closed hand. Returns that turn (Q), the turned hand (W1) and the
+// gun's frame (T: the gun's own frame, muzzle toward -z and up +y, to model space)
+function gunPlace(m, g, W0) {
+  const pw = new V3().setFromMatrixPosition(W0), w0q = new THREE.Quaternion().setFromRotationMatrix(W0);
   const G = new THREE.Matrix4().lookAt(new V3(), m.gunDir, new V3(0, 1, 0)), gq = new THREE.Quaternion().setFromRotationMatrix(G);
   const down = new V3(0, -Math.cos(g.lean), Math.sin(g.lean)); // down the grip, on the gun
   const Q = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, -1).applyQuaternion(w0q), down.clone().applyQuaternion(gq)), HAND.turn);
   const W1 = new THREE.Matrix4().makeRotationFromQuaternion(Q).setPosition(pw.clone().sub(pw.clone().applyQuaternion(Q))).multiply(W0);
-  const wrist = new THREE.Quaternion(); m.wristParent.clone().invert().multiply(W1).decompose(new V3(), wrist, new V3());
   const grip = new V3(-(HAND.palm + g.w / 2), HAND.knuckle - HAND.finger - g.d / 2, 0), gp = new V3(0, g.y, g.z).addScaledVector(down, g.drop !== undefined ? g.drop : HAND.drop);
   const T = G.clone().setPosition(grip.clone().applyMatrix4(W1).sub(gp.applyQuaternion(gq)));
-  const child = centeredClone(w.scene, w.yaw).children[0]; child.updateMatrix();
-  const muzzle = nativeMuzzlePoint(w.scene, w.yaw).applyMatrix4(child.matrix).applyMatrix4(T);
-  const holder = W1.invert().multiply(T), f = fingerHold(m, g, holder);
-  return cache[id] = { Q, pivot: pw, wrist, thumb: Q.clone().multiply(w0q).multiply(f.thumb), bones: f.bones, T, holder, muzzle };
+  return { Q, pw, w0q, W1, T };
+}
+// A gun with a foregrip (GRIPS[id].fore) is held in both hands, and the procedural hold can't do that: it holds the gun out at the end of
+// a nearly straight right arm, too far ahead for the left hand to reach a grip a foot in front of the right's. So the right hand is
+// tucked in (g.tuck: its wrist from the right shoulder, in arm lengths, x toward the chest; g.elbowR: which way that elbow goes) and the
+// left arm reaches out (g.elbowL) to the foregrip, its palm on the grip's left side, the fingers round the front (fore: the grip's middle
+// y and z in the gun's frame, its depth d and width w; HAND.curl, from the right hand, closes them). Worked out on the model's own
+// scene (put back as it was) with the rig helpers of the victory pose, once per model and gun: the bones as a hold (dict, like
+// procHold), the right wrist's inverse world matrix (inv) and its parent's world matrix. null for a gun without a foregrip
+let THUMB_L = 1;
+function holdFor(m, id) {
+  const h = m.holds || (m.holds = {}); if (id in h) return h[id];
+  const g = GRIPS[id], sc = m.scene, spine = sc && sc.getObjectByName('DEF-Spine1');
+  if (!g || !g.fore || !m.procHold || !spine) return h[id] = null;
+  const F = g.fore, r0 = { wrap: sc, root: sc, upper: spine.parent.children.filter(o => o.isBone && !o.name.startsWith('DEF-Thigh')).map(b => ({ b })) };
+  const snap = []; sc.traverse(o => { if (o.isBone) snap.push([o, o.position.clone(), o.quaternion.clone()]); });
+  const put = () => { for (const [b, p, q] of snap) { b.position.copy(p); b.quaternion.copy(q); } sc.updateMatrixWorld(true); };
+  put(); // (as the procedural hold left it)
+  const wr = rigBone(r0, 'DEF-WristR'), wq0 = wr.getWorldQuaternion(new THREE.Quaternion()), SR = vicPos(r0, 'DEF-UpperArm_1R');
+  const L = SR.distanceTo(vicPos(r0, 'DEF-Forearm_1R')) + vicPos(r0, 'DEF-Forearm_1R').distanceTo(vicPos(r0, 'DEF-WristR'));
+  const doneR = followHand(r0, 'R');
+  reachLimb(r0, ['DEF-UpperArm_1R', 'DEF-Forearm_1R', 'DEF-WristR'], SR.clone().add(new V3(...g.tuck).multiplyScalar(L)), new V3(...g.elbowR));
+  setWorldQuat(wr, wq0); doneR(); // (the wrist keeps the turn the procedural hold gave it)
+  const W0 = wr.matrixWorld.clone(), p = gunPlace(m, g, W0), doneL = followHand(r0, 'L');
+  const target = new V3(-(HAND.palm + F.w / 2), F.y, F.z + HAND.knuckle - HAND.finger - F.d / 2).applyMatrix4(p.T);
+  reachLimb(r0, ['DEF-UpperArm_1L', 'DEF-Forearm_1L', 'DEF-WristL'], target, new V3(...g.elbowL));
+  doneL(); const doneL2 = followHand(r0, 'L'); // (the fingers catch up with the wrist before the hand is turned: it measures them)
+  aimHand(r0, 'L', m.gunDir.clone().normalize(), new V3(0, 1, 0)); doneL2();
+  for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) HAND.curl[f === 'Index' ? 'Middle' : f].forEach((a, i) => { const b = rigBone(r0, 'DEF-Finger_' + f + (i + 1) + 'L'); if (b) b.quaternion.multiply(_q.setFromAxisAngle(_X, HAND.curlL * a)); });
+  for (const [n, k] of [['Thumb1', 0.3], ['Thumb2', 0.5], ['Thumb3', 0.5]]) { const b = rigBone(r0, 'DEF-Finger_' + n + 'L'); if (b) b.quaternion.multiply(_q.setFromAxisAngle(_X, THUMB_L * k)); } // (the thumb wraps the post instead of poking through it)
+  sc.updateMatrixWorld(true);
+  const dict = {}; sc.traverse(o => { if (o.isBone) dict[o.name] = { pos: o.position.clone(), quat: o.quaternion.clone() }; });
+  const gap = vicPos(r0, 'DEF-WristL').distanceTo(target), out = { dict, inv: wr.matrixWorld.clone().invert(), wristParent: wr.parent.matrixWorld.clone(), gap };
+  put();
+  if (gap > 0.01) console.warn(m.label + ': the left hand is ' + (gap * 100).toFixed(1) + ' cm short of the ' + id + "'s foregrip");
+  return h[id] = out;
 }
 // The trigger finger and the thumb, for gun grip g held by holder (the gun's frame to the turned hand's): their bones copied from the
 // hold into the hand's frame (the wrist at the origin) and turned there. The index finger's last joint goes just right of the trigger,
 // its tip round the trigger's front; the thumb rests on the gun's left side, pointing up and forward (GRIPS[id].thumb).
 // Returns the thumb root's turn in the hand's frame, and the other bones' own turns
-function fingerHold(m, g, holder) {
+function fingerHold(m, g, holder, hold, inv) {
   const hand = new THREE.Group(), one = new V3(1, 1, 1), at = (x, y, z) => new V3(x, y, z).applyMatrix4(holder), dir = (x, y, z) => new V3(x, y, z).transformDirection(holder);
   const chain = names => { let p = hand; return names.map((n, i) => {
-    const o = new THREE.Object3D(), t = m.procHold[n]; o.name = n;
-    if (i) { o.position.copy(t.pos); o.quaternion.copy(t.quat); } else m.gunBoneInv.clone().multiply(new THREE.Matrix4().compose(t.pos, t.quat, one)).decompose(o.position, o.quaternion, new V3());
+    const o = new THREE.Object3D(), t = hold[n]; o.name = n;
+    if (i) { o.position.copy(t.pos); o.quaternion.copy(t.quat); } else inv.clone().multiply(new THREE.Matrix4().compose(t.pos, t.quat, one)).decompose(o.position, o.quaternion, new V3());
     p.add(o); return p = o;
   }); };
   const pos = o => o.getWorldPosition(new V3()), yAxis = o => new V3(0, 1, 0).transformDirection(o.matrixWorld);
@@ -3564,10 +3609,12 @@ function fingerHold(m, g, holder) {
 }
 // A rig's right hand: the wrist and fingers as poseArms left them, or turned and closed round a gun's grip (gripFit)
 const HAND_BONES = ['Index', 'Middle', 'Ring', 'Pinky'].flatMap(f => [1, 2, 3].map(n => 'DEF-Finger_' + f + n + 'R')).concat(['DEF-Finger_Thumb2R', 'DEF-Finger_Thumb3R']);
-function setHand(rig, fit) {
+const ARM_BONES = HAND_BONES.concat(HAND_BONES.map(n => n.slice(0, -1) + 'L'), ['DEF-Forearm_1R', 'DEF-Forearm_1L', 'DEF-WristL']); // (the arm and hand bones that hang off the arm itself: a two-handed hold turns them too)
+function setHand(rig, fit, hold) {
   const m = rig.model, wr = rigBone(rig, 'DEF-WristR'); if (!wr || !m.procHold) return;
-  wr.quaternion.copy(fit ? fit.wrist : m.procHold[wr.name].quat); rig.wristRest = wr.quaternion.clone(); // (your own body's first-person reload rolls the wrist and puts it back)
-  for (const n of HAND_BONES) { const b = rigBone(rig, n); if (b) b.quaternion.copy(m.procHold[n].quat); }
+  hold = hold || m.procHold; // (a gun held in both hands has a hold of its own)
+  wr.quaternion.copy(fit ? fit.wrist : hold[wr.name].quat); rig.wristRest = wr.quaternion.clone(); // (your own body's first-person reload rolls the wrist and puts it back)
+  for (const n of ARM_BONES) { const b = rigBone(rig, n); if (b && hold[n]) b.quaternion.copy(hold[n].quat); }
   if (!fit) return;
   for (const f in HAND.curl) HAND.curl[f].forEach((ang, i) => { const b = rigBone(rig, 'DEF-Finger_' + f + (i + 1) + 'R'); if (b) b.quaternion.multiply(_q.setFromAxisAngle(_X, ang - PROC_CURL[i])); });
   for (const n in fit.bones) { const b = rigBone(rig, n); if (b) b.quaternion.copy(fit.bones[n]); }
@@ -3866,15 +3913,16 @@ function setRigWeapon(rig, id, obj) { // obj: something else to hold (the knife,
   rig.gunId = obj ? null : id; // (the gun in the hand, for heldMuzzle)
   // Each weapon uses its own authored hold and socket, or the original procedural hold and grip.
   const authored = m.poses && m.poses['hold_' + id] && m.sockets && m.sockets[id];
-  const hold = authored ? m.poses['hold_' + id] : m.procHold;
+  const fit = !authored && !obj && gripFit(m, id);
+  const hold = authored ? m.poses['hold_' + id] : fit && fit.hold || m.procHold;
+  rig.leftHold = !!(fit && fit.hold); // (the left hand is on the gun too: it doesn't swing with the walk)
   if (hold) {
     for (const u of rig.upper) { const t = hold[u.b.name]; if (t) { u.pos.copy(t.pos); u.rest.copy(t.quat); } }
     for (const a of rig.armBones) { const t = hold[a.b.name]; if (t) { a.stand.pos.copy(t.pos); a.stand.quat.copy(t.quat); } }
     // Authored holds are already level; procedural holds retain their original low-ready correction.
     rig.raise = authored ? 0 : m.gunDir ? Math.asin(Math.max(-1, Math.min(1, m.gunDir.y))) : 0;
   }
-  const fit = !authored && !obj && gripFit(m, id);
-  setHand(rig, fit);
+  setHand(rig, fit, fit && fit.hold);
   if (authored) {
     const w = WEAPONS[id], holder = new THREE.Group(); holder.add(w.scene.clone(true));
     holder.matrixAutoUpdate = false; holder.matrix.copy(m.sockets[id]); holder.userData.native = true;
@@ -3997,7 +4045,7 @@ function animRig(r, dt, speed, crouch, pitch) {
   // the arms make up the difference, so the gun still follows the aim exactly
   const fp = r === P.rig ? bodyK : 0, a1 = (lean - r.pt * 0.4) * (1 - fp) + (lean * 0.15 - Math.abs(r.pt) * 0.5) * fp; // crouched, barely any forward lean: it would swing the neck and shoulders into the lens
   poseUpper(r, a1, -r.pt - a1, r === P.rig ? fpvA2 * bodyK : 0);
-  if (r.model.sway) swayArm(r, s * 0.5 * A * (1 - C));
+  if (r.model.sway && !r.leftHold) swayArm(r, s * 0.5 * A * (1 - C)); // (a hand on the gun's foregrip stays there)
 }
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _X = new V3(1, 0, 0), _Z = new V3(0, 0, 1), _p2 = new V3();
 function poseUpper(r, a1, a2, armExtra) { // armExtra: more turn for the arms alone (a reload drops the gun, the head stays put)
@@ -4171,7 +4219,7 @@ function fpvPose(r) {
   const hip = VMW[r.held] ? VMW[r.held].hip : HELD_HIP[r.held]; if (!hip) return;
   _fh.copy(hip); if (VMW[r.held]) _fh.add(FPV_OUT);
   const bob = (P.onGround ? Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 6.5) : 0) * (1 - 0.8 * adsK); // walking bob, the same sway as the old viewmodel
-  _fh.x += Math.sin(bobT) * 0.01 * bob; _fh.y += Math.abs(Math.cos(bobT)) * 0.012 * bob; _fh.z = Math.max(_fh.z, -FPV_LONG) - ((WEAPONS[r.held] || {}).fpvFwd || 0); if (VMW[r.held]) _fh.z += vmKick * 0.05; fpvA2 = 0; fpvAimW = 1; fpvPitch = fpvRoll = 0; r.hideHeld = false; // recoil: the same push back as the ADS viewmodel; long guns reach back past the lens, so the arm stays out of the view
+  _fh.x += Math.sin(bobT) * 0.01 * bob; _fh.y += Math.abs(Math.cos(bobT)) * 0.012 * bob; _fh.z = Math.max(_fh.z, -FPV_LONG) - ((WEAPONS[r.held] || {}).fpvFwd || 0); { const wf = WEAPONS[r.held] || {}; _fh.y += wf.fpvUp || 0; _fh.x += wf.fpvX || 0; } if (VMW[r.held]) _fh.z += vmKick * 0.05; fpvA2 = 0; fpvAimW = 1; fpvPitch = fpvRoll = 0; r.hideHeld = false; // recoil: the same push back as the ADS viewmodel; long guns reach back past the lens, so the arm stays out of the view
   if (r.held === 'knife' && knifeT > 0) {
     const t = 1 - knifeT / 0.6, a = sstep(0, 0.3, t), b = sstep(0.3, 0.55, t), c = sstep(0.55, 1, t);
     _fh.lerp(STAB_BACK, a).lerp(STAB_OUT, b).lerp(hip, c); fpvA2 = -0.5 * a * (1 - b) + 0.1 * b * (1 - c);
@@ -4192,6 +4240,7 @@ function fpvPose(r) {
     _fh.lerp(RELOAD_AT, k); fpvA2 = RELOAD_BEND * k; fpvAimW = 1 - k;
   }
 }
+const handOn = (r, b) => b.name.endsWith('R') || r.leftHold && b.name.endsWith('L'); // (the arm bones that go with the gun in first person: the right's, and the left's when it is on the gun's foregrip too)
 function fpvFit(r) {
   const hip = _fh; if (!r.gunVis || !r.upper.length || !VMW[r.held] && !HELD_HIP[r.held]) return;
   if (r.wristRest) r.gunBone.quaternion.copy(r.wristRest); // (a reload may have rolled it)
@@ -4212,7 +4261,7 @@ function fpvFit(r) {
     const node = r.upper[0].b.parent; node.getWorldQuaternion(_qb2);
     _qd.copy(_qb2).invert().multiply(_qi).multiply(_qb2); // into the armature's frame
     _fp.copy(_fc); node.worldToLocal(_fp);
-    for (const u of r.upper) if (u.lv === 2 && u.b.name.endsWith('R')) { u.b.position.sub(_fp).applyQuaternion(_qd).add(_fp); u.b.quaternion.premultiply(_qd); }
+    for (const u of r.upper) if (u.lv === 2 && handOn(r, u.b)) { u.b.position.sub(_fp).applyQuaternion(_qd).add(_fp); u.b.quaternion.premultiply(_qd); }
     r.wrap.updateMatrixWorld(true); _fb.setFromObject(gv).getCenter(_fc);
   }
   if (fpvRoll && VMW[r.held] && r.wristRest) { // a reload also rolls the gun (top to the left, so the hatch shows): the hand turns at the wrist, as the whole arm turning would swing the shoulder across the view
@@ -4236,7 +4285,7 @@ function fpvFit(r) {
   const K = Math.tan(camera.fov * Math.PI / 360) / Math.tan(vmCam.fov * Math.PI / 360);
   _fd.set(hip.x * K, hip.y * K, hip.z).applyMatrix4(camera.matrixWorld).sub(_fc).multiplyScalar(bodyK);
   _fm.setFromMatrix4(r.upper[0].b.parent.matrixWorld).invert(); _fd.applyMatrix3(_fm);
-  for (const u of r.upper) if (u.lv === 2 && u.b.name.endsWith('R')) u.b.position.add(_fd);
+  for (const u of r.upper) if (u.lv === 2 && handOn(r, u.b)) u.b.position.add(_fd);
   r.wrap.updateMatrixWorld(true); // the muzzle (tracer, flash, smoke) reads the finished pose
   fpvReload(r);
 }
@@ -5085,6 +5134,7 @@ function aimHand(r, side, hd, kl) {
   setWorldQuat(wr, q.multiply(wr.getWorldQuaternion(new THREE.Quaternion()))); r.wrap.updateMatrixWorld(true);
 }
 function curlFingers(r, side, angs) {
+  if (side === 'L' && r.model.procHold) for (const n of HAND_BONES) { const b = rigBone(r, n.slice(0, -1) + 'L'); if (b) b.quaternion.copy(r.model.procHold[b.name].quat); } // (a left hand already closed on a foregrip opens first)
   for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) angs.forEach((a, i) => { const b = rigBone(r, 'DEF-Finger_' + f + (i + 1) + side); if (b) b.quaternion.multiply(_q.setFromAxisAngle(_X, a)); });
 }
 // Face straight ahead (no RIG_TURN), legs and upper body from the hold
