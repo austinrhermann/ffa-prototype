@@ -582,7 +582,6 @@
   #healtin{position:fixed;z-index:6;display:none;pointer-events:none}
   #rhp{position:fixed;left:92px;top:92px;z-index:6;width:92px;height:92px;display:none;pointer-events:none}
   body.range-on #hpbar{visibility:hidden}
-  body.range-on:not(.touch) #ammo{display:none} /* (the old clip and grenade count: the bottom-right HUD has them) */
   #rpanel{position:fixed;top:0;right:0;bottom:0;width:min(400px,100vw);z-index:40;background:rgba(18,22,27,.95);color:#e8ece6;font:14px/1.35 system-ui,sans-serif;overflow-y:auto;padding:16px 16px 28px;box-sizing:border-box;display:none;border-left:1px solid #2f3742}
   #rpanel h2{margin:0 0 2px;font-size:20px}#rpanel .sub{color:#9aa5b1;margin:0 0 10px;font-size:13px}
   #rpanel details{border-top:1px solid #2f3742;padding:6px 0}
@@ -603,7 +602,9 @@
   #rcross i{position:absolute;left:50%;top:50%;width:2px;height:20px;margin:-10px 0 0 -1px;background:#e51c1c;display:none}#rcross i:first-child{transform:rotate(45deg)}#rcross i:last-child{transform:rotate(-45deg)}
   #rcross.kill i{display:block}
   body.range-on .ch{display:none}
-  body.touch #rhp,body.touch #rhud{display:none!important}`;
+  body.range-on #ammo{display:none}
+  body.hudtop #rhud{right:40px;bottom:auto;top:40px;filter:drop-shadow(0 0 1px rgba(0,0,0,.7)) drop-shadow(0 1px 2px rgba(0,0,0,.35))} /* (a faint dark edge: up against the sky the grey-blue spare guns vanish without it) */
+  body.touch.hudtop #rhud{right:calc(34px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px))}`;
   document.head.append(css);
 
   const panel = document.createElement('div'); panel.id = 'rpanel';
@@ -740,17 +741,47 @@
   RANGE.silhouette = silhouette; // (for exporting the art)
   // The clip bar: what's left in the clip of the gun in your hands, its top at y. A battery gun's or the rifle's: green,
   // going black from the left as you shoot. The F tube's: red with an F battery in it, black from the shot until it's loaded again.
-  function drawClip(cx, s, y) { // y: its top edge
+  function drawClip(cx, s, y, x, w, h) { // (x, y): its top left corner, w × h
     if (!s) return;
-    const x = HUD_W - GRID;
-    if (s.kind === 'tube') { cx.fillStyle = P.ammo > 0 ? COL.F : '#000'; box(cx, x, y, GRID, DOT); return; }
+    if (s.kind === 'tube') { cx.fillStyle = P.ammo > 0 ? COL.F : '#000'; box(cx, x, y, w, h); return; }
     if (s.kind !== 'gun' || (s.ammo !== 'R' && s.ammo !== 'D')) return;
-    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = GRID * (clip ? 1 - left / clip : 1);
-    cx.fillStyle = CLIP_ON; box(cx, x, y, GRID, DOT); cx.fillStyle = '#000'; box(cx, x, y, used, DOT);
+    const clip = clipOf(s), left = Math.max(0, Math.min(clip, P.ammo | 0)), used = w * (clip ? 1 - left / clip : 1);
+    cx.fillStyle = CLIP_ON; box(cx, x, y, w, h); cx.fillStyle = '#000'; box(cx, x, y, used, h);
+  }
+  // The top-right strip (first person on a computer, and always on a phone; chosen 2026-12-03 from docs/hud-mockups, D2 and M1):
+  // one band hanging from the top right. From the left: the health circle, the batteries in one line (D, F, rifle clips, half a
+  // cell between kinds) with the clip meter under its right end, then the guns stacked on the far right (the one in your hands on top).
+  // TOP: the sizes in screen px (c: the circle, d: an ammo cell, mh: the meter's height, k: the guns' scale, g: the gap between guns, sp: between the three parts).
+  const TOP = { desk: { c: 80, d: 26, mh: 14, k: 2, g: 6, sp: 22, mg: 10 }, touch: { c: 36, d: 14, mh: 8, k: 1, g: 3, sp: 10, mg: 5 } };
+  const topMode = () => document.body.classList.contains('touch') || !tpOn; // (third person on a computer keeps the corners: health top left, the block bottom right)
+  let topCirc = null; // where the strip's circle is on its canvas (heal tin: RANGE.hpRect)
+  function drawTop(guns, rows, s) {
+    const T = TOP[document.body.classList.contains('touch') ? 'touch' : 'desk'], d = T.d, k = T.k;
+    const kinds = rows.filter(([n]) => n > 0), lineW = kinds.reduce((t, [n]) => t + n * d, 0) + Math.max(0, kinds.length - 1) * d / 2;
+    const clipOn = s && (s.kind === 'tube' || (s.kind === 'gun' && (s.ammo === 'R' || s.ammo === 'D'))), midW = Math.max(lineW, clipOn ? d * 4 : 0);
+    const gunsW = guns.length ? 64 * k : 0, gunsH = guns.reduce((t, gn) => t + icons[gn.model].h * k, 0) + Math.max(0, guns.length - 1) * T.g;
+    const W = Math.ceil(T.c + (midW ? T.sp + midW : 0) + (gunsW ? T.sp + gunsW : 0)), H = Math.ceil(Math.max(T.c, d + T.mg + T.mh + 2, gunsH));
+    const cx = fitCanvas(hudEl, W, H); cx.clearRect(0, 0, W, H); cx.imageSmoothingEnabled = false;
+    dot(cx, 0, 0, T.c, hpCol || '#0066cc'); topCirc = { x: 0, y: 0, s: T.c };
+    let y = 0; const gx = W - gunsW;
+    for (const gn of guns) { const ic = icons[gn.model]; cx.drawImage(gn.on ? ic.on : ic.off, gx, y, ic.w * k, ic.h * k); y += ic.h * k + T.g; }
+    const right = gunsW ? gx - T.sp : W, top = 2;
+    let x = right - lineW;
+    kinds.forEach(([n, col, square]) => { for (let i = 0; i < n; i++) { if (square) { cx.fillStyle = col; box(cx, x + d * 0.08, top + d * 0.08, d * 0.84, d * 0.84); } else dot(cx, x, top, d, col); x += d; } x += d / 2; });
+    if (clipOn) drawClip(cx, s, top + d + T.mg, right - d * 4, d * 4, T.mh);
   }
   let slotsKey = '';
   function drawSlots() {
-    const cx = hudCx; cx.clearRect(0, 0, HUD_W, HUD_H);
+    if (topMode()) {
+      const start = cur < HANDS ? cur : 0, guns = [];
+      for (let k = 0; k < HANDS; k++) { const i = (start + k) % HANDS, h = held[i]; if (h && h.model && icons[h.model]) guns.push({ model: h.model, on: i === cur }); }
+      const inf = S.ammo.infinite, d = inf ? 8 : Math.min(8, bats.D | 0), f = inf ? 4 : Math.min(4, bats.F | 0);
+      const r = inf ? (held.some(h => h && h.ammo === 'R') ? 2 : 0) : Math.min(4, bats.R | 0);
+      if (VEH.noGuns) return drawTop([], [], null);
+      return drawTop(guns, [[d, COL.D], [f, COL.F], [r, COL.R, true]], handSlot(cur));
+    }
+    topCirc = null;
+    const cx = fitCanvas(hudEl, HUD_W, HUD_H); cx.clearRect(0, 0, HUD_W, HUD_H);
     // Weapons: the hands with a gun, starting from the one you hold
     const start = cur < HANDS ? cur : 0, guns = [];
     for (let k = 0; k < HANDS; k++) { const i = (start + k) % HANDS, h = held[i]; if (h && h.model) guns.push({ model: h.model, on: i === cur }); }
@@ -767,7 +798,7 @@
       const y = HUD_H - (j + 1) * DOT;
       for (let k = 0; k < n; k++) { const x = HUD_W - (k + 1) * DOT; if (square) { cx.fillStyle = col; box(cx, x, y, DOT, DOT); } else dot(cx, x, y, DOT, col); }
     });
-    drawClip(cx, handSlot(cur), meterY);
+    drawClip(cx, handSlot(cur), meterY, HUD_W - GRID, GRID, DOT);
   }
   const fmt = (n, step) => (step >= 1 ? String(Math.round(n)) : step >= 0.1 ? (+n).toFixed(1) : (+n).toFixed(2));
   const plural = (n, a) => `${n} ${a}${n === 1 ? '' : 's'}`;
@@ -925,6 +956,10 @@
       clearMines(); for (const it of items) scene.remove(it.mesh); items.length = 0; setPanel(false);
     },
     kit() { if (live()) kit(); },
+    hpRect() { // the health circle on screen (the crab tin spins beside it): { x, y, s }, top left and size in px
+      if (topCirc && hudEl.style.display !== 'none') { const r = hudEl.getBoundingClientRect(); return { x: r.left + topCirc.x, y: r.top + topCirc.y, s: topCirc.s, top: true }; }
+      return { x: 92, y: 92, s: 92, top: false };
+    },
     hpFrac: h => (live() ? Math.max(0, Math.min(1, (Math.ceil(h / K() - 1e-6) - 1) / (LIFE - 1))) : Math.max(0, Math.min(1, h / maxHp(P)))), // 0 red .. 1 blue, as the circle shows it
     doorHp: (kind, base) => (live() ? (kind === 'gate' ? S.game.gateHp : S.game.doorHp) : base), give, addBats, packMesh, knifeDmg,
     mine(p, owner, n) { if (live() && p.distanceTo(owner.pos) < MINE_REACH + 2.5) addMine(p, owner, mineN3(n)); }, // a guest set one (host): within reach of their eyes, on whatever surface (n)
@@ -988,14 +1023,15 @@
     },
     after(dt) {
       const show = live() && (locked || panelOpen) && P.alive;
-      hudEl.style.display = show && !VEH.noGuns ? 'block' : 'none'; // (no weapons or batteries while you drive)
       document.body.classList.toggle('range-on', live());
-      cross.style.display = show && !VEH.noGuns ? 'block' : 'none'; hpEl.style.display = show ? 'block' : 'none'; // no crosshair while you can't shoot (driving)
+      const top = topMode(); document.body.classList.toggle('hudtop', top); // (the top-right strip: the circle is drawn in it, so it stays up while you drive, just the circle)
+      hudEl.style.display = show && (top || !VEH.noGuns) ? 'block' : 'none'; // (no weapons or batteries while you drive)
+      cross.style.display = show && !VEH.noGuns ? 'block' : 'none'; hpEl.style.display = show && !top ? 'block' : 'none'; // no crosshair while you can't shoot (driving)
       for (const e of ents) { if (e !== P && (e.hpDot || live())) hpDot(e); if (e.rig && (e.rig.gearKey || live())) gear(e); }
       if (!live()) return;
       const lv = Math.ceil(P.health / K() - 1e-6), hf = HEAL_FX.level(LIFE); // (just ate a crab tin: the circle sweeps up to blue)
       drawHp(hpColour(hf === null ? lv : Math.min(lv, hf)));
-      const k = held.map(h => h && h.id).join() + cur + bats.D + bats.F + bats.R + S.ammo.infinite + '|' + P.ammo; if (k !== slotsKey) { slotsKey = k; drawSlots(); }
+      const k = held.map(h => h && h.id).join() + cur + bats.D + bats.F + bats.R + S.ammo.infinite + '|' + P.ammo + (document.body.classList.contains('hudtop') ? '|top' + hpCol + document.body.classList.contains('touch') + !!VEH.noGuns : ''); if (k !== slotsKey) { slotsKey = k; drawSlots(); }
       // The crosshair: the spread cone as it lands on screen, which is the same at any distance. Eased, so it breathes.
       const g = slot().kind === 'gun' ? gunOf(slot()) : null;
       const half = g ? spreadNow(g) * 0.005 : 0, h = renderer.domElement.clientHeight || innerHeight;

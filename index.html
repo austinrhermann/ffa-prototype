@@ -32,7 +32,8 @@ body>canvas:first-child{position:fixed;left:0;top:0}
 #low{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 25%,rgba(0,0,0,.92));opacity:0}
 #top{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--panel);padding:6px 14px;border-radius:4px;font-size:14px;white-space:nowrap}
 #top.alert{background:#7a1f1f}
-#feed{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-size:13px}
+#feed{position:absolute;top:52px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;align-items:center;font-size:13px} /* (top centre, under the score bar: the top right is the HUD's, 2026-12-03) */
+body.touch #feed{top:calc(12px + env(safe-area-inset-top,0px));font-size:12px}
 #feed div{background:var(--panel);padding:4px 10px;border-radius:3px}
 #feed .me{outline:1px solid var(--accent)}
 #feed .chat{max-width:340px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1091,7 +1092,7 @@ let SNOW = null, curLevel = null;
 // Mesh levels (Fortress) collide against the level's triangles (TG) and walk a terrain nav grid (EDGE = open directions per cell)
 let TG = null, MODE = 'ffa', KILL_Y = -8, SEA_DEATH = -1.2, LV = null;
 // The new weapon system (range.js fills it in); declared up here because level setup asks it questions from the start
-const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, mine() {}, mineShot() {}, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group(), hpFrac: h => Math.max(0, Math.min(1, h / maxHp(P))) };
+const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, mine() {}, mineShot() {}, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group(), hpFrac: h => Math.max(0, Math.min(1, h / maxHp(P))), hpRect: () => ({ x: 92, y: 92, s: 92, top: false }) };
 // Draw mode, the pen and the spray can (art.js fills it in)
 const LAMPS = { after() {} }; // the headlights and flashlights (headlights.js fills it in)
 // Everyone's flashlight (L), as a lamp for headlights.js: from just by your eyes along your aim. Yours follows the camera; others' their head
@@ -5574,12 +5575,12 @@ function startHealFx(was) {
     const lo = -c.rad * sn, up = Math.max(c.top * cs + c.rad * sn, o.top * cs + o.rad * sn) - lo; // (lo: the closed tin's lowest point on screen)
     const HUD_PX = 1, side = Math.max(c.rad, o.rad), px = 92 / HUD_PX / (2 * c.rad), W = Math.round(2 * side * px), H = Math.round(up * px) + 1, GAP = 16;
     const cv = document.createElement('canvas'); cv.id = 'healtin'; document.body.appendChild(cv);
-    cv.style.width = W * HUD_PX + 'px'; cv.style.height = H * HUD_PX + 'px'; cv.style.left = (184 + GAP + 46 - W * HUD_PX / 2) + 'px'; cv.style.top = (92 + 92 + HEAL_TIN_DROP - H * HUD_PX) + 'px'; // (its bottom on the circle's)
+    // (placed by placeHealTin, next to wherever the health circle is)
     const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(W, H, false);
     const cam = new THREE.OrthographicCamera(-W / 2 / px, W / 2 / px, H / px, 0, 0.01, 10), sc = new THREE.Scene(), spin = new THREE.Group();
     cam.position.set(0, 3 * sn, 3 * cs); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
     spin.position.y = -lo / cs; sc.add(spin); // (the closed tin's lowest point on the canvas's bottom edge)
-    v = HEAL_FX.view = { cv, r, sc, cam, spin, frame: -1 };
+    v = HEAL_FX.view = { cv, r, sc, cam, spin, frame: -1, W, H, GAP };
   }
   if (!HEAL_FX.closed) { HEAL_FX.closed = unlitTin(HEAL_MODEL); v.spin.add(HEAL_FX.closed); }
   if (!HEAL_FX.open && HEAL_OPEN) { HEAL_FX.open = unlitTin(HEAL_OPEN); v.spin.add(HEAL_FX.open); }
@@ -5595,7 +5596,14 @@ function updateHealFx(dt) {
   const t = frame / HEAL_FX_FPS, opened = t >= HEAL_FX_OPEN && HEAL_FX.open;
   HEAL_FX.closed.visible = !opened; if (HEAL_FX.open) HEAL_FX.open.visible = !!opened;
   v.spin.rotation.y = t / HEAL_FX_T * Math.PI * 4; // two turns
-  v.cv.style.display = 'block'; v.r.render(v.sc, v.cam);
+  placeHealTin(v); v.cv.style.display = 'block'; v.r.render(v.sc, v.cam);
+}
+// The tin's canvas beside the health circle (RANGE.hpRect), scaled with it (the tin is drawn for the 92 px circle). The corner circle
+// (top left): right of it, bottoms lined up. The top-right strip's: under it, centred, since the lid would reach off the top of the screen.
+function placeHealTin(v) {
+  const c = RANGE.hpRect(), k = c.s / 92, w = v.W * k, h = v.H * k, st = v.cv.style;
+  const left = c.top ? c.x + c.s / 2 - w / 2 : c.x + c.s + v.GAP * k + c.s / 2 - w / 2, top = c.top ? c.y + c.s * 1.9 + v.GAP * k - h : c.y + c.s + HEAL_TIN_DROP * k - h; // (strip: the closed tin, about 0.9 of the circle tall, a gap under it; the lid's headroom reaches up past the circle)
+  st.width = w + 'px'; st.height = h + 'px'; st.left = left + 'px'; st.top = top + 'px';
 }
 // The fort's health pickups (no collision)
 let propGroup = null;
@@ -8910,7 +8918,7 @@ function loop(now) {
 requestAnimationFrame(loop);
 </script>
 <script src="vehicles.js?v=64"></script>
-<script src="range.js?v=51"></script>
+<script src="range.js?v=52"></script>
 <script src="art.js?v=13"></script>
 <script src="headlights.js?v=35"></script>
 </body>
