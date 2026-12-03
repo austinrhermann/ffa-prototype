@@ -131,7 +131,7 @@
     const n = S.blast.max; if (n === ringN.n) return; ringN.n = n;
     const g = ringTex.image.getContext('2d'), w = 1024, c = w / 2, step = c / n; g.clearRect(0, 0, w, w);
     for (let k = n; k >= 1; k--) { g.beginPath(); g.arc(c, c, k * step - 2, 0, Math.PI * 2); g.fillStyle = `rgba(255,${120 + Math.round(130 * k / n)},60,${0.05 + 0.25 * (n - k) / n})`; g.fill(); g.lineWidth = 5; g.strokeStyle = 'rgba(255,240,220,.85)'; g.stroke(); }
-    g.font = `700 ${Math.min(46, Math.round(step * 0.7))}px system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+    g.font = `${Math.min(60, Math.round(step * 0.9))}px 'VT323',monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
     for (let k = 0; k < n; k++) g.fillText(String(n - k), c, c - (k + 0.5) * step);
     ringTex.needsUpdate = true;
   }
