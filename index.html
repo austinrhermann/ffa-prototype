@@ -1930,7 +1930,34 @@ function buildBunker(B, C, col, draw, cm) {
   });
   for (let i = 0; i < last; i++) { const c = runs[i + 1].a, f = floorAt(runs[i + 1].s0); K.dark([c[0] - hw, c[0] + hw, f, f + th, c[1] - hw, c[1] + hw]); } // the corner cells
   buildCellar(C, draw, K);
+  mergeByMaterial(g, Object.values(K.M));
   draw.updateMatrixWorld(true); col.updateMatrixWorld(true);
+}
+// The still meshes of group g that use one of mats, made into one mesh per material, so each is one draw instead of dozens (the tunnel and cellar were about
+// a hundred small boxes: a hundred draws for the view, again for the sun's shadows, and again for each flashlight down there). Collision has its own copies (cg)
+function mergeByMaterial(g, mats) {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert(), by = new Map(), mt = new THREE.Matrix4();
+  for (const o of g.children) {
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.children.length || !mats.includes(o.material)) continue;
+    if (!by.has(o.material)) by.set(o.material, []);
+    by.get(o.material).push(o);
+  }
+  for (const [mat, list] of by) {
+    if (list.length < 2) continue;
+    const geos = list.map(o => (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(mt.multiplyMatrices(inv, o.matrixWorld)));
+    const names = Object.keys(geos[0].attributes);
+    if (geos.some(q => Object.keys(q.attributes).length !== names.length || names.some(n => !q.attributes[n] || q.attributes[n].itemSize !== geos[0].attributes[n].itemSize))) continue;
+    const merged = new THREE.BufferGeometry();
+    for (const n of names) {
+      const arr = new Float32Array(geos.reduce((k, q) => k + q.attributes[n].array.length, 0)); let at = 0;
+      for (const q of geos) { arr.set(q.attributes[n].array, at); at += q.attributes[n].array.length; }
+      merged.setAttribute(n, new THREE.BufferAttribute(arr, geos[0].attributes[n].itemSize));
+    }
+    const m = new THREE.Mesh(merged, mat); m.castShadow = list.some(o => o.castShadow); m.receiveShadow = list.some(o => o.receiveShadow);
+    for (const o of list) g.remove(o);
+    g.add(m);
+  }
 }
 // The Fortress's new roads (tools/build_fortress_ext.py builds the new ground, and prints these): each branches off the road from the gate and runs to a spawn clearing,
 // [x, z, height] every 2 m. The ground is levelled to them: the new ground by the build script, the old ground by regradeGround, here, at load, to the same profile
@@ -3258,7 +3285,9 @@ function switchLevel(id) {
   if (NET.role === 'host') broadcast({ t: 'level', id });
   loadLevel(id); applyLook(); // Fortress turns the look on
   if (TG && LV && LV.gate) { GATE.hp = 100; setGate(true); } // the fort's main gate starts open
-  if (NET.role === 'host') for (const r of remotes) { const mi = r.helloModel; if (mi !== undefined && mi !== r.modelIdx) setRemoteModel(r, mi); } buildAmmoBoxes(); clearPickups(); buildPickups(); placeProps(); clearCorpses(); clearHoles(); updateGoal(); VEH.onLevel(); RANGE.onLevel(); }
+  if (NET.role === 'host') for (const r of remotes) { const mi = r.helloModel; if (mi !== undefined && mi !== r.modelIdx) setRemoteModel(r, mi); } buildAmmoBoxes(); clearPickups(); buildPickups(); placeProps(); clearCorpses(); clearHoles(); updateGoal(); VEH.onLevel(); RANGE.onLevel();
+  if (READY) warmUp(); // (the new level's shaders and pictures, now rather than as each part first comes into view; the first load does it once it's all built)
+}
 // Start screen and results show the rules
 function updateGoal() {
   $('goal').textContent = (GAME_TEAMS ? `Team free for all: Midas against the Pirates. Pick your side under Your character. The first team to ${KILL_LIMIT} kills wins. Friendly fire is on for everyone, but the bots never go after their own side.` : `First to ${KILL_LIMIT} kills wins.`) +
@@ -4724,7 +4753,7 @@ const scorchMat = (() => {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 })();
-const _skA = new V3(), _skB = new V3(), _skC = new V3(), _skN = new V3(), _skQ = new V3(), _skT = new V3(), _skBt = new V3(), _skTri = new THREE.Triangle(), _skBox = new THREE.Box3(), _skUp = new V3(0, 1, 0), _skX = new V3(1, 0, 0);
+const _skInv = new THREE.Matrix4(), _skL = new V3(), _skA = new V3(), _skB = new V3(), _skC = new V3(), _skN = new V3(), _skQ = new V3(), _skT = new V3(), _skBt = new V3(), _skTri = new THREE.Triangle(), _skBox = new THREE.Box3(), _skUp = new V3(0, 1, 0), _skX = new V3(1, 0, 0);
 // s is [x, y, z, radius, spin]
 function _addScorch(s) {
   const p = new V3(s[0], s[1], s[2]), r = s[3], rot = s[4], sph = new THREE.Sphere(p, r), pos = [], uv = [];
@@ -4733,8 +4762,14 @@ function _addScorch(s) {
     if (!g.boundingBox) g.computeBoundingBox();
     if (!_skBox.copy(g.boundingBox).applyMatrix4(m.matrixWorld).intersectsSphere(sph)) continue;
     const idx = g.index, n = idx ? idx.count : pa.count, mw = m.matrixWorld;
+    // (the blast's reach in the mesh's own space, a box round it: most of a big mesh's triangles are ruled out without being moved into the world)
+    _skInv.copy(mw).invert(); _skL.copy(p).applyMatrix4(_skInv); const lr = (r + 0.06) * _skInv.getMaxScaleOnAxis();
+    const lx0 = _skL.x - lr, lx1 = _skL.x + lr, ly0 = _skL.y - lr, ly1 = _skL.y + lr, lz0 = _skL.z - lr, lz1 = _skL.z + lr;
     for (let i = 0; i < n; i += 3) {
       const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
+      const ax = pa.getX(i0), bx = pa.getX(i1), cx = pa.getX(i2); if ((ax > lx1 && bx > lx1 && cx > lx1) || (ax < lx0 && bx < lx0 && cx < lx0)) continue;
+      const az = pa.getZ(i0), bz = pa.getZ(i1), cz = pa.getZ(i2); if ((az > lz1 && bz > lz1 && cz > lz1) || (az < lz0 && bz < lz0 && cz < lz0)) continue;
+      const ay = pa.getY(i0), by = pa.getY(i1), cy = pa.getY(i2); if ((ay > ly1 && by > ly1 && cy > ly1) || (ay < ly0 && by < ly0 && cy < ly0)) continue;
       _skA.fromBufferAttribute(pa, i0).applyMatrix4(mw); _skB.fromBufferAttribute(pa, i1).applyMatrix4(mw); _skC.fromBufferAttribute(pa, i2).applyMatrix4(mw);
       _skTri.set(_skA, _skB, _skC); _skTri.getNormal(_skN);
       const d = _skQ.copy(p).sub(_skA).dot(_skN);
@@ -5372,7 +5407,9 @@ function updateNades(dt) {
 
 // Rockets (the bazooka): they fly nearly straight, trail smoke, and blow up on the first wall, floor, soldier or truck they touch
 const rockets = [];
-function rocketMesh() {
+let ROCKET = null; // (one rocket made, and copied for each shot: they share its shapes and materials, which were made anew, and never freed, for every rocket)
+function rocketMesh() { if (!ROCKET) ROCKET = makeRocket(); return ROCKET.clone(); }
+function makeRocket() {
   const g = new THREE.Group(), body = toonMat({ color: 0x5d6842 }), dark = toonMat({ color: 0x26282b });
   const add = (geo, m, z) => { const o = new THREE.Mesh(geo, m); o.position.z = z; g.add(o); return o; };
   add(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 10).rotateX(Math.PI / 2), body, 0);
@@ -5571,7 +5608,11 @@ function unlitTin(m) {
 function startHealFx(was) {
   HEAL_FX.f = RANGE.hpFrac(was); HEAL_FX.t = 0; if (HEAL_FX.view) HEAL_FX.view.frame = -1;
   sCrab(HEAL_FX.f, (1 - HEAL_FX.f) * HEAL_FX_T); // (the slide takes as long as the circle's sweep)
-  if (!HEAL_MODEL) return;
+  healView();
+}
+// The tin's own little canvas and its renderer, made once (warmUp makes it as the game loads: a new renderer, its shaders and the tins' pictures were a stall on the first heal)
+function healView() {
+  if (!HEAL_MODEL) return null;
   let v = HEAL_FX.view;
   if (!v) { // its own little canvas, right of the health circle
     // Orthographic, looking down. The closed tin is as wide as the health circle, a little gap to its right, its bottom on the
@@ -5582,7 +5623,7 @@ function startHealFx(was) {
     const c = reach(HEAL_MODEL), o = reach(HEAL_OPEN), tilt = Math.atan2(0.62, 1.4), sn = Math.sin(tilt), cs = Math.cos(tilt);
     const lo = -c.rad * sn, up = Math.max(c.top * cs + c.rad * sn, o.top * cs + o.rad * sn) - lo; // (lo: the closed tin's lowest point on screen)
     const HUD_PX = 1, side = Math.max(c.rad, o.rad), px = 92 / HUD_PX / (2 * c.rad), W = Math.round(2 * side * px), H = Math.round(up * px) + 1, GAP = 16;
-    const cv = document.createElement('canvas'); cv.id = 'healtin'; document.body.appendChild(cv);
+    const cv = document.createElement('canvas'); cv.id = 'healtin'; cv.style.display = 'none'; document.body.appendChild(cv);
     // (placed by placeHealTin, next to wherever the health circle is)
     const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(W, H, false);
     const cam = new THREE.OrthographicCamera(-W / 2 / px, W / 2 / px, H / px, 0, 0.01, 10), sc = new THREE.Scene(), spin = new THREE.Group();
@@ -5592,6 +5633,7 @@ function startHealFx(was) {
   }
   if (!HEAL_FX.closed) { HEAL_FX.closed = unlitTin(HEAL_MODEL); v.spin.add(HEAL_FX.closed); }
   if (!HEAL_FX.open && HEAL_OPEN) { HEAL_FX.open = unlitTin(HEAL_OPEN); v.spin.add(HEAL_FX.open); }
+  return v;
 }
 function updateHealFx(dt) {
   const v = HEAL_FX.view;
@@ -8834,6 +8876,47 @@ $('hshare').onclick = async () => {
 };
 
 
+// ---------- Warm-up ----------
+// three.js builds a material's shader and sends a picture to the graphics chip only the first time it draws them, and that frame waits for it: the first shot,
+// the first blast, the first gun out, the first look at a corner of the map all stuttered. So as the game loads (and after a level change) everything is drawn
+// once, off screen into a tiny target: the whole scene and the viewmodels, hidden or not, in view or not, with the sun's shadows, the lamps' depth maps, and one
+// of each thing that's only made later (guns and batteries lying about, crab tins, rockets, muzzle flashes and smoke, tracers, blasts, scorch marks, every character)
+const WARM_RT = new THREE.WebGLRenderTarget(16, 16);
+let WARM_TAG = null;
+function warmUp() {
+  const t0 = performance.now(), extra = new THREE.Group(), pooled = [];
+  const add = o => { if (o) extra.add(o); };
+  for (const w of Object.values(WEAPONS)) if (w.scene) add(w.scene.clone());
+  for (const m of [NADE_MODEL, DBAT_MODEL, HEAL_MODEL, HEAL_OPEN]) if (m) add(m.clone());
+  for (const m of MODELS) add(THREE.SkeletonUtils.clone(m.scene));
+  add(rocketMesh()); add(WARM_TAG || (WARM_TAG = makeNameTag('', ''))); // (a name tag over someone's head)
+  for (const k of Object.keys(FX_GEO)) { const mat = fxPool[k].pop() || FX_MAT[k](); pooled.push([fxPool[k], mat]); add(new THREE.Mesh(FX_GEO[k], mat)); }
+  add(new THREE.Mesh(FX_GEO.impact, scorchMat));
+  for (const f of Object.values(GUN_FX)) for (const [tex, kind] of [[f.flash.tex, 'add'], [f.smoke.tex, f.smoke.additive ? 'add' : 'norm']]) {
+    const m = puffPool[kind].pop() || new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: kind === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending });
+    m.map = tex; m.userData.pool = kind; pooled.push([puffPool[kind], m]); add(new THREE.Sprite(m));
+  }
+  scene.add(extra); if (LAMPS.prep) LAMPS.prep();
+  const saved = [], show = root => root.traverse(o => { saved.push(o, o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; });
+  show(scene); show(vmScene);
+  const rt = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(WARM_RT); renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vmScene, vmCam);
+    if (LAMPS.warm) LAMPS.warm();
+  } finally {
+    renderer.setRenderTarget(rt);
+    for (let i = 0; i < saved.length; i += 3) { saved[i].visible = saved[i + 1]; saved[i].frustumCulled = saved[i + 2]; }
+    scene.remove(extra);
+    for (const [pool, m] of pooled) pool.push(m); // (the materials made for it go to their pools, to be used for real)
+    renderer.shadowMap.needsUpdate = true;
+  }
+  const hv = healView(); // (the crab tin that spins by your health circle as you heal: its renderer, both tins drawn once)
+  if (hv) { const c = HEAL_FX.closed, o = HEAL_FX.open, cv = c.visible, ov = o && o.visible; c.visible = true; if (o) o.visible = true; hv.r.render(hv.sc, hv.cam); c.visible = cv; if (o) o.visible = ov; hv.frame = -1; }
+  prepMap(); // (the computer's map of the level, drawn from above: now, not as Play is pressed)
+  if (params.has('perf')) console.log('warm-up ' + (performance.now() - t0).toFixed(0) + ' ms, ' + renderer.info.programs.length + ' shaders, ' + renderer.info.memory.textures + ' textures');
+}
+
 // ---------- Loop ----------
 respawn(P);
 loadModels().then(() => ensureLevel(selLevel)).then(() => {
@@ -8850,6 +8933,7 @@ loadModels().then(() => ensureLevel(selLevel)).then(() => {
   else { P.alive = false; $('pname').placeholder = 'Your name'; }
   $('play').disabled = false; $('play').textContent = NET.role === 'guest' ? 'Join game' : 'Play'; READY = true;
   initPreview();
+  warmUp();
   READY_T = performance.now();
   buildPicker(); renderHost(); lobbyLevel(); syncGo();
   GAME_STARTUP.ready();
@@ -8928,6 +9012,6 @@ requestAnimationFrame(loop);
 <script src="vehicles.js?v=64"></script>
 <script src="range.js?v=52"></script>
 <script src="art.js?v=13"></script>
-<script src="headlights.js?v=35"></script>
+<script src="headlights.js?v=37"></script>
 </body>
 </html>
