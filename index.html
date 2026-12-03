@@ -3389,7 +3389,7 @@ const WEAPONS = {
   // (0.20 hip spread at 40 m and beyond) and its bullets weaken with distance (falloff: full damage to 10 m, half from 30 m).
   // Bigger magazine, quicker reload, its own sound (sounds/uzi.wav).
   // vmDrop lowers it in first person: the long magazine makes it much taller than the other guns, so centred it would cover the crosshair.
-  uzi:     { key: 'Izu',           name: 'Izu',           auto: true,  rate: 0.0625, dmg: 10, head: 26, mag: 32, startRes: 64, maxRes: 128, spread: 0.03,  hip: 0,    sprayAdd: 0.16, kick: 0.036, reload: 1.8, fov: 60, tracer: 0xffd27a, sound: 'uzi', trW: 0.014, trLife: 0.1, rangeSpread: 0.17, falloff: [10, 30, 0.5], botAcc: 0.24, vmDrop: 0.075, fpvFwd: 0, fpvUp: 0.09, fpvX: -0.12 },
+  uzi:     { key: 'Izu',           name: 'Izu',           auto: true,  rate: 0.0625, dmg: 10, head: 26, mag: 32, startRes: 64, maxRes: 128, spread: 0.03,  hip: 0,    sprayAdd: 0.16, kick: 0.036, reload: 1.8, fov: 60, tracer: 0xffd27a, sound: 'uzi', trW: 0.014, trLife: 0.1, rangeSpread: 0.17, falloff: [10, 30, 0.5], botAcc: 0.24, vmDrop: 0.075, fpvFwd: 0, fpvUp: 0.09, fpvX: -0.12, fpvLeftDown: 0.14 },
   // Rocket launcher: one rocket in the tube, three in all, and a slow reload. The rocket flies (rocketSpeed m/s) and blows up where it lands:
   // blast radius and damage are rocketR and rocketD (a grenade is 8 m and 130). yaw is fixed: the model already points down -z.
   bazooka: { key: 'Ftube',         name: 'F Tube',        auto: false, rate: 0.5, dmg: 0, head: 0, mag: 1, startRes: 2, maxRes: 4, spread: 0, hip: 0.006, sprayAdd: 0.3, kick: 0.16, reload: 4.5, fov: 55, tracer: 0xffd28a, sound: 'bazooka', rocket: true, rocketSpeed: 38, rocketR: 11.5, rocketD: 240, fixedYaw: Math.PI, /* the F Tube's open end is its +z */ vmScale: 0.775, vmDrop: 0.03, fpvUp: 0.1, respawn: 60 },
@@ -4296,6 +4296,8 @@ function fpvFit(r) {
   _fd.set(hip.x * K, hip.y * K, hip.z).applyMatrix4(camera.matrixWorld).sub(_fc).multiplyScalar(bodyK);
   _fm.setFromMatrix4(r.upper[0].b.parent.matrixWorld).invert(); _fd.applyMatrix3(_fm);
   for (const u of r.upper) if (u.lv === 2 && handOn(r, u.b)) u.b.position.add(_fd);
+  const ld = r.leftHold && (WEAPONS[r.held] || {}).fpvLeftDown; // (a gun held in both hands: the left arm sits lower on the screen, so more of the gun shows)
+  if (ld) { _fd.set(0, -ld * bodyK, 0).applyQuaternion(camera.quaternion).applyMatrix3(_fm); for (const u of r.upper) if (u.lv === 2 && u.b.name.endsWith('L')) u.b.position.add(_fd); }
   r.wrap.updateMatrixWorld(true); // the muzzle (tracer, flash, smoke) reads the finished pose
   fpvReload(r);
 }
