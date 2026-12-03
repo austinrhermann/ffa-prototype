@@ -3503,7 +3503,7 @@ const GRIPS = {
   pistol:  { y: -0.015, z: 0.107, lean: 0.43, d: 0.075, w: 0.036, trig: [0.013, 0.012],  thumb: [[0, 0.6], [0, 1.55]] },
   carbine: { y: -0.04,  z: 0.222, lean: 0.42, d: 0.074, w: 0.036, trig: [-0.015, 0.127], thumb: [[0, 0.6], [0, 1.45]] },
   uzi:     { y: -0.048, z: 0.362, lean: 0.41, d: 0.075, w: 0.03,  trig: [-0.04, 0.283],  thumb: [[0, 0.6], [0, 1.45]],
-    fore: { y: -0.075, z: 0.031, d: 0.047, w: 0.04 }, tuck: [0.15, -0.3, 0.29], elbowR: [-1.1, -0.8, -0.5], elbowL: [1.9, -1, -0.2] }, // (James's Izu, 2026-11: a raked pistol grip at the back with the orange trigger on its front, and a hex foregrip under the middle of the receiver for the left hand)
+    fore: { y: -0.075, z: 0.031, d: 0.047, w: 0.04 }, tuck: [0.15, -0.3, 0.29], elbowR: [-1.1, -0.8, -0.5], elbowL: [3.2, -1, -0.2] }, // (James's Izu, 2026-11: a raked pistol grip at the back with the orange trigger on its front, and a hex foregrip under the middle of the receiver for the left hand)
   bazooka: { y: -0.045, z: 0.003, lean: 0.14, d: 0.05,  w: 0.038, trig: [-0.043, -0.05], thumb: [[-0.6, 0.4], [0.3, 1.45]], drop: 0 }, // (a bar under its short grip would come through the fingers)
   rifle:   { y: -0.01,  z: 0.37,  lean: 0.9,  d: 0.06,  w: 0.05,  trig: [-0.024, 0.29],  thumb: [[-0.4, 0.2], [0.8, 1.45]] },
   shotgun: { y: 0.016,  z: 0.287, lean: 0.9,  d: 0.051, w: 0.05,  trig: [-0.022, 0.176], thumb: [[-0.15, 0.6], [0, 1.55]] },
@@ -4901,9 +4901,24 @@ function sendChat() {
   const text = $('chatin').value;
   closeChat(); postChat(text);
 }
+// Cheat codes, typed into the chat (host or solo): give_all_<gun> puts that gun in everyone's hands (every bot too, and it stays through respawns);
+// give_all_off lets the bots pick their own again. Guns: pistol carbine uzi shotgun rifle bazooka
+let LOBBY_GUN = null;
+function lobbyCheat(text) {
+  const m = /^\/?give[_ ]all[_ ](\w+)$/i.exec(text); if (!m) return false;
+  if (NET.role === 'guest') { note('Cheat codes are for the host', 2.5); return true; }
+  const id = m[1].toLowerCase() === 'izu' ? 'uzi' : m[1].toLowerCase();
+  if (id === 'off') { LOBBY_GUN = null; note('Cheat: everyone picks their own gun again', 3); return true; }
+  if (!WEAPONS[id]) { note('Cheat: no gun called ' + id + ' (' + Object.keys(WEAPONS).filter(k => WEAPONS[k].key).join(', ') + ')', 4); return true; }
+  LOBBY_GUN = id;
+  for (const e of ents) if (e.inv && (e.alive !== false)) { if (e.bot) botForce(e, id); else giveWeapon(e, id); }
+  note('Cheat: everyone gets the ' + WEAPONS[id].name, 3);
+  return true;
+}
 function postChat(raw) {
   const text = raw.replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!text) return;
+  if (lobbyCheat(text)) return;
   chatLine(P.name, text, true);
   if (NET.role === 'host') broadcast({ t: 'chat', n: P.name, x: text });
   else if (NET.conn && NET.conn.open) NET.conn.send({ t: 'chat', x: text });
@@ -5614,6 +5629,7 @@ function initPlayerWeapons() {
   RANGE.kit(); // the range hands you everything
   // Testing aid: ?give=<gun> (e.g. ?give=uzi) adds that gun to your loadout every time you spawn (after the kit, which would clear it)
   const give = params.get('give'); if (give && give !== 'pistol' && WEAPONS[give]) giveWeapon(P, give);
+  if (LOBBY_GUN) giveWeapon(P, LOBBY_GUN); // (a lobby-wide cheat: everyone's gun, see lobbyCheat)
 }
 function syncAmmo() { if (P.ammoBy && P.ammoBy[curW]) { P.ammoBy[curW].mag = P.ammo; P.ammoBy[curW].res = P.reserve; } }
 function selectWeapon(id, instant) {
@@ -5647,8 +5663,14 @@ function botInitWeapons(b) {
   b.ammo = WEAPONS.pistol.mag; b.reserve = WEAPONS.pistol.startRes;
   b.inv = ['pistol', 'carbine']; b.ammoBy = { pistol: { mag: b.ammo, res: b.reserve }, carbine: { mag: WEAPONS.carbine.mag, res: WEAPONS.carbine.startRes } }; b.wpn = 'pistol';
   botSelect(b, 'carbine'); // the Pistol and the Carbine, like everyone
+  if (LOBBY_GUN) botForce(b, LOBBY_GUN);
+}
+function botForce(b, id) { // the lobby cheat: this gun in hand
+  if (!b.inv.includes(id)) { b.inv.push(id); b.ammoBy[id] = { mag: WEAPONS[id].mag, res: WEAPONS[id].startRes }; }
+  botSelect(b, id);
 }
 function botChooseWeapon(b, dist) {
+  if (LOBBY_GUN && b.inv.includes(LOBBY_GUN)) { const a = LOBBY_GUN === b.wpn ? b.ammo + b.reserve : b.ammoBy[LOBBY_GUN].mag + b.ammoBy[LOBBY_GUN].res; const pick = a > 0 ? LOBBY_GUN : 'pistol'; if (pick !== b.wpn) botSelect(b, pick); return; }
   const left = id => { if (!b.inv.includes(id)) return 0; if (id === b.wpn) return b.ammo + b.reserve; return b.ammoBy[id].mag + b.ammoBy[id].res; };
   const pref = dist < 8 ? ['shotgun', 'uzi', 'carbine', 'rifle', 'pistol'] : dist > 18 ? ['rifle', 'carbine', 'uzi', 'pistol', 'shotgun'] : ['carbine', 'uzi', 'rifle', 'shotgun', 'pistol'];
   const pick = pref.find(id => left(id) > 0) || 'pistol';
