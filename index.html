@@ -1314,7 +1314,10 @@ function levelFortress() {
       // (and the cypress just north of them kept, Austin's #3, 2026-12-01: the one beside it goes, keepAt), and the bushes and dark trees west of the road under the hill
       [-18.8, 45.6, 3, 'M_Material_13'], [-24.5, 38, 5, 'M_Material005']],
       smooth: [{ box: [-12, 14, 22, 50], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 7, cliff: 30 },
-        { box: [-40, -6, 22, 52], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 4, cliff: 30, free: ['M_tree_balls001'], flat: 2.6, keep: [[-40, -32, 22, 27]] }] }, // (and where the bushes west of the road were, and the bank at its bend: 2026-12-01) // (blur: [cells, passes]: averaged over about 2 m, four times over; then no slope left over 0.6 m a metre, about 30°)
+        { box: [-40, -6, 22, 52], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 4, cliff: 30, free: ['M_tree_balls001'], flat: 2.6, keep: [[-40, -32, 22, 27]] }, // (and where the bushes west of the road were, and the bank at its bend: 2026-12-01) // (blur: [cells, passes]: averaged over about 2 m, four times over; then no slope left over 0.6 m a metre, about 30°)
+        // the green hump in the road below the fort's south wall, by the wreck (Austin's screenshot, 2026-12-03): drawn up to 1.4 m over the ground collided with, so
+        // bots walked and shot through it. The drawn ground there goes onto the collided one, averaged out flat like the road round it
+        { box: [-19, 1, 7, 21], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 3, cliff: 30 }] },
     smoothGround: { box: [-62, 76, 8, 124], slope: 0.75, passes: 120, max: 4, cliff: 14, keep: [[-16, 13, -16, 10], [-30, -8, -4, 16]] },
     paintOnly: ['Road_ext', 'M_Rock', 'M_tree_balls001', 'M_Material002', 'M_Material004', 'M_Material005', 'M_Material006', 'M_Material_13'],
     dropCollision: ['Cube037'], // a big empty box in the courtyard (beside the barrel) that people stuck on and shots stopped at
