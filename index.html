@@ -3503,7 +3503,7 @@ const GRIPS = {
   pistol:  { y: -0.015, z: 0.107, lean: 0.43, d: 0.075, w: 0.036, trig: [0.013, 0.012],  thumb: [[0, 0.6], [0, 1.55]] },
   carbine: { y: -0.04,  z: 0.222, lean: 0.42, d: 0.074, w: 0.036, trig: [-0.015, 0.127], thumb: [[0, 0.6], [0, 1.45]] },
   uzi:     { y: -0.048, z: 0.362, lean: 0.41, d: 0.075, w: 0.03,  trig: [-0.04, 0.283],  thumb: [[0, 0.6], [0, 1.45]],
-    fore: { y: -0.075, z: 0.031, d: 0.047, w: 0.04 }, tuck: [0.15, -0.3, 0.29], elbowR: [-1.1, -0.8, -0.5], elbowL: [1.0, -1, -0.2] }, // (James's Izu, 2026-11: a raked pistol grip at the back with the orange trigger on its front, and a hex foregrip under the middle of the receiver for the left hand)
+    fore: { y: -0.075, z: 0.031, d: 0.047, w: 0.04 }, tuck: [0.15, -0.3, 0.29], elbowR: [-1.1, -0.8, -0.5], elbowL: [1.9, -1, -0.2] }, // (James's Izu, 2026-11: a raked pistol grip at the back with the orange trigger on its front, and a hex foregrip under the middle of the receiver for the left hand)
   bazooka: { y: -0.045, z: 0.003, lean: 0.14, d: 0.05,  w: 0.038, trig: [-0.043, -0.05], thumb: [[-0.6, 0.4], [0.3, 1.45]], drop: 0 }, // (a bar under its short grip would come through the fingers)
   rifle:   { y: -0.01,  z: 0.37,  lean: 0.9,  d: 0.06,  w: 0.05,  trig: [-0.024, 0.29],  thumb: [[-0.4, 0.2], [0.8, 1.45]] },
   shotgun: { y: 0.016,  z: 0.287, lean: 0.9,  d: 0.051, w: 0.05,  trig: [-0.022, 0.176], thumb: [[-0.15, 0.6], [0, 1.55]] },
@@ -3610,6 +3610,15 @@ function fingerHold(m, g, holder, hold, inv) {
 // A rig's right hand: the wrist and fingers as poseArms left them, or turned and closed round a gun's grip (gripFit)
 const HAND_BONES = ['Index', 'Middle', 'Ring', 'Pinky'].flatMap(f => [1, 2, 3].map(n => 'DEF-Finger_' + f + n + 'R')).concat(['DEF-Finger_Thumb2R', 'DEF-Finger_Thumb3R']);
 const ARM_BONES = HAND_BONES.concat(HAND_BONES.map(n => n.slice(0, -1) + 'L'), ['DEF-Forearm_1R', 'DEF-Forearm_1L', 'DEF-WristL']); // (the arm and hand bones that hang off the arm itself: a two-handed hold turns them too)
+// A gun held in both hands, first person reload: the left hand lets go of the foregrip (back to the free arm every other gun has, which the reload then
+// reaches with) and takes it again when the new magazine is in
+function setLeft(rig, free) {
+  const m = rig.model; if (!rig.handHold || !m.procHold || !!rig.leftFree === free) return;
+  rig.leftFree = free; rig.leftHold = !free;
+  const src = free ? m.procHold : rig.handHold;
+  for (const u of rig.upper) if (u.b.name.endsWith('L')) { const t = src[u.b.name]; if (t) { u.pos.copy(t.pos); u.rest.copy(t.quat); } }
+  for (const n of ARM_BONES) if (n.endsWith('L')) { const b = rigBone(rig, n), t = src[n]; if (b && t) b.quaternion.copy(t.quat); }
+}
 function setHand(rig, fit, hold) {
   const m = rig.model, wr = rigBone(rig, 'DEF-WristR'); if (!wr || !m.procHold) return;
   hold = hold || m.procHold; // (a gun held in both hands has a hold of its own)
@@ -3916,6 +3925,7 @@ function setRigWeapon(rig, id, obj) { // obj: something else to hold (the knife,
   const fit = !authored && !obj && gripFit(m, id);
   const hold = authored ? m.poses['hold_' + id] : fit && fit.hold || m.procHold;
   rig.leftHold = !!(fit && fit.hold); // (the left hand is on the gun too: it doesn't swing with the walk)
+  rig.handHold = fit && fit.hold || null; rig.leftFree = false;
   if (hold) {
     for (const u of rig.upper) { const t = hold[u.b.name]; if (t) { u.pos.copy(t.pos); u.rest.copy(t.quat); } }
     for (const a of rig.armBones) { const t = hold[a.b.name]; if (t) { a.stand.pos.copy(t.pos); a.stand.quat.copy(t.quat); } }
@@ -4310,7 +4320,7 @@ const RLS = {
   pistol: { part: 'Mag', prop: { n: 3, r: 0.0125, h: 0.04, col: 0xe8c33a }, at: [0, -0.0745, -0.067], long: [0, 0.92, 0.39], ins: [0, 0.92, 0.39], hov: 0.2,
     fly: { e0: 0.16, eLen: 0.5, dx: 0.15, vy: -0.15, g: 3.4, spin: 3, slide: 0.15, slideT: 0.22 }, hold: { x: -0.1, y: 0.2, z: -0.02, pitch: 0.45, roll: 0 } },
   uzi: { part: 'Clip', prim: true, long: [0, 0, 1], ins: [0, -1, 0], hov: 0.24, // (prim: the D battery is its own piece of the model, with its own material)
-    fly: { e0: 0.16, eLen: 0.55, dx: 0.1, vy: -0.1, g: 3.6, spin: 1.5, slide: 0.045, slideT: 0.15 }, hold: { x: -0.12, y: 0.27, z: -0.02, pitch: 0.45, roll: 0 } },
+    fly: { e0: 0.16, eLen: 0.55, dx: 0.1, vy: -0.1, g: 3.6, spin: 1.5, slide: 0.045, slideT: 0.15 }, hold: { x: -0.08, y: 0, z: 0.02, pitch: 0.1, roll: -0.9, tiltAt: 0.25 } },
   rifle: { part: 'Mag', prop: { n: 1, r: 0.02, h: 0.09, col: 0xd9d9d9, cap: 0xd4a52a }, at: [0, -0.01, -0.05], long: [0, 1, 0], ins: [0, -1, 0], hov: 0.17,
     fly: { e0: 0.1, eLen: 0.6, dx: 0.9, vy: 0.8, g: 4.6, spin: 8 }, hold: { x: -0.1, y: 0.03, z: -0.1, pitch: 0.1, roll: -0.9, tiltAt: 0.25 },
     lid: { at: [0, 0.038, -0.06], len: 0.12, w: 0.05, ang: 2.5 } },
@@ -4395,6 +4405,7 @@ function rlTick(r) {
   }
   if (s.te >= 0 && (s.te += fpvDt) > fl.e0 + fl.eLen * 1.1) s.te = -1; // gone off the bottom of the screen
   s.env += ((s.t >= 0 || s.te >= 0 ? 1 : 0) - s.env) * Math.min(1, fpvDt * 9);
+  setLeft(r, s.env > 0.02);
   // the roll (top of the gun to the left, so the hatch shows) comes only once the old batteries are away, and goes again after the push
   s.tilt += ((s.t >= 0 && s.t >= ((sp.hold && sp.hold.tiltAt) || 0) && rlQ(s) < RL.hit + 0.05 ? 1 : 0) - s.tilt) * Math.min(1, fpvDt * 8);
 }
