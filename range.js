@@ -604,7 +604,7 @@
   body.range-on .ch{display:none}
   body.range-on #ammo{display:none}
   body.hudtop #rhud{right:40px;bottom:auto;top:40px;filter:drop-shadow(0 0 1px rgba(0,0,0,.7)) drop-shadow(0 1px 2px rgba(0,0,0,.35))} /* (a faint dark edge: up against the sky the grey-blue spare guns vanish without it) */
-  body.touch.hudtop #rhud{right:calc(34px + env(safe-area-inset-right,0px));top:calc(12px + env(safe-area-inset-top,0px))}`;
+  body.touch.hudtop #rhud{right:var(--tedge);top:calc(12px + env(safe-area-inset-top,0px))}`;
   document.head.append(css);
 
   const panel = document.createElement('div'); panel.id = 'rpanel';

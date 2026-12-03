@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#000000">
 <style>
-:root{--hud:#eef3ea;--accent:#9dff7a;--hit:#ffffff;--head:#ff5a4f;--panel:rgba(14,18,22,.78);box-sizing:border-box} /* (no safe-area padding here: the game fills the whole screen, round the notch and home bar too; the HUD keeps clear with env() itself) */
+:root{--tedge:max(12px, calc(env(safe-area-inset-right,0px) * .35));--hud:#eef3ea;--accent:#9dff7a;--hit:#ffffff;--head:#ff5a4f;--panel:rgba(14,18,22,.78);box-sizing:border-box} /* (no safe-area padding here: the game fills the whole screen, round the notch and home bar too; the HUD keeps clear with env() itself) */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--panel:rgba(10,12,15,.82)}}
 :root[data-theme="dark"]{--panel:rgba(10,12,15,.82)}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--hud);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;user-select:none}
@@ -65,9 +65,9 @@ body.touch #chatin{left:50%;transform:translateX(-50%);bottom:auto;top:calc(54px
 #board tr.me td{color:var(--accent)}
 #mic{position:absolute;left:18px;bottom:78px;font-size:13px;background:var(--panel);padding:4px 10px;border-radius:4px}
 #mic:empty{display:none}
-#tmic{left:calc(84px + env(safe-area-inset-left,0px))}
+#tmic{left:calc(72px + var(--tl))}
 #tmic.on{background:var(--accent);color:#0d1a08}
-#tlight{left:calc(146px + env(safe-area-inset-left,0px))}
+#tlight{left:calc(134px + var(--tl))}
 #tlight.on{background:var(--accent);color:#0d1a08}
 body.touch #mic{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
 #camgrid{position:absolute;top:14px;left:14px;display:flex;flex-wrap:wrap;gap:6px;max-width:50vw}
@@ -183,7 +183,7 @@ body.victory #hud,body.victory #touch{display:none!important}
 .rt th{text-align:left;opacity:.7;font-weight:500;padding:4px 6px}
 .rt td{padding:5px 6px;font-variant-numeric:tabular-nums}
 .rt tr.me td{color:var(--accent)}
-#touch{--rx:calc(env(safe-area-inset-right,0px) * .35 - 14px);position:fixed;inset:0;display:none;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#touch{--rx:calc(env(safe-area-inset-right,0px) * .35 - 14px);--tl:max(12px, calc(env(safe-area-inset-left,0px) * .35));position:fixed;inset:0;display:none;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.touch #touch{display:block}
 .tb{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;transform:scale(.8);background:rgba(14,18,22,.45);border:2px solid rgba(238,243,234,.35);color:var(--hud);font-size:12px;font-weight:600}
 .tb.on{background:var(--accent);color:#0d1a08}
@@ -194,7 +194,7 @@ body.touch #touch{display:block}
 #tuse{width:52px;height:52px;right:calc(196px + var(--rx));bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 #tswap{width:52px;height:52px;right:calc(196px + var(--rx));bottom:calc(172px + env(safe-area-inset-bottom,0px))}
 .tt{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));height:34px;padding:0 12px;border-radius:17px;background:var(--panel);border:1px solid rgba(238,243,234,.25);color:var(--hud);font-size:13px;display:flex;align-items:center}
-#tpause{left:calc(12px + env(safe-area-inset-left,0px))}
+#tpause{left:var(--tl)}
 /* At the wheel: the gun buttons give way to Brake (handbrake, where Fire is), Reset (back on its wheels) and View; Use gets you out */
 #tbrake{width:86px;height:86px;right:calc(26px + var(--rx));bottom:calc(90px + env(safe-area-inset-bottom,0px));font-size:14px}
 #treset{width:52px;height:52px;right:calc(124px + var(--rx));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
@@ -9010,7 +9010,7 @@ function loop(now) {
 requestAnimationFrame(loop);
 </script>
 <script src="vehicles.js?v=64"></script>
-<script src="range.js?v=52"></script>
+<script src="range.js?v=53"></script>
 <script src="art.js?v=13"></script>
 <script src="headlights.js?v=37"></script>
 </body>
