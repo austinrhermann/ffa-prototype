@@ -6,6 +6,7 @@
 <title>FFA</title>
 <!-- Added to the home screen (iOS Safari, Chrome and Firefox all share it), the game opens full screen with no browser bars -->
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fonts/VT323-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,10 +14,15 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#000000">
 <style>
-:root{--hud:#eef3ea;--accent:#9dff7a;--hit:#ffffff;--head:#ff5a4f;--panel:rgba(14,18,22,.78);box-sizing:border-box} /* (no safe-area padding here: the game fills the whole screen, round the notch and home bar too; the HUD keeps clear with env() itself) */
+:root{--tedge:max(12px, calc(env(safe-area-inset-right,0px) * .35));--hud:#eef3ea;--accent:#9dff7a;--hit:#ffffff;--head:#ff5a4f;--panel:rgba(14,18,22,.78);box-sizing:border-box} /* (no safe-area padding here: the game fills the whole screen, round the notch and home bar too; the HUD keeps clear with env() itself) */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--panel:rgba(10,12,15,.82)}}
 :root[data-theme="dark"]{--panel:rgba(10,12,15,.82)}
-html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--hud);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;user-select:none}
+/* Every word in the game in VT323 (fonts/, the DEC VT320 terminal's bitmap face; SIL OFL, fonts/OFL.txt), since 2026-12-03: one family over all the CSS here and in
+   the other scripts' (!important wins over their font shorthands), drawn larger to match (font-size-adjust: VT323's letters are small for their size), never faux bold */
+@font-face{font-family:'VT323';src:url(fonts/VT323-Regular.woff2) format('woff2');font-display:block}
+:root{--font:'VT323',ui-monospace,Menlo,monospace;--fsa:.58}
+html,body,body *{font-family:var(--font) !important;font-size-adjust:var(--fsa);font-synthesis:none;-webkit-font-smoothing:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--hud);user-select:none}
 canvas{display:block}
 body>canvas:first-child{position:fixed;left:0;top:0}
 #hud{position:fixed;inset:0;pointer-events:none}
@@ -32,9 +38,10 @@ body>canvas:first-child{position:fixed;left:0;top:0}
 #low{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 25%,rgba(0,0,0,.92));opacity:0}
 #top{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:var(--panel);padding:6px 14px;border-radius:4px;font-size:14px;white-space:nowrap}
 #top.alert{background:#7a1f1f}
-#feed{position:absolute;top:14px;right:14px;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font-size:13px}
+#feed{position:absolute;top:52px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:4px;align-items:center;font-size:13px} /* (top centre, under the score bar: the top right is the HUD's, 2026-12-03) */
+body.touch #feed{top:calc(12px + env(safe-area-inset-top,0px));font-size:12px}
 #feed div{background:var(--panel);padding:4px 10px;border-radius:3px}
-#feed .me{outline:1px solid var(--accent)}
+#feed .me{outline:1px solid rgba(238,243,234,.85)}
 #feed .chat{max-width:340px;white-space:pre-wrap;overflow-wrap:anywhere}
 #feed .chat b{color:var(--accent);font-weight:600}
 #chatin{position:absolute;left:18px;bottom:112px;width:min(340px,calc(100% - 36px));box-sizing:border-box;padding:7px 10px;background:var(--panel);color:var(--hud);border:1px solid var(--accent);border-radius:4px;font:inherit;font-size:14px;outline:none;pointer-events:auto;display:none;z-index:5}
@@ -64,10 +71,10 @@ body.touch #chatin{left:50%;transform:translateX(-50%);bottom:auto;top:calc(54px
 #board tr.me td{color:var(--accent)}
 #mic{position:absolute;left:18px;bottom:78px;font-size:13px;background:var(--panel);padding:4px 10px;border-radius:4px}
 #mic:empty{display:none}
-#tmic{left:calc(84px + env(safe-area-inset-left,0px))}
-#tmic.on{background:var(--accent);color:#0d1a08}
-#tlight{left:calc(146px + env(safe-area-inset-left,0px))}
-#tlight.on{background:var(--accent);color:#0d1a08}
+#tmic{left:calc(72px + var(--tl))}
+#tmic.on{background:var(--hud);color:#0d1216}
+#tlight{left:calc(134px + var(--tl))}
+#tlight.on{background:var(--hud);color:#0d1216}
 body.touch #mic{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
 #camgrid{position:absolute;top:14px;left:14px;display:flex;flex-wrap:wrap;gap:6px;max-width:50vw}
 .camtile{position:relative;width:120px;height:90px;border-radius:6px;overflow:hidden;background:#000;border:2px solid rgba(238,243,234,.35);transition:border-color .15s,box-shadow .15s}
@@ -168,9 +175,9 @@ body.guest .hostonly{display:none!important}
 #vtop p{margin:4px 0 0;opacity:.9}
 #vtags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .vtag{position:absolute;left:0;top:0;white-space:nowrap;padding:3px 10px;border-radius:12px;background:rgba(15,19,24,.7);border:2px solid rgba(238,243,234,.5);font-weight:600;font-size:clamp(12px,1.6vw,17px)}
-.vtag.me{color:var(--accent)}
+.vtag.me{color:#fff;border-color:rgba(255,255,255,.9)}
 #trophies{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:14px}
-.troph{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,.07);border-left:3px solid var(--accent);min-width:0}
+.troph{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:6px;background:rgba(255,255,255,.07);border-left:3px solid rgba(255,255,255,.85);min-width:0}
 .troph b{font-size:12px;text-transform:uppercase;letter-spacing:.06em;opacity:.8}
 .troph .tw{font-weight:600;overflow-wrap:anywhere}
 .troph .tv{font-size:13px;opacity:.75}
@@ -181,19 +188,19 @@ body.victory #hud,body.victory #touch{display:none!important}
 .rt{width:100%;border-collapse:collapse;font-size:14px}
 .rt th{text-align:left;opacity:.7;font-weight:500;padding:4px 6px}
 .rt td{padding:5px 6px;font-variant-numeric:tabular-nums}
-.rt tr.me td{color:var(--accent)}
-#touch{--rx:calc(env(safe-area-inset-right,0px) * .35 - 14px);position:fixed;inset:0;display:none;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.rt tr.me td{color:#fff;text-decoration:underline;text-underline-offset:3px}
+#touch{--rx:calc(env(safe-area-inset-right,0px) * .35 - 14px);--tl:max(12px, calc(env(safe-area-inset-left,0px) * .35));position:fixed;inset:0;display:none;touch-action:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.touch #touch{display:block}
 .tb{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;transform:scale(.8);background:rgba(14,18,22,.45);border:2px solid rgba(238,243,234,.35);color:var(--hud);font-size:12px;font-weight:600}
-.tb.on{background:var(--accent);color:#0d1a08}
-#tfire{width:86px;height:86px;right:calc(26px + var(--rx));bottom:calc(90px + env(safe-area-inset-bottom,0px));border-color:var(--accent);font-size:14px}
+.tb.on{background:var(--hud);color:#0d1216}
+#tfire{width:86px;height:86px;right:calc(26px + var(--rx));bottom:calc(90px + env(safe-area-inset-bottom,0px));border-color:rgba(238,243,234,.85);font-size:14px}
 #treload{width:52px;height:52px;right:calc(124px + var(--rx));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 #taim{width:56px;height:56px;right:calc(34px + var(--rx));bottom:calc(196px + env(safe-area-inset-bottom,0px))}
 #tnade{width:52px;height:52px;right:calc(108px + var(--rx));bottom:calc(196px + env(safe-area-inset-bottom,0px))}
 #tuse{width:52px;height:52px;right:calc(196px + var(--rx));bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 #tswap{width:52px;height:52px;right:calc(196px + var(--rx));bottom:calc(172px + env(safe-area-inset-bottom,0px))}
 .tt{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));height:34px;padding:0 12px;border-radius:17px;background:var(--panel);border:1px solid rgba(238,243,234,.25);color:var(--hud);font-size:13px;display:flex;align-items:center}
-#tpause{left:calc(12px + env(safe-area-inset-left,0px))}
+#tpause{left:var(--tl)}
 /* At the wheel: the gun buttons give way to Brake (handbrake, where Fire is), Reset (back on its wheels) and View; Use gets you out */
 #tbrake{width:86px;height:86px;right:calc(26px + var(--rx));bottom:calc(90px + env(safe-area-inset-bottom,0px));font-size:14px}
 #treset{width:52px;height:52px;right:calc(124px + var(--rx));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
@@ -1091,7 +1098,7 @@ let SNOW = null, curLevel = null;
 // Mesh levels (Fortress) collide against the level's triangles (TG) and walk a terrain nav grid (EDGE = open directions per cell)
 let TG = null, MODE = 'ffa', KILL_Y = -8, SEA_DEATH = -1.2, LV = null;
 // The new weapon system (range.js fills it in); declared up here because level setup asks it questions from the start
-const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, mine() {}, mineShot() {}, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group(), hpFrac: h => Math.max(0, Math.min(1, h / maxHp(P))) };
+const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, mine() {}, mineShot() {}, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group(), hpFrac: h => Math.max(0, Math.min(1, h / maxHp(P))), hpRect: () => ({ x: 92, y: 92, s: 92, top: false }) };
 // Draw mode, the pen and the spray can (art.js fills it in)
 const LAMPS = { after() {} }; // the headlights and flashlights (headlights.js fills it in)
 // Everyone's flashlight (L), as a lamp for headlights.js: from just by your eyes along your aim. Yours follows the camera; others' their head
@@ -1314,7 +1321,10 @@ function levelFortress() {
       // (and the cypress just north of them kept, Austin's #3, 2026-12-01: the one beside it goes, keepAt), and the bushes and dark trees west of the road under the hill
       [-18.8, 45.6, 3, 'M_Material_13'], [-24.5, 38, 5, 'M_Material005']],
       smooth: [{ box: [-12, 14, 22, 50], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 7, cliff: 30 },
-        { box: [-40, -6, 22, 52], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 4, cliff: 30, free: ['M_tree_balls001'], flat: 2.6, keep: [[-40, -32, 22, 27]] }] }, // (and where the bushes west of the road were, and the bank at its bend: 2026-12-01) // (blur: [cells, passes]: averaged over about 2 m, four times over; then no slope left over 0.6 m a metre, about 30°)
+        { box: [-40, -6, 22, 52], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 4, cliff: 30, free: ['M_tree_balls001'], flat: 2.6, keep: [[-40, -32, 22, 27]] }, // (and where the bushes west of the road were, and the bank at its bend: 2026-12-01) // (blur: [cells, passes]: averaged over about 2 m, four times over; then no slope left over 0.6 m a metre, about 30°)
+        // the green hump in the road below the fort's south wall, by the wreck (Austin's screenshot, 2026-12-03): drawn up to 1.4 m over the ground collided with, so
+        // bots walked and shot through it. The drawn ground there goes onto the collided one, averaged out flat like the road round it
+        { box: [-19, 1, 7, 21], cell: 0.5, blur: [4, 4], slope: 0.6, passes: 600, max: 3, cliff: 30 }] },
     smoothGround: { box: [-62, 76, 8, 124], slope: 0.75, passes: 120, max: 4, cliff: 14, keep: [[-16, 13, -16, 10], [-30, -8, -4, 16]] },
     paintOnly: ['Road_ext', 'M_Rock', 'M_tree_balls001', 'M_Material002', 'M_Material004', 'M_Material005', 'M_Material006', 'M_Material_13'],
     dropCollision: ['Cube037'], // a big empty box in the courtyard (beside the barrel) that people stuck on and shots stopped at
@@ -1926,7 +1936,34 @@ function buildBunker(B, C, col, draw, cm) {
   });
   for (let i = 0; i < last; i++) { const c = runs[i + 1].a, f = floorAt(runs[i + 1].s0); K.dark([c[0] - hw, c[0] + hw, f, f + th, c[1] - hw, c[1] + hw]); } // the corner cells
   buildCellar(C, draw, K);
+  mergeByMaterial(g, Object.values(K.M));
   draw.updateMatrixWorld(true); col.updateMatrixWorld(true);
+}
+// The still meshes of group g that use one of mats, made into one mesh per material, so each is one draw instead of dozens (the tunnel and cellar were about
+// a hundred small boxes: a hundred draws for the view, again for the sun's shadows, and again for each flashlight down there). Collision has its own copies (cg)
+function mergeByMaterial(g, mats) {
+  g.updateMatrixWorld(true);
+  const inv = g.matrixWorld.clone().invert(), by = new Map(), mt = new THREE.Matrix4();
+  for (const o of g.children) {
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.children.length || !mats.includes(o.material)) continue;
+    if (!by.has(o.material)) by.set(o.material, []);
+    by.get(o.material).push(o);
+  }
+  for (const [mat, list] of by) {
+    if (list.length < 2) continue;
+    const geos = list.map(o => (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(mt.multiplyMatrices(inv, o.matrixWorld)));
+    const names = Object.keys(geos[0].attributes);
+    if (geos.some(q => Object.keys(q.attributes).length !== names.length || names.some(n => !q.attributes[n] || q.attributes[n].itemSize !== geos[0].attributes[n].itemSize))) continue;
+    const merged = new THREE.BufferGeometry();
+    for (const n of names) {
+      const arr = new Float32Array(geos.reduce((k, q) => k + q.attributes[n].array.length, 0)); let at = 0;
+      for (const q of geos) { arr.set(q.attributes[n].array, at); at += q.attributes[n].array.length; }
+      merged.setAttribute(n, new THREE.BufferAttribute(arr, geos[0].attributes[n].itemSize));
+    }
+    const m = new THREE.Mesh(merged, mat); m.castShadow = list.some(o => o.castShadow); m.receiveShadow = list.some(o => o.receiveShadow);
+    for (const o of list) g.remove(o);
+    g.add(m);
+  }
 }
 // The Fortress's new roads (tools/build_fortress_ext.py builds the new ground, and prints these): each branches off the road from the gate and runs to a spawn clearing,
 // [x, z, height] every 2 m. The ground is levelled to them: the new ground by the build script, the old ground by regradeGround, here, at load, to the same profile
@@ -3254,10 +3291,12 @@ function switchLevel(id) {
   if (NET.role === 'host') broadcast({ t: 'level', id });
   loadLevel(id); applyLook(); // Fortress turns the look on
   if (TG && LV && LV.gate) { GATE.hp = 100; setGate(true); } // the fort's main gate starts open
-  if (NET.role === 'host') for (const r of remotes) { const mi = r.helloModel; if (mi !== undefined && mi !== r.modelIdx) setRemoteModel(r, mi); } buildAmmoBoxes(); clearPickups(); buildPickups(); placeProps(); clearCorpses(); clearHoles(); updateGoal(); VEH.onLevel(); RANGE.onLevel(); }
+  if (NET.role === 'host') for (const r of remotes) { const mi = r.helloModel; if (mi !== undefined && mi !== r.modelIdx) setRemoteModel(r, mi); } buildAmmoBoxes(); clearPickups(); buildPickups(); placeProps(); clearCorpses(); clearHoles(); updateGoal(); VEH.onLevel(); RANGE.onLevel();
+  if (READY) warmUp(); // (the new level's shaders and pictures, now rather than as each part first comes into view; the first load does it once it's all built)
+}
 // Start screen and results show the rules
 function updateGoal() {
-  $('goal').textContent = (GAME_TEAMS ? `Team free for all: Midas against the Pirates. Pick your side under Your character. The first team to ${KILL_LIMIT} kills wins. Friendly fire is on for everyone, but the bots never go after their own side.` : `First to ${KILL_LIMIT} kills wins.`) +
+  $('goal').textContent = (GAME_TEAMS ? `Team free for all: Midas against the Pirates. Pick your side under Your character. The first team to ${KILL_LIMIT} kills wins. Friendly fire is on for everyone, but the bots never go after their own side, and killing a teammate takes a kill off your team.` : `First to ${KILL_LIMIT} kills wins.`) +
     ' Fight in and around the fort. There\'s a motorcycle in the courtyard and a jeep on the road behind the hill (E to get in). The gate starts shut with a health bar: bullets and blasts from anyone wear it down, and the Midas bots shoot it until it gives way, and once it is open you can shut it again with E at the door (30 seconds after it was broken). The computer up in the tower room shows everyone on a map and opens or shuts the gate.';
   $('mtitle').textContent = 'Fortress Free-For-All';
 }
@@ -3389,10 +3428,10 @@ const WEAPONS = {
   // (0.20 hip spread at 40 m and beyond) and its bullets weaken with distance (falloff: full damage to 10 m, half from 30 m).
   // Bigger magazine, quicker reload, its own sound (sounds/uzi.wav).
   // vmDrop lowers it in first person: the long magazine makes it much taller than the other guns, so centred it would cover the crosshair.
-  uzi:     { key: 'Izu',           name: 'Izu',           auto: true,  rate: 0.0625, dmg: 10, head: 26, mag: 32, startRes: 64, maxRes: 128, spread: 0.03,  hip: 0,    sprayAdd: 0.16, kick: 0.036, reload: 1.8, fov: 60, tracer: 0xffd27a, sound: 'uzi', trW: 0.014, trLife: 0.1, rangeSpread: 0.17, falloff: [10, 30, 0.5], botAcc: 0.24, vmDrop: 0.075 },
+  uzi:     { key: 'Izu',           name: 'Izu',           auto: true,  rate: 0.0625, dmg: 10, head: 26, mag: 32, startRes: 64, maxRes: 128, spread: 0.03,  hip: 0,    sprayAdd: 0.16, kick: 0.036, reload: 1.8, fov: 60, tracer: 0xffd27a, sound: 'uzi', trW: 0.014, trLife: 0.1, rangeSpread: 0.17, falloff: [10, 30, 0.5], botAcc: 0.24, vmDrop: 0.075, fpvFwd: 0, fpvUp: 0.09, fpvX: -0.12, fpvOneHand: true, fpvLeftDown: 0.1 },
   // Rocket launcher: one rocket in the tube, three in all, and a slow reload. The rocket flies (rocketSpeed m/s) and blows up where it lands:
   // blast radius and damage are rocketR and rocketD (a grenade is 8 m and 130). yaw is fixed: the model already points down -z.
-  bazooka: { key: 'Ftube',         name: 'F Tube',        auto: false, rate: 0.5, dmg: 0, head: 0, mag: 1, startRes: 2, maxRes: 4, spread: 0, hip: 0.006, sprayAdd: 0.3, kick: 0.16, reload: 4.5, fov: 55, tracer: 0xffd28a, sound: 'bazooka', rocket: true, rocketSpeed: 38, rocketR: 11.5, rocketD: 240, fixedYaw: Math.PI, /* the F Tube's open end is its +z */ vmScale: 0.775, vmDrop: 0.03, respawn: 60 },
+  bazooka: { key: 'Ftube',         name: 'F Tube',        auto: false, rate: 0.5, dmg: 0, head: 0, mag: 1, startRes: 2, maxRes: 4, spread: 0, hip: 0.006, sprayAdd: 0.3, kick: 0.16, reload: 4.5, fov: 55, tracer: 0xffd28a, sound: 'bazooka', rocket: true, rocketSpeed: 38, rocketR: 11.5, rocketD: 240, fixedYaw: Math.PI, /* the F Tube's open end is its +z */ vmScale: 0.775, vmDrop: 0.03, fpvUp: 0.1, respawn: 60 },
 };
 for (const [wid, w] of Object.entries(WEAPONS)) w.id = wid;
 // Damage multiplier with distance for guns that set falloff: [full until (m), weakest from (m), weakest multiplier]. Others: always 1.
@@ -3500,9 +3539,10 @@ const PROC_CURL = [0.7, 0.9, 0.6]; // poseArms' finger curl, knuckle to tip
 // rifle); drop: in place of HAND.drop. The Master Rifle and the Battery Gun have no pistol grip or trigger guard:
 // the hand takes the wrist of the stock, with the finger under the gun just ahead of it
 const GRIPS = {
-  pistol:  { y: -0.015, z: 0.107, lean: 0.43, d: 0.075, w: 0.036, trig: [0.013, 0.012],  thumb: [[0, 0.6], [0, 1.55]] },
+  pistol:  { y: -0.015, z: 0.107, lean: 0.43, d: 0.075, w: 0.036, trig: [0.013, 0.012],  thumb: [[0, 0.5], [0, 1.25]] }, // (the thumb angled out from the gun's side: straighter ahead, its tip went into the gun)
   carbine: { y: -0.04,  z: 0.222, lean: 0.42, d: 0.074, w: 0.036, trig: [-0.015, 0.127], thumb: [[0, 0.6], [0, 1.45]] },
-  uzi:     { y: 0.047,  z: 0.082, lean: 0,    d: 0.075, w: 0.036, trig: [0.073, 0.014],  thumb: [[0.4, 0.2], [0, 1.6]] },
+  uzi:     { y: -0.048, z: 0.362, lean: 0.41, d: 0.075, w: 0.03,  trig: [-0.04, 0.283],  thumb: [[0, 0.6], [0, 1.45]],
+    fore: { y: -0.045, z: 0.031, d: 0.047, w: 0.04, aim: 0.3, roll: -0.5, x: -0.025 }, tuck: [0.04, -0.32, 0.25], elbowR: [-3.2, -1.2, -0.5], elbowL: [3.2, -2.6, -0.2] }, // (James's Izu, 2026-11: a raked pistol grip at the back with the orange trigger on its front, and a hex foregrip under the middle of the receiver for the left hand)
   bazooka: { y: -0.045, z: 0.003, lean: 0.14, d: 0.05,  w: 0.038, trig: [-0.043, -0.05], thumb: [[-0.6, 0.4], [0.3, 1.45]], drop: 0 }, // (a bar under its short grip would come through the fingers)
   rifle:   { y: -0.01,  z: 0.37,  lean: 0.9,  d: 0.06,  w: 0.05,  trig: [-0.024, 0.29],  thumb: [[-0.4, 0.2], [0.8, 1.45]] },
   shotgun: { y: 0.016,  z: 0.287, lean: 0.9,  d: 0.051, w: 0.05,  trig: [-0.022, 0.176], thumb: [[-0.15, 0.6], [0, 1.55]] },
@@ -3517,6 +3557,7 @@ const HAND = {
   palm: 0.02, finger: 0.012, knuckle: 0.144, turn: 0.3, drop: 0.02, tip: 0.03,
   trig: { out: 0.028, pole: [1, -0.6, 0] },
   curl: { Middle: [1.45, 1.65, 0.5], Ring: [1.1, 1.75, 0.5], Pinky: [0.8, 1.5, 0.45] }, // (the ring and little knuckles sit further back, so they reach forward before wrapping)
+  curlL: 1, // (the left hand's fingers close the same way)
 };
 // How the hand takes gun id: it turns about the wrist partway (HAND.turn) toward the grip's lean, and the gun goes where the palm and
 // the closed fingers hold that grip, its barrel along the aim. Model space, from the procedural hold; worked out once per model and gun
@@ -3524,28 +3565,74 @@ function gripFit(m, id) {
   const cache = m.grips || (m.grips = {}); if (id in cache) return cache[id];
   const g = GRIPS[id], w = WEAPONS[id];
   if (!g || !m.sway || !m.procHold || !m.wristParent || !w || !w.scene) return null; // (not cached: the gun may not have loaded yet)
-  const W0 = m.gunBoneInv.clone().invert(), pw = new V3().setFromMatrixPosition(W0), w0q = new THREE.Quaternion().setFromRotationMatrix(W0);
+  const H = holdFor(m, id), inv = H ? H.inv : m.gunBoneInv, wristParent = H ? H.wristParent : m.wristParent, hold = H ? H.dict : m.procHold;
+  const { Q, pw, w0q, W1, T } = gunPlace(m, g, inv.clone().invert());
+  const wrist = new THREE.Quaternion(); wristParent.clone().invert().multiply(W1).decompose(new V3(), wrist, new V3());
+  const child = centeredClone(w.scene, w.yaw).children[0]; child.updateMatrix();
+  const muzzle = nativeMuzzlePoint(w.scene, w.yaw).applyMatrix4(child.matrix).applyMatrix4(T);
+  const holder = W1.clone().invert().multiply(T), f = fingerHold(m, g, holder, hold, inv);
+  return cache[id] = { Q, pivot: pw, wrist, thumb: Q.clone().multiply(w0q).multiply(f.thumb), bones: f.bones, T, holder, muzzle, hold: H ? H.dict : null };
+}
+// Where a gun goes for a right wrist with world matrix W0 (model space): the hand turns about the wrist partway (HAND.turn) toward the
+// grip's lean, and the gun lies level along the aim with its grip in the closed hand. Returns that turn (Q), the turned hand (W1) and the
+// gun's frame (T: the gun's own frame, muzzle toward -z and up +y, to model space)
+function gunPlace(m, g, W0) {
+  const pw = new V3().setFromMatrixPosition(W0), w0q = new THREE.Quaternion().setFromRotationMatrix(W0);
   const G = new THREE.Matrix4().lookAt(new V3(), m.gunDir, new V3(0, 1, 0)), gq = new THREE.Quaternion().setFromRotationMatrix(G);
   const down = new V3(0, -Math.cos(g.lean), Math.sin(g.lean)); // down the grip, on the gun
   const Q = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, -1).applyQuaternion(w0q), down.clone().applyQuaternion(gq)), HAND.turn);
   const W1 = new THREE.Matrix4().makeRotationFromQuaternion(Q).setPosition(pw.clone().sub(pw.clone().applyQuaternion(Q))).multiply(W0);
-  const wrist = new THREE.Quaternion(); m.wristParent.clone().invert().multiply(W1).decompose(new V3(), wrist, new V3());
   const grip = new V3(-(HAND.palm + g.w / 2), HAND.knuckle - HAND.finger - g.d / 2, 0), gp = new V3(0, g.y, g.z).addScaledVector(down, g.drop !== undefined ? g.drop : HAND.drop);
   const T = G.clone().setPosition(grip.clone().applyMatrix4(W1).sub(gp.applyQuaternion(gq)));
-  const child = centeredClone(w.scene, w.yaw).children[0]; child.updateMatrix();
-  const muzzle = nativeMuzzlePoint(w.scene, w.yaw).applyMatrix4(child.matrix).applyMatrix4(T);
-  const holder = W1.invert().multiply(T), f = fingerHold(m, g, holder);
-  return cache[id] = { Q, pivot: pw, wrist, thumb: Q.clone().multiply(w0q).multiply(f.thumb), bones: f.bones, T, holder, muzzle };
+  return { Q, pw, w0q, W1, T };
+}
+// A gun with a foregrip (GRIPS[id].fore) is held in both hands, and the procedural hold can't do that: it holds the gun out at the end of
+// a nearly straight right arm, too far ahead for the left hand to reach a grip a foot in front of the right's. So the right hand is
+// tucked in (g.tuck: its wrist from the right shoulder, in arm lengths, x toward the chest; g.elbowR: which way that elbow goes) and the
+// left arm reaches out (g.elbowL) to the foregrip, its palm on the grip's left side, the fingers round the front (fore: the grip's middle
+// y and z in the gun's frame, its depth d and width w; HAND.curl, from the right hand, closes them). Worked out on the model's own
+// scene (put back as it was) with the rig helpers of the victory pose, once per model and gun: the bones as a hold (dict, like
+// procHold), the right wrist's inverse world matrix (inv) and its parent's world matrix. null for a gun without a foregrip
+let THUMB_L = 1;
+function holdFor(m, id) {
+  const h = m.holds || (m.holds = {}); if (id in h) return h[id];
+  const g = GRIPS[id], sc = m.scene, spine = sc && sc.getObjectByName('DEF-Spine1');
+  if (!g || !g.fore || !m.procHold || !spine) return h[id] = null;
+  const F = g.fore, r0 = { wrap: sc, root: sc, upper: spine.parent.children.filter(o => o.isBone && !o.name.startsWith('DEF-Thigh')).map(b => ({ b })) };
+  const snap = []; sc.traverse(o => { if (o.isBone) snap.push([o, o.position.clone(), o.quaternion.clone()]); });
+  const put = () => { for (const [b, p, q] of snap) { b.position.copy(p); b.quaternion.copy(q); } sc.updateMatrixWorld(true); };
+  put(); // (as the procedural hold left it)
+  const wr = rigBone(r0, 'DEF-WristR'), wq0 = wr.getWorldQuaternion(new THREE.Quaternion()), SR = vicPos(r0, 'DEF-UpperArm_1R');
+  const L = SR.distanceTo(vicPos(r0, 'DEF-Forearm_1R')) + vicPos(r0, 'DEF-Forearm_1R').distanceTo(vicPos(r0, 'DEF-WristR'));
+  const doneR = followHand(r0, 'R');
+  reachLimb(r0, ['DEF-UpperArm_1R', 'DEF-Forearm_1R', 'DEF-WristR'], SR.clone().add(new V3(...g.tuck).multiplyScalar(L)), new V3(...g.elbowR));
+  setWorldQuat(wr, wq0); doneR(); // (the wrist keeps the turn the procedural hold gave it)
+  const W0 = wr.matrixWorld.clone(), p = gunPlace(m, g, W0), doneL = followHand(r0, 'L');
+  const target = new V3(-(HAND.palm + F.w / 2) + (F.x || 0), F.y, F.z + HAND.knuckle - HAND.finger - F.d / 2).applyMatrix4(p.T);
+  reachLimb(r0, ['DEF-UpperArm_1L', 'DEF-Forearm_1L', 'DEF-WristL'], target, new V3(...g.elbowL));
+  doneL(); const doneL2 = followHand(r0, 'L'); // (the fingers catch up with the wrist before the hand is turned: it measures them)
+  { // the hand points along the forearm part of the way, not straight down the gun, so the wrist isn't kinked sideways (F.aim: 0 = along the gun, 1 = along the forearm)
+    const el = vicPos(r0, 'DEF-Forearm_1L'), fd = vicPos(r0, 'DEF-WristL').sub(el).normalize(), gd = m.gunDir.clone().normalize();
+    aimHand(r0, 'L', gd.clone().lerp(fd, F.aim || 0).normalize(), new V3(0, 1, 0).applyAxisAngle(gd, F.roll || 0)); doneL2();
+  }
+  for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) HAND.curl[f === 'Index' ? 'Middle' : f].forEach((a, i) => { const b = rigBone(r0, 'DEF-Finger_' + f + (i + 1) + 'L'); if (b) b.quaternion.multiply(_q.setFromAxisAngle(_X, HAND.curlL * a)); });
+  for (const [n, k] of [['Thumb1', 0.3], ['Thumb2', 0.5], ['Thumb3', 0.5]]) { const b = rigBone(r0, 'DEF-Finger_' + n + 'L'); if (b) b.quaternion.multiply(_q.setFromAxisAngle(_X, THUMB_L * k)); } // (the thumb wraps the post instead of poking through it)
+  sc.updateMatrixWorld(true);
+  const dict = {}; sc.traverse(o => { if (o.isBone) dict[o.name] = { pos: o.position.clone(), quat: o.quaternion.clone() }; });
+  const gap = vicPos(r0, 'DEF-WristL').distanceTo(target), out = { dict, inv: wr.matrixWorld.clone().invert(), wristParent: wr.parent.matrixWorld.clone(), gap };
+  put();
+  if (gap > 0.01) console.warn(m.label + ': the left hand is ' + (gap * 100).toFixed(1) + ' cm short of the ' + id + "'s foregrip");
+  return h[id] = out;
 }
 // The trigger finger and the thumb, for gun grip g held by holder (the gun's frame to the turned hand's): their bones copied from the
 // hold into the hand's frame (the wrist at the origin) and turned there. The index finger's last joint goes just right of the trigger,
 // its tip round the trigger's front; the thumb rests on the gun's left side, pointing up and forward (GRIPS[id].thumb).
 // Returns the thumb root's turn in the hand's frame, and the other bones' own turns
-function fingerHold(m, g, holder) {
+function fingerHold(m, g, holder, hold, inv) {
   const hand = new THREE.Group(), one = new V3(1, 1, 1), at = (x, y, z) => new V3(x, y, z).applyMatrix4(holder), dir = (x, y, z) => new V3(x, y, z).transformDirection(holder);
   const chain = names => { let p = hand; return names.map((n, i) => {
-    const o = new THREE.Object3D(), t = m.procHold[n]; o.name = n;
-    if (i) { o.position.copy(t.pos); o.quaternion.copy(t.quat); } else m.gunBoneInv.clone().multiply(new THREE.Matrix4().compose(t.pos, t.quat, one)).decompose(o.position, o.quaternion, new V3());
+    const o = new THREE.Object3D(), t = hold[n]; o.name = n;
+    if (i) { o.position.copy(t.pos); o.quaternion.copy(t.quat); } else inv.clone().multiply(new THREE.Matrix4().compose(t.pos, t.quat, one)).decompose(o.position, o.quaternion, new V3());
     p.add(o); return p = o;
   }); };
   const pos = o => o.getWorldPosition(new V3()), yAxis = o => new V3(0, 1, 0).transformDirection(o.matrixWorld);
@@ -3564,10 +3651,21 @@ function fingerHold(m, g, holder) {
 }
 // A rig's right hand: the wrist and fingers as poseArms left them, or turned and closed round a gun's grip (gripFit)
 const HAND_BONES = ['Index', 'Middle', 'Ring', 'Pinky'].flatMap(f => [1, 2, 3].map(n => 'DEF-Finger_' + f + n + 'R')).concat(['DEF-Finger_Thumb2R', 'DEF-Finger_Thumb3R']);
-function setHand(rig, fit) {
+const ARM_BONES = HAND_BONES.concat(HAND_BONES.map(n => n.slice(0, -1) + 'L'), ['DEF-Forearm_1R', 'DEF-Forearm_1L', 'DEF-WristL']); // (the arm and hand bones that hang off the arm itself: a two-handed hold turns them too)
+// A gun held in both hands, first person reload: the left hand lets go of the foregrip (back to the free arm every other gun has, which the reload then
+// reaches with) and takes it again when the new magazine is in
+function setLeft(rig, free) {
+  const m = rig.model; if (!rig.handHold || !m.procHold || !!rig.leftFree === free) return;
+  rig.leftFree = free; rig.leftHold = !free;
+  const src = free ? m.procHold : rig.handHold;
+  for (const u of rig.upper) if (u.b.name.endsWith('L')) { const t = src[u.b.name]; if (t) { u.pos.copy(t.pos); u.rest.copy(t.quat); } }
+  for (const n of ARM_BONES) if (n.endsWith('L')) { const b = rigBone(rig, n), t = src[n]; if (b && t) b.quaternion.copy(t.quat); }
+}
+function setHand(rig, fit, hold) {
   const m = rig.model, wr = rigBone(rig, 'DEF-WristR'); if (!wr || !m.procHold) return;
-  wr.quaternion.copy(fit ? fit.wrist : m.procHold[wr.name].quat); rig.wristRest = wr.quaternion.clone(); // (your own body's first-person reload rolls the wrist and puts it back)
-  for (const n of HAND_BONES) { const b = rigBone(rig, n); if (b) b.quaternion.copy(m.procHold[n].quat); }
+  hold = hold || m.procHold; // (a gun held in both hands has a hold of its own)
+  wr.quaternion.copy(fit ? fit.wrist : hold[wr.name].quat); rig.wristRest = wr.quaternion.clone(); // (your own body's first-person reload rolls the wrist and puts it back)
+  for (const n of ARM_BONES) { const b = rigBone(rig, n); if (b && hold[n]) b.quaternion.copy(hold[n].quat); }
   if (!fit) return;
   for (const f in HAND.curl) HAND.curl[f].forEach((ang, i) => { const b = rigBone(rig, 'DEF-Finger_' + f + (i + 1) + 'R'); if (b) b.quaternion.multiply(_q.setFromAxisAngle(_X, ang - PROC_CURL[i])); });
   for (const n in fit.bones) { const b = rigBone(rig, n); if (b) b.quaternion.copy(fit.bones[n]); }
@@ -3723,13 +3821,14 @@ function loadModels() {
     }
     return { label, scene: sc, headY: hp.y, muzzle, gunDir, gunHand, gunBoneInv, wristParent, gunBoneName, sway, tpose, poses, sockets, procHold };
   }))).then(ms => { MODELS.push(...ms); });
-  const weps = Promise.all(Object.values(WEAPONS).filter(w => w.key).map(w => parseGLB(w.key).then(sc => {
+  const dbat = parseGLB('Dbattery').then(sc => { DBAT_MODEL = homeModel(sc, true); }).catch(() => {}); // (before the guns: the Laser Pistol's battery is one)
+  const weps = dbat.then(() => Promise.all(Object.values(WEAPONS).filter(w => w.key).map(w => parseGLB(w.key).then(sc => {
     if (w.key === 'Master_Rifle') sc.traverse(o => { if (o.isMesh) o.material = new THREE.MeshPhongMaterial({ color: 0xd4a52a, specular: 0xfff1b8, shininess: 70, emissive: 0x2a1c00, side: o.material.side }); });
     if (w.key === 'Battery_Gun') liftPart(sc, BATTERY_BOX, 'Battery');
     w.scene = sc; w.yaw = w.fixedYaw !== undefined ? w.fixedYaw : orientWeapon(sc);
     addReloadParts(w); // (after the yaw: the muzzle end is worked out from the gun as it was)
-  })));
-  const extras = Promise.all([parseGLB('Fbattery').then(sc => { NADE_MODEL = homeModel(sc); }), parseGLB('Dbattery').then(sc => { DBAT_MODEL = homeModel(sc, true); }).catch(() => {}),
+  }))));
+  const extras = Promise.all([parseGLB('Fbattery').then(sc => { NADE_MODEL = homeModel(sc); }), dbat,
     Promise.all([parseGLB('MidasCrab'), parseGLB('MidasCrab_open').catch(() => null)]).then(([sc, open]) => {
       HEAL_MODEL = fitHealModel(sc); HEALS.forEach(h => h.objs.forEach(dressHeal)); if (open) HEAL_OPEN = fitHealModel(open);
     }).catch(() => {})]); // (no crab: the white boxes stay)
@@ -3764,7 +3863,8 @@ function loadModels() {
     if (n < 4) setTimeout(() => vehModel(file, key, n + 1), 3000 * (n + 1));
   });
   const truck = vehModel('Cargo_Truck', 'truck'), motorcycle = vehModel('Motorcycle', 'motorcycle');
-  return Promise.all([soldiers, weps, sets, guns, truck, motorcycle, sunGrids, extras]);
+  const font = document.fonts.load("52px 'VT323'").catch(() => {}); // (before anything is drawn in it on a canvas: name tags are drawn once)
+  return Promise.all([soldiers, weps, sets, guns, truck, motorcycle, sunGrids, extras, font]);
 }
 // Level sets: the drawn version (textured) and the collision version (never drawn), fetched the first time a level needs them.
 // Water bounds the island but isn't solid.
@@ -3866,15 +3966,17 @@ function setRigWeapon(rig, id, obj) { // obj: something else to hold (the knife,
   rig.gunId = obj ? null : id; // (the gun in the hand, for heldMuzzle)
   // Each weapon uses its own authored hold and socket, or the original procedural hold and grip.
   const authored = m.poses && m.poses['hold_' + id] && m.sockets && m.sockets[id];
-  const hold = authored ? m.poses['hold_' + id] : m.procHold;
+  const fit = !authored && !obj && gripFit(m, id);
+  const hold = authored ? m.poses['hold_' + id] : fit && fit.hold || m.procHold;
+  rig.leftHold = !!(fit && fit.hold); // (the left hand is on the gun too: it doesn't swing with the walk)
+  rig.handHold = fit && fit.hold || null; rig.leftFree = false;
   if (hold) {
     for (const u of rig.upper) { const t = hold[u.b.name]; if (t) { u.pos.copy(t.pos); u.rest.copy(t.quat); } }
     for (const a of rig.armBones) { const t = hold[a.b.name]; if (t) { a.stand.pos.copy(t.pos); a.stand.quat.copy(t.quat); } }
     // Authored holds are already level; procedural holds retain their original low-ready correction.
     rig.raise = authored ? 0 : m.gunDir ? Math.asin(Math.max(-1, Math.min(1, m.gunDir.y))) : 0;
   }
-  const fit = !authored && !obj && gripFit(m, id);
-  setHand(rig, fit);
+  setHand(rig, fit, fit && fit.hold);
   if (authored) {
     const w = WEAPONS[id], holder = new THREE.Group(); holder.add(w.scene.clone(true));
     holder.matrixAutoUpdate = false; holder.matrix.copy(m.sockets[id]); holder.userData.native = true;
@@ -3997,7 +4099,7 @@ function animRig(r, dt, speed, crouch, pitch) {
   // the arms make up the difference, so the gun still follows the aim exactly
   const fp = r === P.rig ? bodyK : 0, a1 = (lean - r.pt * 0.4) * (1 - fp) + (lean * 0.15 - Math.abs(r.pt) * 0.5) * fp; // crouched, barely any forward lean: it would swing the neck and shoulders into the lens
   poseUpper(r, a1, -r.pt - a1, r === P.rig ? fpvA2 * bodyK : 0);
-  if (r.model.sway) swayArm(r, s * 0.5 * A * (1 - C));
+  if (r.model.sway && !r.leftHold) swayArm(r, s * 0.5 * A * (1 - C)); // (a hand on the gun's foregrip stays there)
 }
 const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _X = new V3(1, 0, 0), _Z = new V3(0, 0, 1), _p2 = new V3();
 function poseUpper(r, a1, a2, armExtra) { // armExtra: more turn for the arms alone (a reload drops the gun, the head stays put)
@@ -4051,7 +4153,7 @@ function makeBotMesh(ent, mi) {
 // hide them (they're drawn like any other object), so they don't give away
 // positions. Bots get a "(bot)" suffix. Hidden until you hold the crosshair
 // on someone for a moment, then they fade in semi-transparent.
-const TAG_FONT = '600 40px "Segoe UI",system-ui,-apple-system,sans-serif';
+const TAG_FONT = "52px 'VT323',ui-monospace,monospace"; // (the game's one font; 52 px: VT323 at the size the old 40 px tag text was)
 function makeNameTag(text, color) {
   const c = document.createElement('canvas'), x = c.getContext('2d'), padX = 16, h = 56;
   x.font = TAG_FONT;
@@ -4171,7 +4273,7 @@ function fpvPose(r) {
   const hip = VMW[r.held] ? VMW[r.held].hip : HELD_HIP[r.held]; if (!hip) return;
   _fh.copy(hip); if (VMW[r.held]) _fh.add(FPV_OUT);
   const bob = (P.onGround ? Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 6.5) : 0) * (1 - 0.8 * adsK); // walking bob, the same sway as the old viewmodel
-  _fh.x += Math.sin(bobT) * 0.01 * bob; _fh.y += Math.abs(Math.cos(bobT)) * 0.012 * bob; _fh.z = Math.max(_fh.z, -FPV_LONG) - ((WEAPONS[r.held] || {}).fpvFwd || 0); if (VMW[r.held]) _fh.z += vmKick * 0.05; fpvA2 = 0; fpvAimW = 1; fpvPitch = fpvRoll = 0; r.hideHeld = false; // recoil: the same push back as the ADS viewmodel; long guns reach back past the lens, so the arm stays out of the view
+  _fh.x += Math.sin(bobT) * 0.01 * bob; _fh.y += Math.abs(Math.cos(bobT)) * 0.012 * bob; _fh.z = Math.max(_fh.z, -FPV_LONG) - ((WEAPONS[r.held] || {}).fpvFwd || 0); { const wf = WEAPONS[r.held] || {}; _fh.y += wf.fpvUp || 0; _fh.x += wf.fpvX || 0; } if (VMW[r.held]) _fh.z += vmKick * 0.05; fpvA2 = 0; fpvAimW = 1; fpvPitch = fpvRoll = 0; r.hideHeld = false; // recoil: the same push back as the ADS viewmodel; long guns reach back past the lens, so the arm stays out of the view
   if (r.held === 'knife' && knifeT > 0) {
     const t = 1 - knifeT / 0.6, a = sstep(0, 0.3, t), b = sstep(0.3, 0.55, t), c = sstep(0.55, 1, t);
     _fh.lerp(STAB_BACK, a).lerp(STAB_OUT, b).lerp(hip, c); fpvA2 = -0.5 * a * (1 - b) + 0.1 * b * (1 - c);
@@ -4192,6 +4294,7 @@ function fpvPose(r) {
     _fh.lerp(RELOAD_AT, k); fpvA2 = RELOAD_BEND * k; fpvAimW = 1 - k;
   }
 }
+const handOn = (r, b) => b.name.endsWith('R') || r.leftHold && b.name.endsWith('L'); // (the arm bones that go with the gun in first person: the right's, and the left's when it is on the gun's foregrip too)
 function fpvFit(r) {
   const hip = _fh; if (!r.gunVis || !r.upper.length || !VMW[r.held] && !HELD_HIP[r.held]) return;
   if (r.wristRest) r.gunBone.quaternion.copy(r.wristRest); // (a reload may have rolled it)
@@ -4212,7 +4315,7 @@ function fpvFit(r) {
     const node = r.upper[0].b.parent; node.getWorldQuaternion(_qb2);
     _qd.copy(_qb2).invert().multiply(_qi).multiply(_qb2); // into the armature's frame
     _fp.copy(_fc); node.worldToLocal(_fp);
-    for (const u of r.upper) if (u.lv === 2 && u.b.name.endsWith('R')) { u.b.position.sub(_fp).applyQuaternion(_qd).add(_fp); u.b.quaternion.premultiply(_qd); }
+    for (const u of r.upper) if (u.lv === 2 && handOn(r, u.b)) { u.b.position.sub(_fp).applyQuaternion(_qd).add(_fp); u.b.quaternion.premultiply(_qd); }
     r.wrap.updateMatrixWorld(true); _fb.setFromObject(gv).getCenter(_fc);
   }
   if (fpvRoll && VMW[r.held] && r.wristRest) { // a reload also rolls the gun (top to the left, so the hatch shows): the hand turns at the wrist, as the whole arm turning would swing the shoulder across the view
@@ -4236,7 +4339,9 @@ function fpvFit(r) {
   const K = Math.tan(camera.fov * Math.PI / 360) / Math.tan(vmCam.fov * Math.PI / 360);
   _fd.set(hip.x * K, hip.y * K, hip.z).applyMatrix4(camera.matrixWorld).sub(_fc).multiplyScalar(bodyK);
   _fm.setFromMatrix4(r.upper[0].b.parent.matrixWorld).invert(); _fd.applyMatrix3(_fm);
-  for (const u of r.upper) if (u.lv === 2 && u.b.name.endsWith('R')) u.b.position.add(_fd);
+  for (const u of r.upper) if (u.lv === 2 && handOn(r, u.b)) u.b.position.add(_fd);
+  const ld = r.leftHold && (WEAPONS[r.held] || {}).fpvLeftDown; // (a gun held in both hands: the left arm sits lower on the screen, so more of the gun shows)
+  if (ld) { _fd.set(0, -ld * bodyK, 0).applyQuaternion(camera.quaternion).applyMatrix3(_fm); for (const u of r.upper) if (u.lv === 2 && u.b.name.endsWith('L')) u.b.position.add(_fd); }
   r.wrap.updateMatrixWorld(true); // the muzzle (tracer, flash, smoke) reads the finished pose
   fpvReload(r);
 }
@@ -4258,10 +4363,10 @@ const RL = { e0: 0.085, eLen: 0.58, handAt: 0.5, hit: 0.74, dx: -1.34, vy: 1.55,
 const RL_AXIS = new V3(0.5, 0.35, 0.8).normalize(), Y_UP = new V3(0, 1, 0);
 const RLS = {
   shotgun: { part: 'Battery', side: true, long: [0, 0, 1], fly: RL },
-  pistol: { part: 'Mag', prop: { n: 3, r: 0.0125, h: 0.04, col: 0xe8c33a }, at: [0, -0.0745, -0.067], long: [0, 0.92, 0.39], ins: [0, 0.92, 0.39], hov: 0.2,
-    fly: { e0: 0.16, eLen: 0.5, dx: 0.15, vy: -0.15, g: 3.4, spin: 3, slide: 0.15, slideT: 0.22 }, hold: { x: -0.1, y: 0.2, z: -0.02, pitch: 0.45, roll: 0 } },
+  pistol: { part: 'Mag', dbat: true, at: [0, 0.052, -0.03], rq: [0, 0, 1, 0], long: [0, 0, 1], ins: [0, -1, 0], hov: 0.08, // (dbat: a whole D battery sits in the top of the body, like the Carbine's)
+    fly: { e0: 0.08, eLen: 0.55, dx: 0.2, vy: 2.6, g: 6, spin: 4, slide: 0.08, slideT: 0.12 }, hold: { x: 0, y: 0, z: 0, pitch: 0, roll: 0 } }, // (shot straight up out of the top; no tilt: the reload is too quick)
   uzi: { part: 'Clip', prim: true, long: [0, 0, 1], ins: [0, -1, 0], hov: 0.24, // (prim: the D battery is its own piece of the model, with its own material)
-    fly: { e0: 0.16, eLen: 0.55, dx: 0.1, vy: -0.1, g: 3.6, spin: 1.5, slide: 0.045, slideT: 0.15 }, hold: { x: -0.12, y: 0.27, z: -0.02, pitch: 0.45, roll: 0 } },
+    fly: { e0: 0.16, eLen: 0.55, dx: 0.1, vy: -0.1, g: 3.6, spin: 1.5, slide: 0.045, slideT: 0.15 }, hold: { x: -0.08, y: 0, z: 0.02, pitch: 0.1, roll: -0.9, tiltAt: 0.25 } },
   rifle: { part: 'Mag', prop: { n: 1, r: 0.02, h: 0.09, col: 0xd9d9d9, cap: 0xd4a52a }, at: [0, -0.01, -0.05], long: [0, 1, 0], ins: [0, -1, 0], hov: 0.17,
     fly: { e0: 0.1, eLen: 0.6, dx: 0.9, vy: 0.8, g: 4.6, spin: 8 }, hold: { x: -0.1, y: 0.03, z: -0.1, pitch: 0.1, roll: -0.9, tiltAt: 0.25 },
     lid: { at: [0, 0.038, -0.06], len: 0.12, w: 0.05, ang: 2.5 } },
@@ -4297,6 +4402,13 @@ function addReloadParts(w) {
     if (clip && sp.cells) { // hidden until it is the fresh one in your hand (rlTick)
       const c = sp.cells, bb = clip.geometry.boundingBox || (clip.geometry.computeBoundingBox(), clip.geometry.boundingBox), cells = makeMag({ ...c, side: true });
       cells.name = 'Cells'; cells.rotation.y = Math.PI / 2; cells.position.set(0, bb.max.y + c.h / 2 - 0.004, (bb.min.z + bb.max.z) / 2); cells.visible = false; clip.add(cells);
+    }
+  } else if (sp.dbat) { // the D battery mesh as it was modelled (long along +z, like the gun), in the top of the gun, always in view
+    let dm = null; if (DBAT_MODEL) DBAT_MODEL.traverse(o => { if (!dm && o.isMesh) dm = o; });
+    if (dm) {
+      const g = dm.geometry.clone(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()); g.translate(-c.x, -c.y, -c.z);
+      const bat = new THREE.Mesh(g, dm.material); bat.name = sp.part; bat.castShadow = gm.castShadow; bat.receiveShadow = gm.receiveShadow;
+      bat.position.fromArray(sp.at); bat.userData.rest = sp.at.slice(); bat.userData.restQ = sp.rq || [0, 0, 0, 1]; bat.quaternion.fromArray(bat.userData.restQ); gm.add(bat); // (rq: turned so its label shows)
     }
   } else if (sp.prop) {
     const m = makeMag(sp.prop); m.name = sp.part; m.position.fromArray(sp.at); m.quaternion.setFromUnitVectors(Y_UP, new V3(...sp.long).normalize()); m.visible = false;
@@ -4346,6 +4458,7 @@ function rlTick(r) {
   }
   if (s.te >= 0 && (s.te += fpvDt) > fl.e0 + fl.eLen * 1.1) s.te = -1; // gone off the bottom of the screen
   s.env += ((s.t >= 0 || s.te >= 0 ? 1 : 0) - s.env) * Math.min(1, fpvDt * 9);
+  setLeft(r, s.env > 0.02 || bodyK > 0.5 && !!(WEAPONS[r.held] || {}).fpvOneHand); // (fpvOneHand: in first person the left hand doesn't hold the foregrip at all)
   // the roll (top of the gun to the left, so the hatch shows) comes only once the old batteries are away, and goes again after the push
   s.tilt += ((s.t >= 0 && s.t >= ((sp.hold && sp.hold.tiltAt) || 0) && rlQ(s) < RL.hit + 0.05 ? 1 : 0) - s.tilt) * Math.min(1, fpvDt * 8);
 }
@@ -4647,7 +4760,7 @@ const scorchMat = (() => {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
   return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 })();
-const _skA = new V3(), _skB = new V3(), _skC = new V3(), _skN = new V3(), _skQ = new V3(), _skT = new V3(), _skBt = new V3(), _skTri = new THREE.Triangle(), _skBox = new THREE.Box3(), _skUp = new V3(0, 1, 0), _skX = new V3(1, 0, 0);
+const _skInv = new THREE.Matrix4(), _skL = new V3(), _skA = new V3(), _skB = new V3(), _skC = new V3(), _skN = new V3(), _skQ = new V3(), _skT = new V3(), _skBt = new V3(), _skTri = new THREE.Triangle(), _skBox = new THREE.Box3(), _skUp = new V3(0, 1, 0), _skX = new V3(1, 0, 0);
 // s is [x, y, z, radius, spin]
 function _addScorch(s) {
   const p = new V3(s[0], s[1], s[2]), r = s[3], rot = s[4], sph = new THREE.Sphere(p, r), pos = [], uv = [];
@@ -4656,8 +4769,14 @@ function _addScorch(s) {
     if (!g.boundingBox) g.computeBoundingBox();
     if (!_skBox.copy(g.boundingBox).applyMatrix4(m.matrixWorld).intersectsSphere(sph)) continue;
     const idx = g.index, n = idx ? idx.count : pa.count, mw = m.matrixWorld;
+    // (the blast's reach in the mesh's own space, a box round it: most of a big mesh's triangles are ruled out without being moved into the world)
+    _skInv.copy(mw).invert(); _skL.copy(p).applyMatrix4(_skInv); const lr = (r + 0.06) * _skInv.getMaxScaleOnAxis();
+    const lx0 = _skL.x - lr, lx1 = _skL.x + lr, ly0 = _skL.y - lr, ly1 = _skL.y + lr, lz0 = _skL.z - lr, lz1 = _skL.z + lr;
     for (let i = 0; i < n; i += 3) {
       const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
+      const ax = pa.getX(i0), bx = pa.getX(i1), cx = pa.getX(i2); if ((ax > lx1 && bx > lx1 && cx > lx1) || (ax < lx0 && bx < lx0 && cx < lx0)) continue;
+      const az = pa.getZ(i0), bz = pa.getZ(i1), cz = pa.getZ(i2); if ((az > lz1 && bz > lz1 && cz > lz1) || (az < lz0 && bz < lz0 && cz < lz0)) continue;
+      const ay = pa.getY(i0), by = pa.getY(i1), cy = pa.getY(i2); if ((ay > ly1 && by > ly1 && cy > ly1) || (ay < ly0 && by < ly0 && cy < ly0)) continue;
       _skA.fromBufferAttribute(pa, i0).applyMatrix4(mw); _skB.fromBufferAttribute(pa, i1).applyMatrix4(mw); _skC.fromBufferAttribute(pa, i2).applyMatrix4(mw);
       _skTri.set(_skA, _skB, _skC); _skTri.getNormal(_skN);
       const d = _skQ.copy(p).sub(_skA).dot(_skN);
@@ -4841,9 +4960,24 @@ function sendChat() {
   const text = $('chatin').value;
   closeChat(); postChat(text);
 }
+// Cheat codes, typed into the chat (host or solo): give_all_<gun> puts that gun in everyone's hands (every bot too, and it stays through respawns);
+// give_all_off lets the bots pick their own again. Guns: pistol carbine uzi shotgun rifle bazooka
+let LOBBY_GUN = null;
+function lobbyCheat(text) {
+  const m = /^\/?give[_ ]all[_ ](\w+)$/i.exec(text); if (!m) return false;
+  if (NET.role === 'guest') { note('Cheat codes are for the host', 2.5); return true; }
+  const id = m[1].toLowerCase() === 'izu' ? 'uzi' : m[1].toLowerCase();
+  if (id === 'off') { LOBBY_GUN = null; note('Cheat: everyone picks their own gun again', 3); return true; }
+  if (!WEAPONS[id]) { note('Cheat: no gun called ' + id + ' (' + Object.keys(WEAPONS).filter(k => WEAPONS[k].key).join(', ') + ')', 4); return true; }
+  LOBBY_GUN = id;
+  for (const e of ents) if (e.inv && (e.alive !== false)) { if (e.bot) botForce(e, id); else giveWeapon(e, id); }
+  note('Cheat: everyone gets the ' + WEAPONS[id].name, 3);
+  return true;
+}
 function postChat(raw) {
   const text = raw.replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!text) return;
+  if (lobbyCheat(text)) return;
   chatLine(P.name, text, true);
   if (NET.role === 'host') broadcast({ t: 'chat', n: P.name, x: text });
   else if (NET.conn && NET.conn.open) NET.conn.send({ t: 'chat', x: text });
@@ -4948,15 +5082,16 @@ function damage(t, amt, attacker, weapon, head) {
   if (t.health <= 0) {
     t.health = 0; t.alive = false; t.deaths++; t.respawnT = t.bot ? BOT_RESPAWN : 3; // (bots wait longer: BOT_RESPAWN)
     dropWeapons(t);
-    if (attacker === t) t.kills = Math.max(0, t.kills - 1); else { attacker.kills++; attacker.streak = (attacker.streak || 0) + 1; attacker.best = Math.max(attacker.best || 0, attacker.streak); if (head) attacker.hk = (attacker.hk || 0) + 1; if (weapon === 'knife') attacker.kk = (attacker.kk || 0) + 1; }
+    const tk = sameTeam(attacker, t); // a teamkill (team battle): a point off the killer, so off their side's total too (teamKills adds up its players'), for either side; it can go below 0
+    if (attacker === t) t.kills = Math.max(0, t.kills - 1); else if (tk) { attacker.kills--; attacker.streak = 0; } else { attacker.kills++; attacker.streak = (attacker.streak || 0) + 1; attacker.best = Math.max(attacker.best || 0, attacker.streak); if (head) attacker.hk = (attacker.hk || 0) + 1; if (weapon === 'knife') attacker.kk = (attacker.kk || 0) + 1; }
     t.streak = 0;
     feed(attacker.name, t.name, head ? ICON.head : ICON[weapon]);
     if (t.isPlayer) $('msg').textContent = attacker === t ? (weapon === 'fall' ? 'You fell out of the map' : 'You blew yourself up') : `Killed by ${attacker.name}`;
     if (t.isRemote) sendTo(t, { t: 'died', by: attacker.name, self: attacker === t, w: weapon });
-    if (attacker.isRemote && attacker !== t) sendTo(attacker, { t: 'kill' });
-    if (t.isPlayer) { sDeath(); spawnCorpse(t); } else { spawnCorpse(t); t.mesh.visible = false; if (attacker.isPlayer) sKill(); }
+    if (attacker.isRemote && attacker !== t && !tk) sendTo(attacker, { t: 'kill' }); // (no kill sound for a teamkill)
+    if (t.isPlayer) { sDeath(); spawnCorpse(t); } else { spawnCorpse(t); t.mesh.visible = false; if (attacker.isPlayer && !tk) sKill(); }
     sGrunt(t.isPlayer ? 1 : vol(t.pos, 85)); netFx({ t: 'gr', id: t.id, p: arr(t.pos) });
-    if (attacker !== t && (teamsOn() && attacker.team ? teamKills(attacker.team) >= KILL_LIMIT : attacker.kills >= KILL_LIMIT)) endMatch(attacker);
+    if (attacker !== t && !tk && (teamsOn() && attacker.team ? teamKills(attacker.team) >= KILL_LIMIT : attacker.kills >= KILL_LIMIT)) endMatch(attacker);
   }
 }
 function resetMatch() {
@@ -5085,6 +5220,7 @@ function aimHand(r, side, hd, kl) {
   setWorldQuat(wr, q.multiply(wr.getWorldQuaternion(new THREE.Quaternion()))); r.wrap.updateMatrixWorld(true);
 }
 function curlFingers(r, side, angs) {
+  if (side === 'L' && r.model.procHold) for (const n of HAND_BONES) { const b = rigBone(r, n.slice(0, -1) + 'L'); if (b) b.quaternion.copy(r.model.procHold[b.name].quat); } // (a left hand already closed on a foregrip opens first)
   for (const f of ['Index', 'Middle', 'Ring', 'Pinky']) angs.forEach((a, i) => { const b = rigBone(r, 'DEF-Finger_' + f + (i + 1) + side); if (b) b.quaternion.multiply(_q.setFromAxisAngle(_X, a)); });
 }
 // Face straight ahead (no RIG_TURN), legs and upper body from the hold
@@ -5279,7 +5415,9 @@ function updateNades(dt) {
 
 // Rockets (the bazooka): they fly nearly straight, trail smoke, and blow up on the first wall, floor, soldier or truck they touch
 const rockets = [];
-function rocketMesh() {
+let ROCKET = null; // (one rocket made, and copied for each shot: they share its shapes and materials, which were made anew, and never freed, for every rocket)
+function rocketMesh() { if (!ROCKET) ROCKET = makeRocket(); return ROCKET.clone(); }
+function makeRocket() {
   const g = new THREE.Group(), body = toonMat({ color: 0x5d6842 }), dark = toonMat({ color: 0x26282b });
   const add = (geo, m, z) => { const o = new THREE.Mesh(geo, m); o.position.z = z; g.add(o); return o; };
   add(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 10).rotateX(Math.PI / 2), body, 0);
@@ -5478,7 +5616,11 @@ function unlitTin(m) {
 function startHealFx(was) {
   HEAL_FX.f = RANGE.hpFrac(was); HEAL_FX.t = 0; if (HEAL_FX.view) HEAL_FX.view.frame = -1;
   sCrab(HEAL_FX.f, (1 - HEAL_FX.f) * HEAL_FX_T); // (the slide takes as long as the circle's sweep)
-  if (!HEAL_MODEL) return;
+  healView();
+}
+// The tin's own little canvas and its renderer, made once (warmUp makes it as the game loads: a new renderer, its shaders and the tins' pictures were a stall on the first heal)
+function healView() {
+  if (!HEAL_MODEL) return null;
   let v = HEAL_FX.view;
   if (!v) { // its own little canvas, right of the health circle
     // Orthographic, looking down. The closed tin is as wide as the health circle, a little gap to its right, its bottom on the
@@ -5489,16 +5631,17 @@ function startHealFx(was) {
     const c = reach(HEAL_MODEL), o = reach(HEAL_OPEN), tilt = Math.atan2(0.62, 1.4), sn = Math.sin(tilt), cs = Math.cos(tilt);
     const lo = -c.rad * sn, up = Math.max(c.top * cs + c.rad * sn, o.top * cs + o.rad * sn) - lo; // (lo: the closed tin's lowest point on screen)
     const HUD_PX = 1, side = Math.max(c.rad, o.rad), px = 92 / HUD_PX / (2 * c.rad), W = Math.round(2 * side * px), H = Math.round(up * px) + 1, GAP = 16;
-    const cv = document.createElement('canvas'); cv.id = 'healtin'; document.body.appendChild(cv);
-    cv.style.width = W * HUD_PX + 'px'; cv.style.height = H * HUD_PX + 'px'; cv.style.left = (184 + GAP + 46 - W * HUD_PX / 2) + 'px'; cv.style.top = (92 + 92 + HEAL_TIN_DROP - H * HUD_PX) + 'px'; // (its bottom on the circle's)
+    const cv = document.createElement('canvas'); cv.id = 'healtin'; cv.style.display = 'none'; document.body.appendChild(cv);
+    // (placed by placeHealTin, next to wherever the health circle is)
     const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(W, H, false);
     const cam = new THREE.OrthographicCamera(-W / 2 / px, W / 2 / px, H / px, 0, 0.01, 10), sc = new THREE.Scene(), spin = new THREE.Group();
     cam.position.set(0, 3 * sn, 3 * cs); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
     spin.position.y = -lo / cs; sc.add(spin); // (the closed tin's lowest point on the canvas's bottom edge)
-    v = HEAL_FX.view = { cv, r, sc, cam, spin, frame: -1 };
+    v = HEAL_FX.view = { cv, r, sc, cam, spin, frame: -1, W, H, GAP };
   }
   if (!HEAL_FX.closed) { HEAL_FX.closed = unlitTin(HEAL_MODEL); v.spin.add(HEAL_FX.closed); }
   if (!HEAL_FX.open && HEAL_OPEN) { HEAL_FX.open = unlitTin(HEAL_OPEN); v.spin.add(HEAL_FX.open); }
+  return v;
 }
 function updateHealFx(dt) {
   const v = HEAL_FX.view;
@@ -5511,7 +5654,14 @@ function updateHealFx(dt) {
   const t = frame / HEAL_FX_FPS, opened = t >= HEAL_FX_OPEN && HEAL_FX.open;
   HEAL_FX.closed.visible = !opened; if (HEAL_FX.open) HEAL_FX.open.visible = !!opened;
   v.spin.rotation.y = t / HEAL_FX_T * Math.PI * 4; // two turns
-  v.cv.style.display = 'block'; v.r.render(v.sc, v.cam);
+  placeHealTin(v); v.cv.style.display = 'block'; v.r.render(v.sc, v.cam);
+}
+// The tin's canvas beside the health circle (RANGE.hpRect), scaled with it (the tin is drawn for the 92 px circle). The corner circle
+// (top left): right of it, bottoms lined up. The top-right strip's: under it, centred, since the lid would reach off the top of the screen.
+function placeHealTin(v) {
+  const c = RANGE.hpRect(), k = c.s / 92, w = v.W * k, h = v.H * k, st = v.cv.style;
+  const left = c.top ? c.x + c.s / 2 - w / 2 : c.x + c.s + v.GAP * k + c.s / 2 - w / 2, top = c.top ? c.y + c.s * 1.9 + v.GAP * k - h : c.y + c.s + HEAL_TIN_DROP * k - h; // (strip: the closed tin, about 0.9 of the circle tall, a gap under it; the lid's headroom reaches up past the circle)
+  st.width = w + 'px'; st.height = h + 'px'; st.left = left + 'px'; st.top = top + 'px';
 }
 // The fort's health pickups (no collision)
 let propGroup = null;
@@ -5553,6 +5703,7 @@ function initPlayerWeapons() {
   RANGE.kit(); // the range hands you everything
   // Testing aid: ?give=<gun> (e.g. ?give=uzi) adds that gun to your loadout every time you spawn (after the kit, which would clear it)
   const give = params.get('give'); if (give && give !== 'pistol' && WEAPONS[give]) giveWeapon(P, give);
+  if (LOBBY_GUN) giveWeapon(P, LOBBY_GUN); // (a lobby-wide cheat: everyone's gun, see lobbyCheat)
 }
 function syncAmmo() { if (P.ammoBy && P.ammoBy[curW]) { P.ammoBy[curW].mag = P.ammo; P.ammoBy[curW].res = P.reserve; } }
 function selectWeapon(id, instant) {
@@ -5586,8 +5737,14 @@ function botInitWeapons(b) {
   b.ammo = WEAPONS.pistol.mag; b.reserve = WEAPONS.pistol.startRes;
   b.inv = ['pistol', 'carbine']; b.ammoBy = { pistol: { mag: b.ammo, res: b.reserve }, carbine: { mag: WEAPONS.carbine.mag, res: WEAPONS.carbine.startRes } }; b.wpn = 'pistol';
   botSelect(b, 'carbine'); // the Pistol and the Carbine, like everyone
+  if (LOBBY_GUN) botForce(b, LOBBY_GUN);
+}
+function botForce(b, id) { // the lobby cheat: this gun in hand
+  if (!b.inv.includes(id)) { b.inv.push(id); b.ammoBy[id] = { mag: WEAPONS[id].mag, res: WEAPONS[id].startRes }; }
+  botSelect(b, id);
 }
 function botChooseWeapon(b, dist) {
+  if (LOBBY_GUN && b.inv.includes(LOBBY_GUN)) { const a = LOBBY_GUN === b.wpn ? b.ammo + b.reserve : b.ammoBy[LOBBY_GUN].mag + b.ammoBy[LOBBY_GUN].res; const pick = a > 0 ? LOBBY_GUN : 'pistol'; if (pick !== b.wpn) botSelect(b, pick); return; }
   const left = id => { if (!b.inv.includes(id)) return 0; if (id === b.wpn) return b.ammo + b.reserve; return b.ammoBy[id].mag + b.ammoBy[id].res; };
   const pref = dist < 8 ? ['shotgun', 'uzi', 'carbine', 'rifle', 'pistol'] : dist > 18 ? ['rifle', 'carbine', 'uzi', 'pistol', 'shotgun'] : ['carbine', 'uzi', 'rifle', 'shotgun', 'pistol'];
   const pick = pref.find(id => left(id) > 0) || 'pistol';
@@ -8727,6 +8884,47 @@ $('hshare').onclick = async () => {
 };
 
 
+// ---------- Warm-up ----------
+// three.js builds a material's shader and sends a picture to the graphics chip only the first time it draws them, and that frame waits for it: the first shot,
+// the first blast, the first gun out, the first look at a corner of the map all stuttered. So as the game loads (and after a level change) everything is drawn
+// once, off screen into a tiny target: the whole scene and the viewmodels, hidden or not, in view or not, with the sun's shadows, the lamps' depth maps, and one
+// of each thing that's only made later (guns and batteries lying about, crab tins, rockets, muzzle flashes and smoke, tracers, blasts, scorch marks, every character)
+const WARM_RT = new THREE.WebGLRenderTarget(16, 16);
+let WARM_TAG = null;
+function warmUp() {
+  const t0 = performance.now(), extra = new THREE.Group(), pooled = [];
+  const add = o => { if (o) extra.add(o); };
+  for (const w of Object.values(WEAPONS)) if (w.scene) add(w.scene.clone());
+  for (const m of [NADE_MODEL, DBAT_MODEL, HEAL_MODEL, HEAL_OPEN]) if (m) add(m.clone());
+  for (const m of MODELS) add(THREE.SkeletonUtils.clone(m.scene));
+  add(rocketMesh()); add(WARM_TAG || (WARM_TAG = makeNameTag('', ''))); // (a name tag over someone's head)
+  for (const k of Object.keys(FX_GEO)) { const mat = fxPool[k].pop() || FX_MAT[k](); pooled.push([fxPool[k], mat]); add(new THREE.Mesh(FX_GEO[k], mat)); }
+  add(new THREE.Mesh(FX_GEO.impact, scorchMat));
+  for (const f of Object.values(GUN_FX)) for (const [tex, kind] of [[f.flash.tex, 'add'], [f.smoke.tex, f.smoke.additive ? 'add' : 'norm']]) {
+    const m = puffPool[kind].pop() || new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: kind === 'add' ? THREE.AdditiveBlending : THREE.NormalBlending });
+    m.map = tex; m.userData.pool = kind; pooled.push([puffPool[kind], m]); add(new THREE.Sprite(m));
+  }
+  scene.add(extra); if (LAMPS.prep) LAMPS.prep();
+  const saved = [], show = root => root.traverse(o => { saved.push(o, o.visible, o.frustumCulled); o.visible = true; o.frustumCulled = false; });
+  show(scene); show(vmScene);
+  const rt = renderer.getRenderTarget();
+  try {
+    renderer.setRenderTarget(WARM_RT); renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera); renderer.clearDepth(); renderer.render(vmScene, vmCam);
+    if (LAMPS.warm) LAMPS.warm();
+  } finally {
+    renderer.setRenderTarget(rt);
+    for (let i = 0; i < saved.length; i += 3) { saved[i].visible = saved[i + 1]; saved[i].frustumCulled = saved[i + 2]; }
+    scene.remove(extra);
+    for (const [pool, m] of pooled) pool.push(m); // (the materials made for it go to their pools, to be used for real)
+    renderer.shadowMap.needsUpdate = true;
+  }
+  const hv = healView(); // (the crab tin that spins by your health circle as you heal: its renderer, both tins drawn once)
+  if (hv) { const c = HEAL_FX.closed, o = HEAL_FX.open, cv = c.visible, ov = o && o.visible; c.visible = true; if (o) o.visible = true; hv.r.render(hv.sc, hv.cam); c.visible = cv; if (o) o.visible = ov; hv.frame = -1; }
+  prepMap(); // (the computer's map of the level, drawn from above: now, not as Play is pressed)
+  if (params.has('perf')) console.log('warm-up ' + (performance.now() - t0).toFixed(0) + ' ms, ' + renderer.info.programs.length + ' shaders, ' + renderer.info.memory.textures + ' textures');
+}
+
 // ---------- Loop ----------
 respawn(P);
 loadModels().then(() => ensureLevel(selLevel)).then(() => {
@@ -8743,6 +8941,7 @@ loadModels().then(() => ensureLevel(selLevel)).then(() => {
   else { P.alive = false; $('pname').placeholder = 'Your name'; }
   $('play').disabled = false; $('play').textContent = NET.role === 'guest' ? 'Join game' : 'Play'; READY = true;
   initPreview();
+  warmUp();
   READY_T = performance.now();
   buildPicker(); renderHost(); lobbyLevel(); syncGo();
   GAME_STARTUP.ready();
@@ -8819,8 +9018,8 @@ function loop(now) {
 requestAnimationFrame(loop);
 </script>
 <script src="vehicles.js?v=64"></script>
-<script src="range.js?v=51"></script>
+<script src="range.js?v=54"></script>
 <script src="art.js?v=13"></script>
-<script src="headlights.js?v=35"></script>
+<script src="headlights.js?v=37"></script>
 </body>
 </html>

@@ -36,15 +36,17 @@
   function drawDepth(root, cam) { if (root && root.visible) asScene(root, cam, depthMat); }
   // A body (or a vehicle and whoever rides it): each mesh gets the depth material that suits it for the moment it's drawn.
   // (A mesh that isn't drawn, a hit box, stays out)
-  const swapped = [];
+  const swapped = [], hidden = [];
   function drawBody(root, cam) {
     if (!root || !root.visible) return;
     root.traverseVisible(o => {
+      if (o.isSprite) { hidden.push(o); return; } // (a name tag: it writes no depth, so it was a wasted draw, and with its own shader in a scene with no lights, made the first time a bot's tag met a lamp)
       if (!o.isMesh || !o.material) return;
       const m = o.material; if (Array.isArray(m) ? !m.some(x => x.visible) : !m.visible) return;
       swapped.push(o, m); o.material = o.isSkinnedMesh ? depthSkin : depthMat;
     });
-    try { asScene(root, cam, null); } finally { for (let k = 0; k < swapped.length; k += 2) swapped[k].material = swapped[k + 1]; swapped.length = 0; }
+    for (const o of hidden) o.visible = false;
+    try { asScene(root, cam, null); } finally { for (let k = 0; k < swapped.length; k += 2) swapped[k].material = swapped[k + 1]; swapped.length = 0; for (const o of hidden) o.visible = true; hidden.length = 0; }
   }
 
   // The beams in the air: each lamp's cone drawn as a soft glow, added over the scene (light in the haze). Brightest down its middle and near the lamp, fading out to its
@@ -199,5 +201,17 @@
     FLASH.n.value = beams.length;
     beamVols(glows);
   }
-  Object.assign(LAMPS, { after });
+  // For index.html's warmUp, so the first flashlight switched on doesn't stall the frame: prep makes a flashlight's lens and glow before it draws the scene;
+  // warm (everything showing then, none of it culled) the depth shaders a lamp's map is drawn with, for the level and for a body
+  function prep() { lensAt(0); }
+  function warm() {
+    const rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, cam = cams[0];
+    renderer.shadowMap.autoUpdate = false;
+    try {
+      renderer.setRenderTarget(target);
+      drawDepth(levelGroup, cam); drawDepth(propGroup, cam);
+      const body = ents.find(e => e.mesh) || null; drawBody(body ? body.mesh : P.rig && P.rig.wrap, cam);
+    } finally { renderer.setRenderTarget(rt); renderer.shadowMap.autoUpdate = au; }
+  }
+  Object.assign(LAMPS, { after, prep, warm });
 })();
