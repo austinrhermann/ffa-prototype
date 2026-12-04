@@ -3296,7 +3296,7 @@ function switchLevel(id) {
 }
 // Start screen and results show the rules
 function updateGoal() {
-  $('goal').textContent = (GAME_TEAMS ? `Team free for all: Midas against the Pirates. Pick your side under Your character. The first team to ${KILL_LIMIT} kills wins. Friendly fire is on for everyone, but the bots never go after their own side.` : `First to ${KILL_LIMIT} kills wins.`) +
+  $('goal').textContent = (GAME_TEAMS ? `Team free for all: Midas against the Pirates. Pick your side under Your character. The first team to ${KILL_LIMIT} kills wins. Friendly fire is on for everyone, but the bots never go after their own side, and killing a teammate takes a kill off your team.` : `First to ${KILL_LIMIT} kills wins.`) +
     ' Fight in and around the fort. There\'s a motorcycle in the courtyard and a jeep on the road behind the hill (E to get in). The gate starts shut with a health bar: bullets and blasts from anyone wear it down, and the Midas bots shoot it until it gives way, and once it is open you can shut it again with E at the door (30 seconds after it was broken). The computer up in the tower room shows everyone on a map and opens or shuts the gate.';
   $('mtitle').textContent = 'Fortress Free-For-All';
 }
@@ -5082,15 +5082,16 @@ function damage(t, amt, attacker, weapon, head) {
   if (t.health <= 0) {
     t.health = 0; t.alive = false; t.deaths++; t.respawnT = t.bot ? BOT_RESPAWN : 3; // (bots wait longer: BOT_RESPAWN)
     dropWeapons(t);
-    if (attacker === t) t.kills = Math.max(0, t.kills - 1); else { attacker.kills++; attacker.streak = (attacker.streak || 0) + 1; attacker.best = Math.max(attacker.best || 0, attacker.streak); if (head) attacker.hk = (attacker.hk || 0) + 1; if (weapon === 'knife') attacker.kk = (attacker.kk || 0) + 1; }
+    const tk = sameTeam(attacker, t); // a teamkill (team battle): a point off the killer, so off their side's total too (teamKills adds up its players'), for either side; it can go below 0
+    if (attacker === t) t.kills = Math.max(0, t.kills - 1); else if (tk) { attacker.kills--; attacker.streak = 0; } else { attacker.kills++; attacker.streak = (attacker.streak || 0) + 1; attacker.best = Math.max(attacker.best || 0, attacker.streak); if (head) attacker.hk = (attacker.hk || 0) + 1; if (weapon === 'knife') attacker.kk = (attacker.kk || 0) + 1; }
     t.streak = 0;
     feed(attacker.name, t.name, head ? ICON.head : ICON[weapon]);
     if (t.isPlayer) $('msg').textContent = attacker === t ? (weapon === 'fall' ? 'You fell out of the map' : 'You blew yourself up') : `Killed by ${attacker.name}`;
     if (t.isRemote) sendTo(t, { t: 'died', by: attacker.name, self: attacker === t, w: weapon });
-    if (attacker.isRemote && attacker !== t) sendTo(attacker, { t: 'kill' });
-    if (t.isPlayer) { sDeath(); spawnCorpse(t); } else { spawnCorpse(t); t.mesh.visible = false; if (attacker.isPlayer) sKill(); }
+    if (attacker.isRemote && attacker !== t && !tk) sendTo(attacker, { t: 'kill' }); // (no kill sound for a teamkill)
+    if (t.isPlayer) { sDeath(); spawnCorpse(t); } else { spawnCorpse(t); t.mesh.visible = false; if (attacker.isPlayer && !tk) sKill(); }
     sGrunt(t.isPlayer ? 1 : vol(t.pos, 85)); netFx({ t: 'gr', id: t.id, p: arr(t.pos) });
-    if (attacker !== t && (teamsOn() && attacker.team ? teamKills(attacker.team) >= KILL_LIMIT : attacker.kills >= KILL_LIMIT)) endMatch(attacker);
+    if (attacker !== t && !tk && (teamsOn() && attacker.team ? teamKills(attacker.team) >= KILL_LIMIT : attacker.kills >= KILL_LIMIT)) endMatch(attacker);
   }
 }
 function resetMatch() {
