@@ -18,9 +18,10 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--panel:rgba(10,12,15,.82)}}
 :root[data-theme="dark"]{--panel:rgba(10,12,15,.82)}
 /* Every word in the game in VT323 (fonts/, the DEC VT320 terminal's bitmap face; SIL OFL, fonts/OFL.txt), since 2026-12-03: one family over all the CSS here and in
-   the other scripts' (!important wins over their font shorthands), drawn larger to match (font-size-adjust: VT323's letters are small for their size), never faux bold */
+   the other scripts' (!important wins over their font shorthands), drawn larger to match (font-size-adjust: VT323's letters are small for their size), never faux bold.
+   --fsa went from .58 to .68 on 2026-12-05 (Austin: all of it a couple of points bigger, on phones and desktop alike) */
 @font-face{font-family:'VT323';src:url(fonts/VT323-Regular.woff2) format('woff2');font-display:block}
-:root{--font:'VT323',ui-monospace,Menlo,monospace;--fsa:.58}
+:root{--font:'VT323',ui-monospace,Menlo,monospace;--fsa:.68}
 html,body,body *{font-family:var(--font) !important;font-size-adjust:var(--fsa);font-synthesis:none;-webkit-font-smoothing:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--hud);user-select:none}
 canvas{display:block}
@@ -94,7 +95,7 @@ body.newmenu #overlay{background:linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.3))
 .card h1{margin:0 0 12px;color:#fff;font:800 clamp(28px,4.2vw,50px)/1.05 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 3px 18px rgba(0,0,0,.6)}
 .card h2{margin:0 0 10px;font:700 20px/1.2 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .card p{margin:0 0 16px;font-size:16px;line-height:1.45;text-shadow:0 1px 8px rgba(0,0,0,.85)}
-.card small{display:block;margin-top:10px;font-size:13px;opacity:.85;text-shadow:0 1px 6px #000}
+.card small{display:block;margin-top:10px;font-size:15px;opacity:.85;text-shadow:0 1px 6px #000}
 .card small:empty{display:none}
 .card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:14px;line-height:1.35}
 .card dt{opacity:.7}
@@ -121,13 +122,14 @@ body.newmenu #overlay{background:linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.3))
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{flex:1 1 auto}
 .setrow{margin:0 0 16px}
-.setrow>span,.setrow>label{display:block;margin-bottom:7px;font-size:14px;opacity:.85}
+.setrow>span,.setrow>label{display:block;margin-bottom:7px;font-size:17px;opacity:.85}
 .setrow small{margin-top:6px}
 .step{display:flex;align-items:center;gap:6px}
 #sgfx{display:block;width:100%;margin:4px 0 0;accent-color:#f2c14e}
 .setrow>label output{float:right;opacity:1;font-weight:600}
 .step button{width:48px;padding:11px 0;font-size:20px}
 .step output{min-width:72px;text-align:center;font:600 17px system-ui,sans-serif;padding:8px 4px;border-radius:4px;outline:none;cursor:text}
+.card:not(#hostcard):not(#charcard) button,.step output{font-size-adjust:var(--fsa)} /* the font shorthand resets the global VT323 adjust: put it back, so these match the labels (2026-12-05) */
 .step output:focus{background:rgba(255,255,255,.12);box-shadow:0 0 0 2px #fff}
 .tog{width:100%;text-align:left}
 .howto{display:grid;grid-template-columns:1fr 1fr;gap:22px}
@@ -249,11 +251,11 @@ body.newmenu .menu{width:min(100%,980px);align-items:stretch}
 #hostcard h3{margin:0 0 8px;font:400 19px/1.2 system-ui,sans-serif}
 #hostcard h3::before{content:'>'}
 .hseg{display:flex;flex-wrap:wrap;gap:6px}
-#hostcard .hseg button{padding:8px 13px;background:rgba(0,0,0,.08);color:#111;border-radius:999px;font:500 14px/1 system-ui,sans-serif}
+#hostcard .hseg button{padding:8px 11px;background:rgba(0,0,0,.08);color:#111;border-radius:999px;font:500 18px/1 system-ui,sans-serif}
 #hostcard .hseg button:hover{background:rgba(0,0,0,.16)}
 #hostcard .hseg button.on{background:#111;color:#fff}
 #hostcard small{margin-top:8px;font-size:12.5px;opacity:.8;text-shadow:none}
-#hostcard .invite{width:100%;margin-top:6px;padding:12px;background:#111;color:#fff;border-radius:999px;font:500 15px/1 system-ui,sans-serif}
+#hostcard .invite{width:100%;margin-top:6px;padding:12px;background:#111;color:#fff;border-radius:999px;font:500 18px/1 system-ui,sans-serif}
 #hostcard .invite:hover{background:#333}
 #hostcard #invlink{box-sizing:border-box;width:100%;margin-top:8px;padding:8px;font:16px system-ui,sans-serif;user-select:text;-webkit-user-select:text}
 #startup-error{position:fixed;inset:0;z-index:10000;background:#111;color:#fff;padding:24px;box-sizing:border-box;place-content:center;text-align:center}
@@ -272,7 +274,7 @@ body.newmenu #charcard .clabel{margin-bottom:12px}
 body.newmenu #charcard input#pname{flex:1;width:auto;min-width:0;padding:8px 10px;margin:0;background:#fff;color:#111;border:0;border-bottom:2px solid #111;border-radius:0;font:400 20px system-ui,sans-serif}
 body.newmenu #charcard input#pname:focus{outline:none;border-bottom-color:#d4ae3c}
 body.newmenu #cpick{display:flex;gap:34px;flex-wrap:wrap}
-.cteam h3{margin:0 0 8px;font:700 13px/1 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#111}
+.cteam h3{margin:0 0 8px;font:700 18px/1 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#111}
 .cteam h3 i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:-1px}
 .ctiles{display:grid;grid-template-columns:repeat(2,94px);gap:12px}
 #charcard .ctile{position:relative;width:94px;height:108px;padding:0;background:#dadada;border:0;border-radius:0;overflow:hidden;cursor:pointer;color:#111}
@@ -297,7 +299,7 @@ body.newmenu #charcard #chatlog{background:#ececec;height:96px}
 body.newmenu #charcard #chatlog .me b{color:#111}
 body.newmenu #charcard #chatbox input{background:#fff;color:#111;border:0;border-bottom:2px solid #111;border-radius:0;font-size:15px}
 body.newmenu #charcard #chatbox input:focus{border-bottom-color:#d4ae3c}
-#charcard .clink{background:none;color:#111;padding:6px 2px;font:500 15px/1 system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px}
+#charcard .clink{background:none;color:#111;padding:6px 2px;font:500 19px/1 system-ui,sans-serif;text-decoration:underline;text-underline-offset:4px}
 #charcard .clink:hover{background:none;color:#555}
 body.pregame #startover,body.pregame #leavego{display:none}
 body.newmenu .clinks{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:14px}
@@ -311,7 +313,7 @@ body.newmenu #hostcard{width:224px;flex:none;padding:14px 16px 14px}
 #hostcard .hopt{margin-bottom:9px}
 #hostcard h3{margin-bottom:5px;font-size:15px}
 #hostcard .hseg{gap:4px}
-#hostcard .hseg button{padding:6px 10px;font-size:13px}
+#hostcard .hseg button{padding:6px 8px;font-size:14px}
 #hostcard small{margin-top:4px;font-size:11.5px}
 #hostcard .invite{margin-top:2px;padding:9px;font-size:14px}
 body.newmenu #charcard{width:auto;flex:1 1 auto;min-width:0;max-width:none;padding:14px 18px}
@@ -1217,11 +1219,12 @@ function levelFortress() {
       ['bazooka', 10.75, 24.3, 50.9], ['bazooka', -1.6, 46.1, 103.2],
       ['uzi', -9.6, 28.3, -2.8], ['uzi', -0.95, 37.5, -5.9], ['uzi', -2.0, 45.4, 106.9],
       ['shotgun', 0.4, 34, 0.65], ['shotgun', -19.18, 26.8, 21.77], ['shotgun', -36.8, 27.6, 65.9], ['shotgun', 42.7, 25.4, 80.25]],
-    // A motorcycle in the courtyard facing the gate, another on the dirt track under the mountains facing east along it (Austin's drawing, 2026-11-26), and a jeep (the truck) on the road behind the hill, in a widened part of the valley (FORT_EXT.pads) with room for the bots to get round it
-    // (the walking map leaves out the spot it stands on: buildFortNav). (The dock and its truck and motorcycle went with the sea to the south, 2026-11-23: mountains now)
+    // A motorcycle in the courtyard facing the gate, another on the dirt track under the mountains facing east along it (Austin's drawing, 2026-11-26).
+    // (The dock and its truck and motorcycle went with the sea to the south, 2026-11-23: mountains now)
     // And an Officer Jeep at each side's spawn (2026-12-04): beside the ring of spawn points in each clearing, on the side toward the fort, nose to the road there
-    // (the Pirates' in clearing A, Midas's in clearing B)
-    vehicles: [['motorcycle', -1.6, -1.7, 0], ['motorcycle', -0.75, 123.2, Math.PI / 2], ['truck', 15, 57.5, -2.03], ['jeep', -44, 87.5, 2.0], ['jeep', 48.3, 86.5, -1.35]],
+    // (the Pirates' in clearing A, Midas's in clearing B). The truck that stood on the road behind the hill went on 2026-12-05 (Austin): just the jeeps now, and the
+    // burnt-out truck on the hill (wreck)
+    vehicles: [['motorcycle', -1.6, -1.7, 0], ['motorcycle', -0.75, 123.2, Math.PI / 2], ['jeep', -44, 87.5, 2.0], ['jeep', 48.3, 86.5, -1.35]],
     // The computer room's LEDs blink, and the light on top of the tower pulses (blinkLights)
     blink: { leds: ['M_Red_LED', 'M_Red_LED001', 'M_Green_LED'], beacon: 50 },
     wreck: { at: [-17.6, 19.05], yaw: 2.47, sink: 0.5, flat: 0.2, door: [0.8, 3.2], doorYaw: 0.7 },
@@ -9019,8 +9022,8 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=65"></script>
-<script src="range.js?v=54"></script>
+<script src="vehicles.js?v=76"></script>
+<script src="range.js?v=55"></script>
 <script src="art.js?v=13"></script>
 <script src="headlights.js?v=37"></script>
 </body>
