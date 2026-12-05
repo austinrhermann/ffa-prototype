@@ -420,6 +420,13 @@
     if (by) v.lastBy = by;
     v.hp -= d; if (v.hp <= 0) { v.hp = 0; VEH.wreck(v); }
   }
+  // Knocks (Austin, 2026-12-05): a hard landing, a wall at speed, another vehicle, someone run down, all take health off. Each machine counts the knocks of the
+  // vehicles it simulates (a guest's go to the host, as its shots do). Landings and walls, past a speed, cost a share of the vehicle's health (per m/s over); two
+  // vehicles each take what their own change of speed comes to, so the heavier one takes less (the jeep rams the motorcycle hard, the motorcycle barely dents the
+  // jeep); running someone down, if it kills them, dents it a little (a motorcycle more)
+  const KNOCK = { land: 10, landK: 0.035, wall: 12, wallK: 0.02, ram: 6, ramK: 4, person: 0.03, personMoto: 0.08 };
+  const driverOf = v => (v === cur ? P : v.owner ? ents.find(e => e.id === v.owner) || null : null);
+  function knock(v, d, by) { if (!v.dead && d > 0.5) damageV(v, d, by === undefined ? driverOf(v) : by); }
   // A blast at o: how far it is to the nearest of the body's boxes, and the damage at that distance (dmgAt, what a person there would take) times BLAST_K
   const _bo2 = new V3();
   function blastV(o, dmgAt, by) {
@@ -514,14 +521,13 @@
     fling(v, w.spin, null, new V3(fx * 3 + fz * side * 1.5, 5 + Math.random() * 2, fz * 3 - fx * side * 1.5), new V3(8 + Math.random() * 6, Math.random() * 4, Math.random() * 3), v.p.wheelR, 0.09);
     w.piv.visible = false;
   }
-  // The jeep comes apart (2026-12-05): two of its wheels and some of its doors (both on one side, and maybe one on the other) blow off, out and up from where
-  // they were, and the body sags onto the corners that lost their wheels
+  // The jeep comes apart (2026-12-05): its two front wheels and some of its doors (both on one side, and maybe one on the other) blow off, out and up from where
+  // they were, and the body sags onto its nose
   function blowApart(v) {
     dropWheel(v);
-    const pick = (n, k) => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, k); };
     const side = Math.random() < 0.5 ? 1 : -1, doors = v.doors.map((d, i) => i).filter(i => v.doors[i].side === side);
     const other = v.doors.map((d, i) => i).filter(i => v.doors[i].side !== side); if (other.length && Math.random() < 0.6) doors.push(other[Math.random() * other.length | 0]);
-    v.blown = { wheels: pick(v.wheels.length, 2), doors };
+    v.blown = { wheels: [0, 1].filter(i => v.wheels[i]), doors }; // (the front two: wheels are built front first)
     v.body.updateMatrixWorld(true);
     const out = new V3(), up = new V3(0, 1, 0).applyQuaternion(v.body.getWorldQuaternion(_bq)), q = _bq;
     for (const i of v.blown.doors) {
@@ -543,16 +549,31 @@
   }
   function dropWheel(v) { if (v.loose) for (const L of v.loose) scene.remove(L.g); v.loose = null; }
   function wheelTick(v, dt) { if (v.loose) for (const L of v.loose) looseTick(L, dt); }
+  const _lo = new V3(), _lp = new V3();
   function looseTick(L, dt) { // (it bounces off walls and floors like a grenade: small steps, one axis at a time)
     if (L.rest || L.gone) return;
+    L.t = (L.t || 0) + dt;
+    if (L.t > 12) { // still not down (wedged somewhere): onto whatever is below it
+      const hit = tgRay(L.g.position.x, L.g.position.y + 0.3, L.g.position.z, 0, -1, 0, 60);
+      if (hit === null) { scene.remove(L.g); L.gone = true; return; } // (nothing under it: gone)
+      L.rest = true; L.g.rotation.set(0, L.g.rotation.y, L.face * Math.PI / 2, 'YXZ'); L.g.position.y += 0.3 - hit + L.thick; return;
+    }
     const P0 = L.g.position, sub = Math.max(1, Math.ceil(L.vel.length() * dt / 0.1)), h = dt / sub, rr = Math.min(0.3, L.r * 0.6);
     for (let k = 0; k < sub; k++) {
       L.vel.y -= 14 * h;
       for (const ax of ['x', 'y', 'z']) {
         const q = P0.clone(); q[ax] += L.vel[ax] * h;
         if (!solidPt(q.x, q.y, q.z, rr)) { P0[ax] = q[ax]; continue; }
-        if (ax === 'y' && L.vel.y < 0 && Math.abs(L.vel.y) < 2 && Math.hypot(L.vel.x, L.vel.z) < 0.8) { // down and slow: it falls flat (a wheel's axle upright, a door face up)
-          L.rest = true; const g = groundAt(P0.x, P0.z, P0.y + 0.3); L.g.rotation.set(0, L.g.rotation.y, L.face * Math.PI / 2, 'YXZ'); P0.y = (g === null ? P0.y - rr : g) + L.thick; return;
+        if (ax === 'y' && L.vel.y < 0) {
+          const g = groundAt(P0.x, P0.z, P0.y + 0.3);
+          if (g === null || P0.y - g > rr + 0.25) { // what it hit is no floor (a steep hillside, a wall's edge): it slides off, down and away, rather than stopping there in the air
+            _lo.set(0, 0, 0); sphereTris(_lp.copy(P0), rr + 0.05, (t, q) => { _lo.x += P0.x - q.x; _lo.z += P0.z - q.z; });
+            const l = Math.hypot(_lo.x, _lo.z); if (l > 1e-5) { L.vel.x += _lo.x / l * 1.5; L.vel.z += _lo.z / l * 1.5; } else { L.vel.x += Math.random() - 0.5; L.vel.z += Math.random() - 0.5; }
+            L.vel.y = 0; continue;
+          }
+          if (Math.abs(L.vel.y) < 2 && Math.hypot(L.vel.x, L.vel.z) < 0.8) { // down and slow: it falls flat (a wheel's axle upright, a door face up)
+            L.rest = true; L.g.rotation.set(0, L.g.rotation.y, L.face * Math.PI / 2, 'YXZ'); P0.y = g + L.thick; return;
+          }
         }
         L.vel[ax] *= -0.35; for (const o of ['x', 'y', 'z']) if (o !== ax) L.vel[o] *= 0.7; L.spin.multiplyScalar(0.6);
       }
@@ -803,6 +824,7 @@
         const gv = vf * Math.tan(pT), hit = Math.max(0, gv - v.vy); v.pos.y = gc; v.vy = gv; v.onGround = true; v.pitch += (pT - v.pitch) * 0.6; // (the hit: how fast it meets the ground, not just how fast it falls: landing on a down slope is soft)
         v.susp.hv -= Math.min(4, hit * 0.25) * p.travel; // the body dips on landing
         if (hit > 5) { if (v === cur) shake = Math.max(shake, Math.min(0.09, hit * 0.006)); v.vel.multiplyScalar(Math.max(0.75, 1 - hit * 0.012)); thud(v, hit); }
+        if (hit > KNOCK.land) knock(v, (hit - KNOCK.land) * KNOCK.landK * p.hp); // (10 m/s is a drop of about 3.5 m)
       }
     }
     v.gcPrev = gc;
@@ -870,6 +892,7 @@
         if (vn < 0) { v.vel.x -= nx * vn * bounce; v.vel.z -= nz * vn * bounce; worst = Math.max(worst, -vn); }
       });
     }
+    if (worst > KNOCK.wall) knock(v, (worst - KNOCK.wall) * KNOCK.wallK * v.p.hp);
     if (worst > 4) { if (v === cur) shake = Math.max(shake, Math.min(0.1, worst * 0.008)); thud(v, worst); v.susp.rv += (Math.random() - 0.5) * worst * 0.05 * v.p.travel; }
   }
   // Each machine moves only the vehicles it simulates; the other one's reported speed goes into the push
@@ -887,6 +910,10 @@
           const j2 = -1.3 * vn / (1 / ma + 1 / mb);
           if (sa) { a.vel.x += nx * j2 / ma; a.vel.z += nz * j2 / ma; a.susp.rv += j2 / ma * 0.06 * a.p.travel; }
           if (sb) { b.vel.x -= nx * j2 / mb; b.vel.z -= nz * j2 / mb; b.susp.rv -= j2 / mb * 0.06 * b.p.travel; }
+          if (-vn > KNOCK.ram) { // each its own change of speed
+            const now = performance.now(), ka = a.knockT || (a.knockT = {}), kb = b.knockT || (b.knockT = {});
+            if (!(now - (ka[b.i] || 0) < 400)) { ka[b.i] = kb[a.i] = now; if (sa) knock(a, j2 / ma * KNOCK.ramK, driverOf(b)); if (sb) knock(b, j2 / mb * KNOCK.ramK, driverOf(a)); }
+          }
           if (-vn > 4) { thud(a, -vn); if (a === cur || b === cur) shake = Math.max(shake, Math.min(0.12, -vn * 0.01)); }
         }
       }
@@ -903,7 +930,9 @@
         if (e.pos.y > y + r || e.pos.y + e.h < y - r - 0.3) continue;
         const dx = e.pos.x - x, dz = e.pos.z - z, d = Math.hypot(dx, dz); if (d >= r + R + 0.15 || d < 1e-4) continue;
         const sp = (v.vel.x * dx + v.vel.z * dz) / d; if (sp < 4) continue; // the vehicle's own speed toward them (blockBody has already shoved them clear, which would cancel a relative speed)
-        e.vehHitT = now; damage(e, Math.max(1, Math.round(Math.min(300, (sp - 2) * 14 * (v.key === 'truck' || v.p.mass > 2500 ? 2.5 : v.p.mass > 1000 ? 1.75 : 1)) * maxHp(e) / HP)), driver, 'car', false); break; // trucks hit much harder, the jeep in between
+        e.vehHitT = now; damage(e, Math.max(1, Math.round(Math.min(300, (sp - 2) * 14 * (v.key === 'truck' || v.p.mass > 2500 ? 2.5 : v.p.mass > 1000 ? 1.75 : 1)) * maxHp(e) / HP)), driver, 'car', false); // trucks hit much harder, the jeep in between
+        if (!e.alive) knock(v, v.p.hp * (v.kind === 'motorcycle' ? KNOCK.personMoto : KNOCK.person), driver);
+        break;
       }
     }
   }
