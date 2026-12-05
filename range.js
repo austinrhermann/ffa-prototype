@@ -224,7 +224,9 @@
 
   // ---------------------------------------------------------------- blasts
   // Damage in rings round the blast: 10 at the centre, one less each ring out. Anyone with a clear line to it is hurt.
-  function blast(pos, owner, src) {
+  // opt (a vehicle blowing up, 2026-12-05): gap(e), how far e is from its body, when nearer than from pos; through(e), true for whoever its own body
+  // doesn't shelter (those aboard, those against it), hit without a clear line to pos
+  function blast(pos, owner, src, opt) {
     const R = blastR();
     bulbsBlast(pos, Math.min(R, 6));
     addScorch(pos, Math.min(4, R * 0.3)); _boomFx(pos, src === 'tube' ? 6.5 : R * 0.6); sBoom(vol(pos, 90));
@@ -232,10 +234,11 @@
     showRings(o);
     const name = { throw: 'grenade', mine: 'mine', tube: 'F tube', wreck: 'blast' }[src] || 'blast';
     const gap = e => Math.hypot(Math.max(0, Math.abs(o.x - e.pos.x) - 0.3), Math.max(0, e.pos.y - o.y, o.y - (e.pos.y + e.h)), Math.max(0, Math.abs(o.z - e.pos.z) - 0.3));
-    const seen = e => losPts(o, new V3(e.pos.x, e.pos.y + e.h * 0.6, e.pos.z));
+    const seen = e => (opt && opt.through && opt.through(e)) || losPts(o, new V3(e.pos.x, e.pos.y + e.h * 0.6, e.pos.z));
+    const gapOf = opt && opt.gap ? e => Math.min(gap(e), opt.gap(e)) : gap;
     {
       for (const e of ents) {
-        const d = e.alive ? ringDmg(gap(e)) : 0;
+        const d = e.alive ? ringDmg(gapOf(e)) : 0;
         if (d <= 0 || !seen(e)) continue;
         const kill = e.health - d * K() <= 0;
         damage(e, d * K(), owner, 'frag', false);
@@ -1013,7 +1016,7 @@
     },
     tab() { if (!live() || NET.role === 'guest' || !(locked || panelOpen)) return false; setPanel(!panelOpen, true); return true; }, // only the host tunes the weapons
     // The game's blasts (grenades and the tube's rockets) land here in the range
-    boom(pos, owner, src) { blast(pos, owner || P, src || 'throw'); }, // grenades and F tube shells (the game's), gas cans
+    boom(pos, owner, src, opt) { blast(pos, owner || P, src || 'throw', opt); }, // grenades and F tube shells (the game's), gas cans
     solid() { return false; },
     speedK() { return live() && held.some(h => h && h.kind === 'tube') ? S.tube.slow : 1; },
     update(dt) {
