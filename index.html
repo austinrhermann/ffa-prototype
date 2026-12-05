@@ -1219,7 +1219,9 @@ function levelFortress() {
       ['shotgun', 0.4, 34, 0.65], ['shotgun', -19.18, 26.8, 21.77], ['shotgun', -36.8, 27.6, 65.9], ['shotgun', 42.7, 25.4, 80.25]],
     // A motorcycle in the courtyard facing the gate, another on the dirt track under the mountains facing east along it (Austin's drawing, 2026-11-26), and a jeep (the truck) on the road behind the hill, in a widened part of the valley (FORT_EXT.pads) with room for the bots to get round it
     // (the walking map leaves out the spot it stands on: buildFortNav). (The dock and its truck and motorcycle went with the sea to the south, 2026-11-23: mountains now)
-    vehicles: [['motorcycle', -1.6, -1.7, 0], ['motorcycle', -0.75, 123.2, Math.PI / 2], ['truck', 15, 57.5, -2.03]],
+    // And an Officer Jeep at each side's spawn (2026-12-04): beside the ring of spawn points in each clearing, on the side toward the fort, nose to the road there
+    // (the Pirates' in clearing A, Midas's in clearing B)
+    vehicles: [['motorcycle', -1.6, -1.7, 0], ['motorcycle', -0.75, 123.2, Math.PI / 2], ['truck', 15, 57.5, -2.03], ['jeep', -44, 87.5, 2.0], ['jeep', 48.3, 86.5, -1.35]],
     // The computer room's LEDs blink, and the light on top of the tower pulses (blinkLights)
     blink: { leds: ['M_Red_LED', 'M_Red_LED001', 'M_Green_LED'], beacon: 50 },
     wreck: { at: [-17.6, 19.05], yaw: 2.47, sink: 0.5, flat: 0.2, door: [0.8, 3.2], doorYaw: 0.7 },
@@ -3855,16 +3857,16 @@ function loadModels() {
     }
     for (const m of MODELS) if (m.poses) computeModelGuns(m);
   });
-  // The Cargo Truck and the Motorcycle (vehicles.js draws the truck and the motorcycle with them).
+  // The Cargo Truck, the Officer Jeep and the Motorcycle (vehicles.js draws the vehicles with them).
   // Without one, that vehicle is built from boxes, so a download or decode that fails tries again in the background (a few
   // times, further apart each time) and the vehicles already out are rebuilt from the model when it comes (VEH.setModel)
   const vehModel = (file, key, n = 0) => parseGLB(file).then(sc => { if (key === 'truck') skinTunnels(sc); VEH.setModel(key, sc); }).catch(e => {
     console.warn(file + ' model:', e);
     if (n < 4) setTimeout(() => vehModel(file, key, n + 1), 3000 * (n + 1));
   });
-  const truck = vehModel('Cargo_Truck', 'truck'), motorcycle = vehModel('Motorcycle', 'motorcycle');
+  const truck = vehModel('Cargo_Truck', 'truck'), jeep = vehModel('Officer_Jeep', 'jeep'), motorcycle = vehModel('Motorcycle', 'motorcycle');
   const font = document.fonts.load("52px 'VT323'").catch(() => {}); // (before anything is drawn in it on a canvas: name tags are drawn once)
-  return Promise.all([soldiers, weps, sets, guns, truck, motorcycle, sunGrids, extras, font]);
+  return Promise.all([soldiers, weps, sets, guns, truck, jeep, motorcycle, sunGrids, extras, font]);
 }
 // Level sets: the drawn version (textured) and the collision version (never drawn), fetched the first time a level needs them.
 // Water bounds the island but isn't solid.
@@ -4658,7 +4660,7 @@ const los = (a, b) => losPts(eyePos(a), midPos(b));
 // Where a bot can see someone: the body, else just the head (over a parapet, or the local player leaning out); null if hidden
 function seenAt(b, t) {
   const o = eyePos(b);
-  if (VEH.inArmour(t.id)) { const h = new V3(t.pos.x, t.pos.y + 1.45, t.pos.z); return losPts(o, h) ? { p: h, part: true } : null; } // sitting in a truck: just a head, at a window or the open back
+  const hu = VEH.inArmour(t.id); if (hu) { const h = new V3(t.pos.x, t.pos.y + hu, t.pos.z); return losPts(o, h) ? { p: h, part: true } : null; } // sitting in a truck or a jeep: just a head, at a window or the open back
   const m = midPos(t); if (losPts(o, m)) return { p: m, part: false };
   const h = t.isPlayer && leanK > 0.3 ? camera.position.clone() : new V3(t.pos.x, t.pos.y + t.h - 0.15, t.pos.z);
   return losPts(o, h) ? { p: h, part: true } : null;
@@ -9017,7 +9019,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=64"></script>
+<script src="vehicles.js?v=65"></script>
 <script src="range.js?v=54"></script>
 <script src="art.js?v=13"></script>
 <script src="headlights.js?v=37"></script>

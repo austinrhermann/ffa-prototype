@@ -1,4 +1,4 @@
-// Vehicles: the fort's truck and motorcycle, to drive, ride in and tune (Tab), with multiplayer.
+// Vehicles: the fort's truck, jeeps and motorcycles, to drive, ride in and tune (Tab), with multiplayer.
 // Loaded after the main game script, so it uses the game's globals (scene, camera, P, keys, TG, groundAt, toonMat, NET, ...).
 // The game calls into VEH (declared in index.html) from its loop, input, camera and networking.
 //
@@ -59,6 +59,10 @@
     motorcycle: { kind: 'motorcycle', name: 'Motorcycle', color: 0xc9342b, p: { power: 13.5, top: 80, brake: 10, rev: 10, hand: 7, slide: 2.4, steer: 40, steerFall: 210, grip: 10, maxLat: 3.7, mass: 230, wheelbase: 1.5832, track: 0.3, wheelR: 0.3689, spring: 2.4, damp: 0.5, travel: 0.8, lean: 1, gravity: 14, airPitch: 2.2, bounce: 0.1, steerRate: 19, downforce: 0, hp: 120 } },
     // The truck (Austin's tuning, 2026-11-03, on James's jeep): two seats in front, six on benches in the back. Drawn from the Cargo Truck
     // model once it has loaded (setModel), which also sets its wheelbase, track and wheel size; until then built from boxes.
+    // The Officer Jeep (2026-12-04): four seats, two in front and two behind, all facing forward, in a closed body with open windows. Its handling is
+    // halfway between the Motorcycle's and the Truck's (each setting the middle of theirs, rounded). Drawn from Officer_Jeep (tools/build_jeep.py)
+    // once it has loaded, like the truck; until then built from boxes.
+    jeep: { kind: 'truck', name: 'Jeep', color: 0x4a4440, p: { power: 10, top: 68, brake: 6, rev: 25, hand: 8, slide: 3.35, steer: 37, steerFall: 140, grip: 6.5, maxLat: 3.2, mass: 2300, wheelbase: 2.329, track: 1.565, wheelR: 0.456, spring: 2, damp: 0.55, travel: 0.65, lean: 0, gravity: 14, airPitch: 2.2, bounce: 0.18, steerRate: 14, downforce: 0, hp: 300 } },
     truck: { kind: 'truck', name: 'Truck', color: 0x5b6142, p: { power: 6.5, top: 55, brake: 2, rev: 40, hand: 9, slide: 4.3, steer: 34, steerFall: 65, grip: 3, maxLat: 2.75, mass: 4460, wheelbase: 3.0433, track: 1.9286, wheelR: 0.5704, spring: 1.6, damp: 0.6, travel: 0.5, lean: 0, gravity: 14, airPitch: 2.2, bounce: 0.25, steerRate: 9, downforce: 0, hp: 480 } },
   };
   const DEAD_LEAN = 1.32; // a wrecked motorcycle lies on its side
@@ -80,12 +84,13 @@
     const m = { body: get('Body'), wreck: get('Wreck'), wheelLeft: get('Wheel_L'), wheelRight: get('Wheel_R'), steer: get('SteeringWheel'), seats: [], boxes,
       len: z1 - z0, mid: (z0 + z1) / 2, half: Math.max(boxes[1].h.x, boxes[2].h.x), // the cab box is wider: it takes in the mirrors
       wheelbase: fl.position.z - rr.position.z, track: fl.position.x - rr.position.x, wheelR: fl.scale.x };
-    for (let k = 0; get('Seat_' + k); k++) { // the cab's two seats face forward; the benches face in
-      const p = at('Seat_' + k), side = k < 2 ? 0 : Math.sign(p.x);
-      m.seats.push({ p, eye: p.clone().add(new V3(-side * 0.15, k < 2 ? 1.05 : 0.8, k < 2 ? -0.02 : 0)), yaw: side * -Math.PI / 2 }); // the cab's eyes sit high, to see the road over the hood
+    const rows = !!get('Eye_0'); // a model with Eye_ empties (the jeep) seats everyone facing forward, their eyes where the empties are
+    for (let k = 0; get('Seat_' + k); k++) { // the truck: the cab's two seats face forward; the benches face in
+      const p = at('Seat_' + k), side = k < 2 || rows ? 0 : Math.sign(p.x);
+      m.seats.push({ p, eye: rows ? at('Eye_' + k) : p.clone().add(new V3(-side * 0.15, k < 2 ? 1.05 : 0.8, k < 2 ? -0.02 : 0)), yaw: side * -Math.PI / 2 }); // the cab's eyes sit high, to see the road over the hood
     }
     // The bench seat nearest the cab on each side is wedged against the container's front wall: nobody can see from it, so it's never offered
-    for (const sd of [-1, 1]) {
+    if (!rows) for (const sd of [-1, 1]) {
       const side = m.seats.filter((q, k) => k > 1 && Math.sign(q.p.x) === sd);
       if (side.length) side.reduce((a, b) => Math.abs(a.p.z - m.seats[0].p.z) < Math.abs(b.p.z - m.seats[0].p.z) ? a : b).blocked = true;
     }
@@ -166,7 +171,7 @@
   // The truck: an open chassis with the two front seats and steering wheel well forward, and a bed behind with low sides, a
   // tailgate and a bench down each side (three seats a side, facing in). A roll bar behind the front seats.
   function buildTruck(v) {
-    if (MODELS.truck) return buildModel(v, MODELS.truck);
+    if (MODELS[v.key]) return buildModel(v, MODELS[v.key]);
     const p = v.p, g = new THREE.Group(), body = new THREE.Group(), paint = mat(v.color), wood = mat(0x6b4f33);
     g.add(body);
     const L = p.wheelbase, T = p.track, r = p.wheelR, floor = r * 0.7 + 0.08, len = L + 0.9, rail = T / 2 - 0.15;
@@ -257,7 +262,7 @@
     const head = p => ({ o, p, d: ahead.clone(), far: moto ? 30 : 40, cone: 0.92, fov: 46, asp: LAMP_ASP[v.kind] || 1, col: HEAD_COL });
     let at, lamps = null;
     if (v.heads && v.heads.length) lamps = lensSpots(v.heads, o, true, true).map(head); // the truck, from its model's lenses
-    else if (v.model && v.kind === 'truck') at = [[0.62, 1.76, 3.6], [-0.62, 1.76, 3.6]];
+    else if (v.model && v.key === 'truck') at = [[0.62, 1.76, 3.6], [-0.62, 1.76, 3.6]];
     else if (moto && MODELS[v.key] && MODELS[v.key].motorcycle) at = [[0, 1.085, 0.655]]; // the middle of the model's headlight lens
     else if (moto) at = [[0, v.p.wheelR + 0.5, v.p.wheelbase / 2 + 0.2]];
     else {
@@ -278,7 +283,11 @@
       tail.position.set(0, 0.94, -1.315).applyMatrix4(Mb); v.body.add(tail); v.tailLens = tail;
     }
     if (v.tails && v.tails.length) v.tailAt = lensSpots(v.tails, v.body, false, false)[0]; // the truck's brake lights: the middle of the two, just behind them (their glow)
-    if (v.model && v.kind === 'truck') { // a dome light under the container's roof, on with the headlights, that lights the back
+    if (v.model && v.key === 'jeep') { // the jeep: just the small one on the ceiling, between the two rows
+      const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.03, 12), new THREE.MeshBasicMaterial({ color: DOME_OFF }));
+      cab.position.set(0, 2.17, -0.25); v.body.add(cab); v.cabDome = cab;
+    }
+    if (v.model && v.key === 'truck') { // a dome light under the container's roof, on with the headlights, that lights the back
       const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.05, 14), new THREE.MeshBasicMaterial({ color: DOME_OFF }));
       dome.position.set(0, 3.615, -1.2); v.body.add(dome); v.dome = dome;
       const cab = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.03, 12), new THREE.MeshBasicMaterial({ color: DOME_OFF })); // and a small dim one on the cab's ceiling, between the two seats
@@ -371,7 +380,7 @@
     }
   }
   // Where the engine is, in the body's frame (the smoke comes from there, and the blast)
-  const engineAt = v => (v.kind === 'motorcycle' ? new V3(0, 0.7, 0.15) : v.model ? new V3(0, 2.45, 2.6) : new V3(0, 0.9, v.p.wheelbase / 2));
+  const engineAt = v => (v.kind === 'motorcycle' ? new V3(0, 0.7, 0.15) : v.model && v.key === 'jeep' ? new V3(0, 1.35, 1.55) : v.model ? new V3(0, 2.45, 2.6) : new V3(0, 0.9, v.p.wheelbase / 2));
   const engineWorld = v => { if (!v.armM) bodyMatrix(v); return engineAt(v).applyMatrix4(v.armM); };
   function wreckFx(v) {
     const p = engineWorld(v);
@@ -442,9 +451,17 @@
     [-1.17, 1.17, 3.64, 3.72, -3.31, 0.87], [-1.17, 1.17, 1.47, 3.72, 0.79, 0.87], // its roof and front wall
     [-1.14, 1.14, 0.6, 1.6, -3.17, 2.64], // the chassis and the container's floor
   ];
+  // The Officer Jeep (tools/build_jeep.py's boxes): solid below the window line and over the hood, a roof, the posts either side of the windshield,
+  // and the back behind the rear side windows, which has none. The windshield and the side windows are open
+  const JEEP_ARMOR = [
+    [-1.03, 1.03, 0.58, 1.67, -2.07, 0.74], [-1.03, 1.03, 0.58, 1.53, 0.74, 2.2], // the body below the windows; the hood
+    [-1.03, 1.03, 2.07, 2.23, -2.07, 0.74], // the roof
+    [0.84, 1.03, 1.67, 2.07, 0.6, 0.74], [-1.03, -0.84, 1.67, 2.07, 0.6, 0.74], // either side of the windshield
+    [-1.03, 1.03, 1.67, 2.07, -2.07, -0.9], // the back, which has no windows
+  ];
   // The motorcycle: one box round its frame, tank and engine, below the saddle (a rider above it is shot as a rider)
   const MOTO_ARMOR = [[-0.22, 0.22, 0.3, 0.95, -1.0, 0.95]];
-  const armorOf = v => (v.model && v.kind === 'truck' ? TRUCK_ARMOR : v.kind === 'motorcycle' ? MOTO_ARMOR : null);
+  const armorOf = v => (v.model && v.key === 'truck' ? TRUCK_ARMOR : v.model && v.key === 'jeep' ? JEEP_ARMOR : v.kind === 'motorcycle' ? MOTO_ARMOR : null);
   const _ai = new THREE.Matrix4(), _ao = new V3(), _ad = new V3(), _an = new V3();
   // First armour along a ray within far: { t, n (the face's normal, world), v }, or null. A box the ray starts inside doesn't
   // count, so whoever sits in a seat shoots (and sees) out through the windows, and the open back.
@@ -745,7 +762,7 @@
         if (e.pos.y > y + r || e.pos.y + e.h < y - r - 0.3) continue;
         const dx = e.pos.x - x, dz = e.pos.z - z, d = Math.hypot(dx, dz); if (d >= r + R + 0.15 || d < 1e-4) continue;
         const sp = (v.vel.x * dx + v.vel.z * dz) / d; if (sp < 4) continue; // the vehicle's own speed toward them (blockBody has already shoved them clear, which would cancel a relative speed)
-        e.vehHitT = now; damage(e, Math.max(1, Math.round(Math.min(300, (sp - 2) * 14 * (v.kind === 'truck' || v.p.mass > 2500 ? 2.5 : 1)) * maxHp(e) / HP)), driver, 'car', false); break; // trucks hit much harder
+        e.vehHitT = now; damage(e, Math.max(1, Math.round(Math.min(300, (sp - 2) * 14 * (v.key === 'truck' || v.p.mass > 2500 ? 2.5 : v.p.mass > 1000 ? 1.75 : 1)) * maxHp(e) / HP)), driver, 'car', false); break; // trucks hit much harder, the jeep in between
       }
     }
   }
@@ -1286,7 +1303,9 @@
     },
     block: blockBody,
     armorRay,
-    inArmour: id => list.some(v => v.model && v.kind === 'truck' && (v.owner === id || v.occ.includes(id))), // someone sits in a truck (behind its armour)
+    // Someone sits in the truck or the jeep (behind its armour): how far above their position their head is (a seated body's position is half a metre under
+    // the seat), else 0. The jeep's seats are lower in a lower cabin, so their heads are too
+    inArmour: id => { const v = list.find(v => v.model && v.kind === 'truck' && armorOf(v) && (v.owner === id || v.occ.includes(id))); return v ? (v.key === 'jeep' ? 1.1 : 1.45) : 0; },
     setModel,
     lampBeams, // the headlights that are on (headlights.js lights them at dusk and night)
     // For bots riding along (index.html's botRide): where seat k is in the world, where to get out of it, and a free seat to take (the front passenger's, else the back's)
