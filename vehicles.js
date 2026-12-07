@@ -763,13 +763,13 @@
       const sd = mid - len / 2 + r + (len - 2 * r) * i / (n - 1);
       for (const h of [0.6, 1.5]) {
         let hit = false; c.set(x + fx * sd, g + h, z + fz * sd);
-        sphereTris(c, r, (t, q) => { if (q.y > g + 0.35) hit = true; });
+        sphereTris(c, r, (t, q) => { if (q.y > g + 0.35 && !TG.CAR[t]) hit = true; });
         if (hit) return false;
       }
     }
     return !list.some(o => o !== v && Math.hypot(o.pos.x - x, o.pos.z - z) < lenOf(o) / 2 + len / 2 + 0.5);
   }
-  const openSky = (x, z, g) => { let open = true; tgEach(x, z, x, z, t => { const y = triYAt(TG.T, t * 9, x, z); if (y !== null && y > g + 0.35) open = false; }); return open; };
+  const openSky = (x, z, g) => { let open = true; tgEach(x, z, x, z, t => { if (TG.CAR[t]) return; const y = triYAt(TG.T, t * 9, x, z); if (y !== null && y > g + 0.35) open = false; }); return open; };
   function flatSpot(v, x0 = v.pos.x, z0 = v.pos.z, y0 = v.pos.y) {
     const L = v.p.wheelbase / 2 + 0.2, W = (v.kind === 'motorcycle' ? 0.3 : v.p.track) / 2 + 0.1, top = Math.max(y0, v.lastGround ? v.lastGround[1] : -Infinity) + 6;
     for (let r = 0; r <= 40; r += 1) {
@@ -806,7 +806,7 @@
   }
   function hAt(x, z, top, fallback, reach = 0) { // reach: how much higher the island's ground (only) may be, for steep hillsides
     let best = null, above = null; const G = TG, TR = terrain();
-    tgEach(x, z, x, z, t => { const y = triYAt(G.T, t * 9, x, z); if (y === null) return; if (y <= top + (TR[t] ? reach : 0)) { if (best === null || y > best) best = y; } else if (y <= top + 2.5 && (above === null || y < above)) above = y; });
+    tgEach(x, z, x, z, t => { if (G.CAR[t]) return; const y = triYAt(G.T, t * 9, x, z); if (y === null) return; if (y <= top + (TR[t] ? reach : 0)) { if (best === null || y > best) best = y; } else if (y <= top + 2.5 && (above === null || y < above)) above = y; });
     // A surface just above the wheel (a steep bank, or we've dipped into the ground) beats one far below it: Minimal has a sheet
     // down at the sea floor under everything, and picking that dropped trucks straight through the hillsides
     if (above !== null && (best === null || best < top - 2.5)) return above;
@@ -954,6 +954,7 @@
       sphereTris(_c, r, (t, q, dist) => {
         if (TG.leaf && TG.leaf.tris.length && t >= TG.leaf.tris[0]) return; // the gate doors stop people, not cars (they squeeze through)
         if (TG.BOTW && TG.BOTW[t]) return; // nor the walls only bots keep to (the valley's fence)
+        if (TG.CAR[t]) return; // nor what vehicles drive through (LV.carThru: the courtyard's barrels)
         const ny = Math.abs(TG.NR[t * 3 + 1]); if (ny >= FLOOR_NY || (TR[t] && ny >= 0.3)) return; // floors, and the island's hillsides short of a cliff, are the suspension's business
         if (q.y < v.pos.y + 0.45) return; // nor anything below the axles (a ramp's lip as you leave it)
         let nx = _c.x - q.x, nz = _c.z - q.z, l = Math.hypot(nx, nz); if (l < 1e-5) { nx = TG.NR[t * 3]; nz = TG.NR[t * 3 + 2]; l = Math.hypot(nx, nz) || 1; }

@@ -1352,6 +1352,7 @@ function levelFortress() {
     smoothGround: { box: [-62, 76, 8, 124], slope: 0.75, passes: 120, max: 4, cliff: 14, keep: [[-16, 13, -16, 10], [-30, -8, -4, 16]] },
     paintOnly: ['Road_ext', 'M_Rock', 'M_tree_balls001', 'M_Material002', 'M_Material004', 'M_Material005', 'M_Material006', 'M_Material_13'],
     dropCollision: ['Cube037'], // a big empty box in the courtyard (beside the barrel) that people stuck on and shots stopped at
+    carThru: ['Cube035', 'Cube036'], // the blue barrels against the courtyard's wall: vehicles drive through them (people and shots still stop at them, 2026-12-07)
     // Drawn things to take away (by name, drawn and collision sets): the round green tree sticking out over the courtyard's west stairs (Austin, 2026-12-06)
     dropDrawn: ['M_Icosahedron_1'],
     // Trees to take away: [x, z, radius, mesh]: a few leftover pieces floating where the shed used to be, the bush and the tree beside the road up to the gate, the tree in the courtyard
@@ -2546,6 +2547,7 @@ function addSetExtras(L) {
     o.userData.noShot = true; o.userData.thru = true; o.userData.botOnly = true; // blocks bots walking only: people, vehicles, bullets, bullet holes and sight lines pass through
   }
   if (L.dropCollision) for (const n of L.dropCollision) { const o = col.getObjectByName(n); if (o && o.parent) o.parent.remove(o); }
+  if (L.carThru) for (const n of L.carThru) { const o = col.getObjectByName(n); if (o) o.traverse(m => { m.userData.carThru = true; }); }
   if (L.dropDrawn) for (const n of L.dropDrawn) for (const g of [draw, col]) { const o = g.getObjectByName(n); if (o && o.parent) o.parent.remove(o); }
   if (L.clearTrees) for (const [x, z, r, mesh] of L.clearTrees) clearTrees(draw, x, z, r, mesh);
   if (L.tracks) for (const pts of L.tracks) clearAlong(draw, trackDense(pts), 3.4, ['M_tree_balls001', 'M_Material004', 'M_Material_2', 'M_Material008', 'M_Material_0', 'M_Material007']); // (before solidifyTrees)
@@ -2860,7 +2862,7 @@ function buildTG(root) {
   const liftMeshes = [];
   for (const sc of new Set([root, LEVEL_SCENES[LV.mesh]])) if (sc) sc.traverse(o => { if (o.userData.lift !== undefined) { o.position.y = o.userData.y0; o.updateMatrixWorld(); liftMeshes.push(o); } });
   root.updateMatrixWorld(true);
-  const T = [], B = [], NR = [], water = [], OUT = [], THRU = [], BOTW = [], SHOT = [], SIDE = [], MESH = [], meshes = [], gate = [], toggles = {}, lifts = {};
+  const T = [], B = [], NR = [], water = [], OUT = [], THRU = [], BOTW = [], CAR = [], SHOT = [], SIDE = [], MESH = [], meshes = [], gate = [], toggles = {}, lifts = {};
   const a = new V3(), b = new V3(), c = new V3(), e1 = new V3(), e2 = new V3(), n = new V3();
   root.traverse(m => {
     if (!m.isMesh) return;
@@ -2876,7 +2878,7 @@ function buildTG(root) {
       if (m === gm) gate.push(NR.length / 3);
       if (m.userData.toggle) (toggles[m.userData.toggle] = toggles[m.userData.toggle] || []).push(NR.length / 3);
       if (m.userData.lift !== undefined) (lifts[m.userData.lift] = lifts[m.userData.lift] || []).push(NR.length / 3);
-      T.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); NR.push(n.x, n.y, n.z); OUT.push(m.material.name === 'FX_Ground' ? 1 : 0); THRU.push(m.userData.thru ? 1 : 0); BOTW.push(m.userData.botOnly ? 1 : 0);
+      T.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); NR.push(n.x, n.y, n.z); OUT.push(m.material.name === 'FX_Ground' ? 1 : 0); THRU.push(m.userData.thru ? 1 : 0); BOTW.push(m.userData.botOnly ? 1 : 0); CAR.push(m.userData.carThru ? 1 : 0);
       SHOT.push(shot); SIDE.push(side); MESH.push(mi);
       B.push(Math.min(a.x, b.x, c.x), Math.min(a.y, b.y, c.y), Math.min(a.z, b.z, c.z), Math.max(a.x, b.x, c.x), Math.max(a.y, b.y, c.y), Math.max(a.z, b.z, c.z));
     }
@@ -2886,7 +2888,7 @@ function buildTG(root) {
   if (LV.gate && LV.gate.doors) {
     const d = LV.gate.doors;
     for (let i = 0; i < 24; i++) {
-      leaf.push(NR.length / 3); T.push(1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6); NR.push(1, 0, 0); OUT.push(0); THRU.push(0); BOTW.push(0); SHOT.push(0); SIDE.push(2); MESH.push(-1);
+      leaf.push(NR.length / 3); T.push(1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6); NR.push(1, 0, 0); OUT.push(0); THRU.push(0); BOTW.push(0); CAR.push(0); SHOT.push(0); SIDE.push(2); MESH.push(-1);
       B.push(d.x0 - 2.5, d.y0 - 1, d.z - 3, d.x1 + 2.5, d.y1 + 1, d.z + 1);
     }
   }
@@ -2902,7 +2904,7 @@ function buildTG(root) {
   for (let k = 0; k < gw * gd; k++) start[k + 1] += start[k];
   const fillAt = start.slice(0, gw * gd), list = new Int32Array(start[gw * gd]);
   for (let t = 0; t < nt; t++) each(t, k => { list[fillAt[k]++] = t; });
-  const G = { T: new Float32Array(T), B: new Float32Array(B), NR: new Float32Array(NR), OUT: new Uint8Array(OUT), THRU: new Uint8Array(THRU), BOTW: new Uint8Array(BOTW), SHOT: new Uint8Array(SHOT), SIDE: new Uint8Array(SIDE), MESH: new Int32Array(MESH), meshes, hitTri: -1, water: new Float32Array(water), nt, x0, z0, S, gw, gd, start, list, stamp: new Uint32Array(nt), sid: 0 };
+  const G = { T: new Float32Array(T), B: new Float32Array(B), NR: new Float32Array(NR), OUT: new Uint8Array(OUT), THRU: new Uint8Array(THRU), BOTW: new Uint8Array(BOTW), CAR: new Uint8Array(CAR), SHOT: new Uint8Array(SHOT), SIDE: new Uint8Array(SIDE), MESH: new Int32Array(MESH), meshes, hitTri: -1, water: new Float32Array(water), nt, x0, z0, S, gw, gd, start, list, stamp: new Uint32Array(nt), sid: 0 };
   G.gate = { mesh: gm, tris: gate, T: gate.map(t => G.T.slice(t * 9, t * 9 + 9)), B: gate.map(t => G.B.slice(t * 6, t * 6 + 6)), open: false, y: 0 };
   G.leaf = { tris: leaf, boxes: [] };
   G.toggles = {}; for (const [k, tris] of Object.entries(toggles)) G.toggles[k] = { tris, T: tris.map(t => G.T.slice(t * 9, t * 9 + 9)), B: tris.map(t => G.B.slice(t * 6, t * 6 + 6)), open: false };
@@ -9356,7 +9358,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=121"></script>
+<script src="vehicles.js?v=122"></script>
 <script src="range.js?v=59"></script>
 <script src="art.js?v=14"></script>
 <script src="headlights.js?v=37"></script>
