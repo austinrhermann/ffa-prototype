@@ -25,6 +25,7 @@
 html,body,body *{font-family:var(--font) !important;font-size-adjust:var(--fsa);font-synthesis:none;-webkit-font-smoothing:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--hud);user-select:none}
 canvas{display:block}
+#view{filter:brightness(1.25)}
 body>canvas:first-child{position:fixed;left:0;top:0}
 #hud{position:fixed;inset:0;pointer-events:none}
 .ch{position:absolute;background:var(--accent);left:50%;top:50%}
@@ -62,9 +63,10 @@ body.touch #chatin{left:50%;transform:translateX(-50%);bottom:auto;top:calc(54px
 #cpu{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(8,14,12,.92);border:2px solid #3fbf7f;border-radius:6px;padding:12px;color:#bff5d6;font:13px/1.5 ui-monospace,Menlo,monospace;text-align:center}
 #cpu canvas{display:block;width:336px;height:368px;image-rendering:pixelated;margin-bottom:8px}
 /* ?dev: the map is on the computer's own screen, and the camera looks straight at it; just the way out shows here */
+#kc{display:none;position:absolute;inset:0;pointer-events:none}body.kc #kc{display:block}.kcbar{position:absolute;left:0;right:0;height:9%;background:#000}.kcbar.t{top:0}.kcbar.b{bottom:0}body.kc .ch,body.kc #msg,body.kc #hit,body.kc #ammo,body.kc #hurt,body.kc #vig,body.kc #low,body.kc #note,body.kc #feed,body.kc #top{display:none!important}body.kc #view{filter:brightness(1.25)!important}
 #msg{position:absolute;top:38%;left:50%;transform:translateX(-50%);font-size:24px;text-shadow:0 2px 6px #000;text-align:center}
 #resume{position:absolute;top:44%;left:50%;transform:translateX(-50%);background:var(--panel);padding:8px 16px;border-radius:4px;font-size:15px;display:none}
-#note{position:absolute;top:60%;left:50%;transform:translateX(-50%);font-size:16px;text-shadow:0 2px 6px #000}
+#note{position:absolute;top:60%;left:50%;transform:translateX(-50%);font-size:14px;text-shadow:0 2px 6px #000}
 #board{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);padding:16px 22px;border-radius:6px;display:none;min-width:320px;max-height:84vh;overflow:auto}
 #board table{width:100%;border-collapse:collapse;font-size:15px}
 #board th{text-align:left;opacity:.6;font-weight:500;padding:4px 8px}
@@ -351,6 +353,7 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
   <div id="feed"></div>
   <div id="ammo"><div id="hpbar" aria-label="Health"><div id="hp"></div></div><div id="nades"></div><div id="bullets"></div></div>
   <div id="msg"></div>
+  <div id="kc"><div class="kcbar t"></div><div class="kcbar b"></div></div>
   <div id="cprompt" style="display:none">E: use the computer</div>
   <div id="cpu" style="display:none"><canvas id="cmap" width="336" height="368"></canvas><div id="cpuinfo"></div><div id="cpuhelp">E: step away</div></div>
   <div id="note"></div>
@@ -614,6 +617,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.autoClear = false;
 document.body.prepend(renderer.domElement);
+renderer.domElement.id = 'view'; // the 3D view, 25% brighter all over (#view's filter; with the low-health grey in it too, 2026-12-07)
 renderer.domElement.addEventListener('webglcontextlost', e => {
   e.preventDefault();
   GAME_STARTUP.fail('Graphics were interrupted. Reload the game to reconnect. If this happens again, close other tabs and apps first.');
@@ -1105,7 +1109,7 @@ const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}
 const LAMPS = { after() {} }; // the headlights and flashlights (headlights.js fills it in)
 // Everyone's flashlight (L), as a lamp for headlights.js: from just by your eyes along your aim. Yours follows the camera; others' their head
 // and where they look. Off in a vehicle (the headlights do that job) and while dead
-const _flO = new V3(), _flD = new V3(), FLASHLIGHT_COL = new V3(1, 0.95, 0.82).multiplyScalar(0.72), FL_FAR = 15, FL_LOW = 0.663; // (brightness 72% of what it was and reach (FL_FAR) 15 m, 2026-11-25: full and 30 m before, then 60% and 18 m for a bit)
+const _flO = new V3(), _flD = new V3(), FLASHLIGHT_COL = new V3(1, 0.95, 0.82).multiplyScalar(0.828), FL_FAR = 15, FL_LOW = 0.663; // (15% brighter, 2026-12-06; brightness 72% of what it was and reach (FL_FAR) 15 m, 2026-11-25: full and 30 m before, then 60% and 18 m for a bit)
 // // FL_LOW: how far below their aim others carry the light (radians, 38°: looking level, a long cast from a step in front of them; 31° until 2026-11-25, then 63° for a few hours)
 // Where a flashlight is clipped on: the top of the chest, where the left shoulder meets it (an angle-head light on the webbing). It hangs off the left shoulder
 // bone (mountLamp, for every rig), so it crouches, leans and turns with the body; FL_LEFT and FL_DOWN place it (left of the middle, down from the top of the head,
@@ -1140,6 +1144,12 @@ function chestLamp(e, o, face) {
   return o.set(e.pos.x + f.z * FL_LEFT + f.x * FL_OUT, e.pos.y + head - FL_DOWN, e.pos.z - f.x * FL_LEFT + f.z * FL_OUT);
 }
 function flashBeam(e) {
+  if (e.isPlayer && KC && KC.on) { // the kill cam: your flashlight as it was then, from your body in the replay, the way you looked
+    if (!KC.lamp || !e.rig) return null;
+    const o = new V3(), face = new V3(); chestLamp(e, o, face);
+    const p = KC.lamp.pitch, c = Math.cos(p), f = _flF.copy(face).setY(0).normalize(), d = new V3(f.x * c, Math.sin(p), f.z * c).normalize();
+    return { o, d, far: FL_FAR, fov: 60, cone: 0.883, band: 0.102, col: FLASHLIGHT_COL, e, face };
+  }
   const lit = e.isPlayer ? RANGE.lightOn() : e.isRemote || e.isReplica ? e.lit : nightOn() || darkNear(e.pos, 0.5); // (the host's bots: on whenever it's dark, and in a dark place)
   if (VIC.on || !e.alive || !lit || (e.isPlayer ? VEH.riding : VEH.rides(e.id))) return null;
   const o = new V3(), d = new V3(), face = new V3();
@@ -1197,7 +1207,7 @@ function levelFortress() {
     // Midas in B. The fort is in the middle for whoever gets there first (the road behind the hill, where Midas used to start, is a free-for-all spawn now)
     teamSpawns: { pirates: [23, 24, 25, 26, 27, 28, 29, 30], midas: [31, 32, 33, 34, 35, 36, 37, 38] },
     // Battery packs and weapons where Austin drew them (the pickup sheet, docs/map-renders/fortress_pickup_map_2026-11-25.png, 2026-11-26): ammo [x, y, z, F],
-    // F 1 for an F pack (grenades, mines, the F tube's rockets), else a D pack
+    // F 1 for an F pack (grenades, mines, the F tube's rockets), 'R' for Master Rifle rounds, else a D pack
     ammo: [
       [0.0, 34, 2.0], [1.1, 34, 2.0, 1],                                    // the courtyard, by the Battery Gun
       [-10.4, 28.3, -3.6, 1],                                               // the cellar, by the Izu
@@ -1209,22 +1219,31 @@ function levelFortress() {
       [12.8, 23.4, 52.6, 1], [14.75, 23.4, 53.4],                           // the valley floor, by the F tube
       [-37.3, 27.6, 66.75], [-34.9, 26.4, 69.0, 1],                         // west of the valley road, by the Battery Gun (the D pack drawn in on its uphill side: pileUp)
       [46.25, 25.1, 80.9], [44.1, 24.9, 83.5, 1],                           // east, by the Battery Gun
-      [-3.5, 46.4, 99.25], [-1.0, 45.2, 98.75, 1]],                         // on the mountain between the clearings, with the F tube, the Master Rifle and the Izu
+      [-3.5, 46.4, 99.25], [-1.0, 45.2, 98.75, 1],                          // on the mountain between the clearings, with the F tube, the Master Rifle and the Izu
+      // Master Rifle rounds about the island (2026-12-06): by both rifles, the courtyard, the roof, the crashed truck, the valley floor, the hills either side of
+      // the valley, west and east of the valley road, and both clearings
+      [-0.8, 37.5, 3.6, 'R'], [-0.2, 45.0, 104.0, 'R'], [-0.6, 34, 2.0, 'R'], [5.6, 47.9, 0.4, 'R'], [-19.4, 26.7, 21.1, 'R'], [13.8, 23.4, 52.0, 'R'],
+      [28.8, 34.3, 50.6, 'R'], [12.7, 31.6, 40.6, 'R'], [-36.2, 27.6, 66.3, 'R'], [45.3, 25.1, 81.6, 'R'], [-41.0, 26.9, 101.3, 'R'], [43.6, 25.1, 102.1, 'R']],
     heals: [[1.9, 34, 1.9], [-4.3, 37.5, 4.4], [1.0, 37.5, -5.3], [6.1, 44.5, 2.6], [-10, 30.5, 18], [16, 33, 41.4], [-14, 26.5, 52], [-41.5, 26.9, 100.5], [43, 25.1, 101.5]],
     // Everyone starts with the Pistol and the Carbine, so the rest are the prizes (and a spot doesn't fill again while its weapon is still about: PICKUP_LIMIT). Where
     // Austin drew them (2026-11-26): Master Rifles on the bridge over the gate and on the mountain between the clearings; F tubes on the valley floor and the mountain;
-    // Izus in the cellar, on the north wall walk and on the mountain; Battery Guns in the courtyard, in the crashed truck, and west and east of the valley road.
+    // Izus in the cellar, on the north wall walk and on the mountain; Battery Guns in the courtyard, in the crashed truck, and west and east of the valley road (and three more of each since 2026-12-06).
     // No Pistols or Carbines lie about: you scavenge the dead's
     pickups: [['rifle', -1.85, 37.5, 3.55], ['rifle', 0.6, 45.0, 104.6],
       ['bazooka', 10.75, 24.3, 50.9], ['bazooka', -1.6, 46.1, 103.2],
       ['uzi', -9.6, 28.3, -2.8], ['uzi', -0.95, 37.5, -5.9], ['uzi', -2.0, 45.4, 106.9],
-      ['shotgun', 0.4, 34, 0.65], ['shotgun', -19.18, 26.8, 21.77], ['shotgun', -36.8, 27.6, 65.9], ['shotgun', 42.7, 25.4, 80.25]],
-    // A motorcycle in the courtyard facing the gate, another on the dirt track under the mountains facing east along it (Austin's drawing, 2026-11-26).
+      ['shotgun', 0.4, 34, 0.65], ['shotgun', -19.18, 26.8, 21.77], ['shotgun', -36.8, 27.6, 65.9], ['shotgun', 42.7, 25.4, 80.25],
+      // (2026-12-06: three more of each, out on the island: Izus on the hill east of the valley, beside road A and in clearing B; Battery Guns on the hill below the fort,
+      // on the valley floor and beside road B)
+      ['uzi', 28, 34.3, 50], ['uzi', -16, 24.4, 52], ['uzi', 33.9, 25.5, 85.9],
+      ['shotgun', 12, 31.6, 40], ['shotgun', 0, 23.4, 54], ['shotgun', 26.1, 24.6, 76.7]],
+    // A motorcycle on the dirt track under the mountains facing east along it (Austin's drawing, 2026-11-26; on the mountain between the clearings by the guns
+    // there since 2026-12-06, facing along its top), and one beside each side's jeep (2026-12-06). (The one in the courtyard went on 2026-12-07)
     // (The dock and its truck and motorcycle went with the sea to the south, 2026-11-23: mountains now)
     // And an Officer Jeep at each side's spawn (2026-12-04): beside the ring of spawn points in each clearing, on the side toward the fort, nose to the road there
     // (the Pirates' in clearing A, Midas's in clearing B). The truck that stood on the road behind the hill went on 2026-12-05 (Austin): just the jeeps now, and the
     // burnt-out truck on the hill (wreck)
-    vehicles: [['motorcycle', -1.6, -1.7, 0], ['motorcycle', -0.75, 123.2, Math.PI / 2], ['jeep', -44, 87.5, 2.0], ['jeep', 48.3, 86.5, -1.35]],
+    vehicles: [['motorcycle', -3, 102, 0], ['jeep', -44, 87.5, 2.0], ['jeep', 44.2, 87.4, -1.35], ['motorcycle', -48.5, 89.6, 2.0], ['motorcycle', 43.4, 84.0, -1.35]], // (Midas' jeep: a car length further out of the clearing, 2026-12-06)
     // The computer room's LEDs blink, and the light on top of the tower pulses (blinkLights)
     blink: { leds: ['M_Red_LED', 'M_Red_LED001', 'M_Green_LED'], beacon: 50 },
     wreck: { at: [-17.6, 19.05], yaw: 2.47, sink: 0.5, flat: 0.2, door: [0.8, 3.2], doorYaw: 0.7 },
@@ -1333,6 +1352,9 @@ function levelFortress() {
     smoothGround: { box: [-62, 76, 8, 124], slope: 0.75, passes: 120, max: 4, cliff: 14, keep: [[-16, 13, -16, 10], [-30, -8, -4, 16]] },
     paintOnly: ['Road_ext', 'M_Rock', 'M_tree_balls001', 'M_Material002', 'M_Material004', 'M_Material005', 'M_Material006', 'M_Material_13'],
     dropCollision: ['Cube037'], // a big empty box in the courtyard (beside the barrel) that people stuck on and shots stopped at
+    carThru: ['Cube035', 'Cube036'], // the blue barrels against the courtyard's wall: vehicles drive through them (people and shots still stop at them, 2026-12-07)
+    // Drawn things to take away (by name, drawn and collision sets): the round green tree sticking out over the courtyard's west stairs (Austin, 2026-12-06)
+    dropDrawn: ['M_Icosahedron_1'],
     // Trees to take away: [x, z, radius, mesh]: a few leftover pieces floating where the shed used to be, the bush and the tree beside the road up to the gate, the tree in the courtyard
     clearTrees: [[-26.5, 43.7, 2.5], [-31.2, 44.2, 4.5], [-8, 9.9, 3.5], [-11.3, 11.6, 6, 'M_Material004'], [1.7, -1.4, 2.5],
       [-19, 12.5, 5], [-19, 12.5, 5, 'M_Material_2'], [-19, 12.5, 5, 'M_Material008'], [-19, 12.5, 5, 'M_Material_0'], [-19, 12.5, 5, 'M_Material007']], // (and the palms where the bunker's door is)
@@ -1357,7 +1379,7 @@ const TUNNEL_MINIMAL = {
     ['stone', [-9.15, -5.14, 30.9, 33.45, -0.25, 0.0]],               // the stairwell's south side, above the cellar ceiling
     ['stone', [-12.75, -12.5, 27.7, 30.9, -6.15, 2.9]], ['stone', [-12.75, -9.4, 27.7, 30.9, -6.15, -5.9]], ['stone', [-5.14, -4.9, 27.7, 30.9, 0.0, 2.9]],   // the cellar's west, north and east walls
     // the stairwell, lined up to its ceiling (just under the fort's upper floor) so none of the fort's insides show
-    ['stone', [-9.4, -4.9, 27.7, 37.0, -6.15, -5.9]], ['stone', [-9.4, -9.15, 30.6, 37.0, -5.9, 0.0]], ['stone', [-5.14, -4.9, 27.7, 37.0, -5.9, 0.0]],   // north, west, east
+    ['stone', [-9.4, -4.9, 27.7, 37.0, -6.15, -5.9]], ['stone', [-9.4, -9.15, 30.6, 37.0, -5.9, 0.0]], ['plain', [-5.14, -4.9, 27.7, 37.0, -5.9, 0.0]],   // north, west, east (the east one plain, the fort's wall colour: its far face shows in the courtyard, over the stairs)
     ['stone', [-9.15, -8.36, 33.51, 37.0, -0.12, 0.0]], ['stone', [-7.36, -5.14, 33.51, 37.0, -0.12, 0.0]], ['stone', [-8.36, -7.36, 35.51, 37.0, -0.12, 0.0]],   // south, round the door
     ['stone', [-9.4, -4.9, 37.0, 37.12, -6.15, 0.0]],                  // its ceiling
     ['stone', [-12.75, -11.86, 27.7, 30.9, 2.65, 2.9]], ['stone', [-9.74, -4.9, 27.7, 30.9, 2.65, 2.9]], ['stone', [-11.86, -9.74, 30.4, 30.9, 2.65, 2.9]],   // south wall, round the tunnel's mouth
@@ -1644,7 +1666,7 @@ function updateSheds(dt) {
     const want = sh.open ? -Math.PI / 2 : 0;
     sh.a += Math.max(-4 * dt, Math.min(4 * dt, want - sh.a)); sh.door.rotation.y = (sh.rot || 0) + sh.a;
   }
-  if (P.alive && nearShed(P) >= 0) hint('shed', 'E opens and shuts the door', 3.5, 2);
+  if (P.alive && nearShed(P) >= 0) hint('shed', 'E opens and shuts the door', 3.5);
 }
 // ---------- Cutting holes in a level's set, and the tunnel (Minimal + tunnel) ----------
 // cutConvex(root, planes): take out of every mesh under root the part of each triangle that lies inside a convex region,
@@ -1767,7 +1789,7 @@ function skinTunnels(sc) {
 }
 function tunnelKit(draw, col, cm) {
   const M = { stone: toonMat({ color: 0x8b887f, side: THREE.DoubleSide }), wood: toonMat({ color: 0x7a5636, side: THREE.DoubleSide }), earth: toonMat({ color: 0x5c4b3c, side: THREE.DoubleSide }),
-    roof: toonMat({ color: 0x40352b, side: THREE.DoubleSide }), crate: MAT.crate, barrel: toonMat({ color: 0x6e4a2c }) };
+    roof: toonMat({ color: 0x40352b, side: THREE.DoubleSide }), plain: toonMat({ color: 0x8f8689, side: THREE.DoubleSide }), crate: MAT.crate, barrel: toonMat({ color: 0x6e4a2c }) };
   for (const k of ['stone', 'wood', 'earth', 'roof']) { TUNNEL_SKIN.mats.push(M[k]); skinMat(M[k]); }
   const g = new THREE.Group(); g.name = 'Tunnel'; draw.add(g); const cg = new THREE.Group(); col.add(cg);
   const prism = (kind, ring0, ring1, solid = true) => { // two rings of 4 corners ([x, y, z]), bottom and top
@@ -2525,6 +2547,8 @@ function addSetExtras(L) {
     o.userData.noShot = true; o.userData.thru = true; o.userData.botOnly = true; // blocks bots walking only: people, vehicles, bullets, bullet holes and sight lines pass through
   }
   if (L.dropCollision) for (const n of L.dropCollision) { const o = col.getObjectByName(n); if (o && o.parent) o.parent.remove(o); }
+  if (L.carThru) for (const n of L.carThru) { const o = col.getObjectByName(n); if (o) o.traverse(m => { m.userData.carThru = true; }); }
+  if (L.dropDrawn) for (const n of L.dropDrawn) for (const g of [draw, col]) { const o = g.getObjectByName(n); if (o && o.parent) o.parent.remove(o); }
   if (L.clearTrees) for (const [x, z, r, mesh] of L.clearTrees) clearTrees(draw, x, z, r, mesh);
   if (L.tracks) for (const pts of L.tracks) clearAlong(draw, trackDense(pts), 3.4, ['M_tree_balls001', 'M_Material004', 'M_Material_2', 'M_Material008', 'M_Material_0', 'M_Material007']); // (before solidifyTrees)
   if (L.clearHalls) clearHalls(L.clearHalls, draw, col, both);
@@ -2765,7 +2789,7 @@ function loadLevel(id) {
   if (L.mesh) {
     // A spawn inside a wall or under a hill would trap whoever lands there
     L.spawns.forEach((p, i) => { const s = settle(p); if (meshBlocked(s.x, s.y, s.z, STAND_H) || hillAbove(s.x, s.y, s.z)) console.warn('Bad spawn', p); else { SPAWNS.push(s); for (const t in SPAWN_SETS) if (L.teamSpawns && L.teamSpawns[t].includes(i)) SPAWN_SETS[t].push(s); } });
-    L.ammo.forEach(([x, y, z, nade]) => AMMO_SPOTS.push({ pos: settle([x, y, z]), nade: !!nade }));
+    L.ammo.forEach(([x, y, z, f]) => AMMO_SPOTS.push({ pos: settle([x, y, z]), nade: f === 1, kind: f === 'R' ? 'R' : undefined }));
     L.pickups.forEach(([wid, x, y, z]) => STATIC_PICKUPS.push([wid, settle([x, y, z])]));
     pileUp();
     if (navDefer) deferFortNav(); else buildFortNav();
@@ -2838,7 +2862,7 @@ function buildTG(root) {
   const liftMeshes = [];
   for (const sc of new Set([root, LEVEL_SCENES[LV.mesh]])) if (sc) sc.traverse(o => { if (o.userData.lift !== undefined) { o.position.y = o.userData.y0; o.updateMatrixWorld(); liftMeshes.push(o); } });
   root.updateMatrixWorld(true);
-  const T = [], B = [], NR = [], water = [], OUT = [], THRU = [], BOTW = [], SHOT = [], SIDE = [], MESH = [], meshes = [], gate = [], toggles = {}, lifts = {};
+  const T = [], B = [], NR = [], water = [], OUT = [], THRU = [], BOTW = [], CAR = [], SHOT = [], SIDE = [], MESH = [], meshes = [], gate = [], toggles = {}, lifts = {};
   const a = new V3(), b = new V3(), c = new V3(), e1 = new V3(), e2 = new V3(), n = new V3();
   root.traverse(m => {
     if (!m.isMesh) return;
@@ -2854,7 +2878,7 @@ function buildTG(root) {
       if (m === gm) gate.push(NR.length / 3);
       if (m.userData.toggle) (toggles[m.userData.toggle] = toggles[m.userData.toggle] || []).push(NR.length / 3);
       if (m.userData.lift !== undefined) (lifts[m.userData.lift] = lifts[m.userData.lift] || []).push(NR.length / 3);
-      T.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); NR.push(n.x, n.y, n.z); OUT.push(m.material.name === 'FX_Ground' ? 1 : 0); THRU.push(m.userData.thru ? 1 : 0); BOTW.push(m.userData.botOnly ? 1 : 0);
+      T.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); NR.push(n.x, n.y, n.z); OUT.push(m.material.name === 'FX_Ground' ? 1 : 0); THRU.push(m.userData.thru ? 1 : 0); BOTW.push(m.userData.botOnly ? 1 : 0); CAR.push(m.userData.carThru ? 1 : 0);
       SHOT.push(shot); SIDE.push(side); MESH.push(mi);
       B.push(Math.min(a.x, b.x, c.x), Math.min(a.y, b.y, c.y), Math.min(a.z, b.z, c.z), Math.max(a.x, b.x, c.x), Math.max(a.y, b.y, c.y), Math.max(a.z, b.z, c.z));
     }
@@ -2864,7 +2888,7 @@ function buildTG(root) {
   if (LV.gate && LV.gate.doors) {
     const d = LV.gate.doors;
     for (let i = 0; i < 24; i++) {
-      leaf.push(NR.length / 3); T.push(1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6); NR.push(1, 0, 0); OUT.push(0); THRU.push(0); BOTW.push(0); SHOT.push(0); SIDE.push(2); MESH.push(-1);
+      leaf.push(NR.length / 3); T.push(1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6); NR.push(1, 0, 0); OUT.push(0); THRU.push(0); BOTW.push(0); CAR.push(0); SHOT.push(0); SIDE.push(2); MESH.push(-1);
       B.push(d.x0 - 2.5, d.y0 - 1, d.z - 3, d.x1 + 2.5, d.y1 + 1, d.z + 1);
     }
   }
@@ -2880,7 +2904,7 @@ function buildTG(root) {
   for (let k = 0; k < gw * gd; k++) start[k + 1] += start[k];
   const fillAt = start.slice(0, gw * gd), list = new Int32Array(start[gw * gd]);
   for (let t = 0; t < nt; t++) each(t, k => { list[fillAt[k]++] = t; });
-  const G = { T: new Float32Array(T), B: new Float32Array(B), NR: new Float32Array(NR), OUT: new Uint8Array(OUT), THRU: new Uint8Array(THRU), BOTW: new Uint8Array(BOTW), SHOT: new Uint8Array(SHOT), SIDE: new Uint8Array(SIDE), MESH: new Int32Array(MESH), meshes, hitTri: -1, water: new Float32Array(water), nt, x0, z0, S, gw, gd, start, list, stamp: new Uint32Array(nt), sid: 0 };
+  const G = { T: new Float32Array(T), B: new Float32Array(B), NR: new Float32Array(NR), OUT: new Uint8Array(OUT), THRU: new Uint8Array(THRU), BOTW: new Uint8Array(BOTW), CAR: new Uint8Array(CAR), SHOT: new Uint8Array(SHOT), SIDE: new Uint8Array(SIDE), MESH: new Int32Array(MESH), meshes, hitTri: -1, water: new Float32Array(water), nt, x0, z0, S, gw, gd, start, list, stamp: new Uint32Array(nt), sid: 0 };
   G.gate = { mesh: gm, tris: gate, T: gate.map(t => G.T.slice(t * 9, t * 9 + 9)), B: gate.map(t => G.B.slice(t * 6, t * 6 + 6)), open: false, y: 0 };
   G.leaf = { tris: leaf, boxes: [] };
   G.toggles = {}; for (const [k, tris] of Object.entries(toggles)) G.toggles[k] = { tris, T: tris.map(t => G.T.slice(t * 9, t * 9 + 9)), B: tris.map(t => G.B.slice(t * 6, t * 6 + 6)), open: false };
@@ -3103,11 +3127,16 @@ function meshPhysics(e, dt) {
     if (e.bot && !onLand(e.pos.x, e.pos.z, e.pos.y + STEP)) { e.pos.x = ox; e.pos.z = oz; e.vel.x = e.vel.z = 0; }
   }
   const ny = e.pos.y + e.vel.y * dt, g = groundAt(e.pos.x, e.pos.z, Math.max(e.pos.y, y0) + STEP);
-  e.onGround = false;
-  if (g !== null && e.vel.y <= 0 && (ny <= g || (wasGround && e.pos.y - g <= STEP))) { e.pos.y = g; e.vel.y = 0; e.onGround = true; }
+  e.onGround = false; let hit = 0;
+  if (g !== null && e.vel.y <= 0 && (ny <= g || (wasGround && e.pos.y - g <= STEP))) { if (!wasGround) hit = -e.vel.y; e.pos.y = g; e.vel.y = 0; e.onGround = true; }
   else { e.pos.y = ny; if (g !== null && e.pos.y < g) e.pos.y = g; }
   pushOut(e);
+  if (hit > FALL.safeV && e.alive) damage(e, maxHp(e) * FALL.k * (hit - FALL.safeV) / (FALL.refV - FALL.safeV), e, 'fall', false);
 }
+// A hard landing hurts (2026-12-06): nothing from a drop of up to FALL.safe metres (a jump, off a wall walk), then more the faster you hit, FALL.k of full
+// health from the tower roof down to the courtyard (FALL.ref metres), and a longer drop than that kills
+const FALL = { safe: 4.5, ref: 14, k: 0.85 };
+FALL.safeV = Math.sqrt(2 * GRAV * FALL.safe); FALL.refV = Math.sqrt(2 * GRAV * FALL.ref);
 function meshBlocked(x, y, z, h) {
   let hit = false; const c = new V3(x, y + h - R, z);
   sphereTris(c, R - 0.02, (t, q) => { if (TG.BOTW[t]) return; if (Math.abs(TG.NR[t * 3 + 1]) < FLOOR_NY || q.y > c.y) hit = true; });
@@ -3302,7 +3331,7 @@ function switchLevel(id) {
 // Start screen and results show the rules
 function updateGoal() {
   $('goal').textContent = (GAME_TEAMS ? `Team free for all: Midas against the Pirates. Pick your side under Your character. The first team to ${KILL_LIMIT} kills wins. Friendly fire is on for everyone, but the bots never go after their own side, and killing a teammate takes a kill off your team.` : `First to ${KILL_LIMIT} kills wins.`) +
-    ' Fight in and around the fort. There\'s a motorcycle in the courtyard and a jeep on the road behind the hill (E to get in). The gate starts shut with a health bar: bullets and blasts from anyone wear it down, and the Midas bots shoot it until it gives way, and once it is open you can shut it again with E at the door (30 seconds after it was broken). The computer up in the tower room shows everyone on a map and opens or shuts the gate.';
+    ' Fight in and around the fort. There\'s a jeep and a motorcycle by each side\'s spawn, and a motorcycle on the mountain between them (E to get in). The gate starts shut with a health bar: bullets and blasts from anyone wear it down, and the Midas bots shoot it until it gives way, and once it is open you can shut it again with E at the door (30 seconds after it was broken). The computer up in the tower room shows everyone on a map and opens or shuts the gate.';
   $('mtitle').textContent = 'Fortress Free-For-All';
 }
 
@@ -3906,6 +3935,7 @@ function whenLevel(id, fn) {
   const done = () => { if (!--levelWaits) { play.disabled = false; play.textContent = playWas; } };
   ensureLevel(id).then(() => { done(); fn(); }).catch(e => { console.error(e); done(); note('That level failed to load', 3); });
 }
+var KC_RIGS = KC_RIGS || new Set(); // every character rig made, for the kill cam to record (KC)
 function makeRig(mi) {
   const model = MODELS[mi], root = THREE.SkeletonUtils.clone(model.scene), wrap = new THREE.Group();
   wrap.add(root); root.updateMatrixWorld(true);
@@ -3949,6 +3979,7 @@ function makeRig(mi) {
   const r = { wrap, root, bones, model, phase: 0, amp: 0, cr: 0, pt: 0, upper, piv1, piv2, raise, gunBone, gunVis: null, armBones, deathBones };
   r.lamp = mountLamp(r); // the flashlight's clip on the chest (measured in the rest pose, before anything moves)
   if (model.crouchDrop === undefined) model.crouchDrop = measureCrouch(r);
+  (KC_RIGS || (KC_RIGS = new Set())).add(r);
   return r;
 }
 const RIG_TURN = -10 * Math.PI / 180;
@@ -4606,12 +4637,16 @@ function makeBot(team) {
     const name = def ? def[0] : 'Bot ' + (i + 1);
     const b = makeEntity(name, false); b.id = 'b' + i; b.bot = true; b.team = team;
     b.mesh = makeBotMesh(b, (team === 'pirates' ? SOLDIER_COUNT : 0) + i % SOLDIER_COUNT); b.mesh.visible = false; scene.add(b.mesh);
-    const style = BOT_STYLE_IDS[Math.random() * BOT_STYLE_IDS.length | 0];
-    b.ai = { target: null, scanT: Math.random() * 0.3, strafeT: 0, strafeDir: 1, path: null, pi: 0, stuckT: 0, stuckN: 0, lastPos: new V3(),
-      react: 0, fireCd: 0, burst: 0, knifeCd: 0, nadeCd: 2 + Math.random() * 3, lastSeen: null, lastSeenT: 0,
-      style, cover: Math.random() < BOT_STYLES[style].cover, crouchHold: 0, jumpCd: 0, coverCd: 0, repathT: 0, boardT: 0 };
+    b.ai = freshBrain(BOT_STYLE_IDS[Math.random() * BOT_STYLE_IDS.length | 0]);
     return b;
   }
+}
+// A bot's mind with nothing in it yet but its style: a new bot's, and every bot's when a round starts again (resetMatch), so nothing from the last round
+// carries over (a post it held in the fort, who it followed, a vehicle it was in or after, a rush it was on)
+function freshBrain(style) {
+  return { target: null, scanT: Math.random() * 0.3, strafeT: 0, strafeDir: 1, path: null, pi: 0, stuckT: 0, stuckN: 0, lastPos: new V3(),
+    react: 0, fireCd: 0, burst: 0, knifeCd: 0, nadeCd: 2 + Math.random() * 3, lastSeen: null, lastSeenT: 0,
+    style, cover: Math.random() < BOT_STYLES[style].cover, crouchHold: 0, jumpCd: 0, coverCd: 0, repathT: 0, boardT: 0 };
 }
 
 function pickSpawn(e) {
@@ -4660,12 +4695,12 @@ function losPts(o, t) {
 const eyePos = e => new V3(e.pos.x, e.pos.y + (e.isPlayer ? e.h - 0.2 : 1.6), e.pos.z);
 const midPos = e => new V3(e.pos.x, e.pos.y + e.h * 0.7, e.pos.z);
 const los = (a, b) => losPts(eyePos(a), midPos(b));
-// Where a bot can see someone: the body, else just the head (over a parapet, or the local player leaning out); null if hidden
+// Where a bot can see someone: the body, else just the head (over a parapet); null if hidden
 function seenAt(b, t) {
   const o = eyePos(b);
-  const hu = VEH.inArmour(t.id); if (hu) { const h = new V3(t.pos.x, t.pos.y + hu, t.pos.z); return losPts(o, h) ? { p: h, part: true } : null; } // sitting in a truck or a jeep: just a head, at a window or the open back
+  const hu = VEH.inArmour(t.id); if (hu) { if (VEH.behindJeep && VEH.behindJeep(t.id, o)) return null; const h = new V3(t.pos.x, t.pos.y + hu, t.pos.z); return losPts(o, h) ? { p: h, part: true } : null; } // sitting in a truck or a jeep: just a head, at a window or the open back
   const m = midPos(t); if (losPts(o, m)) return { p: m, part: false };
-  const h = t.isPlayer && leanK > 0.3 ? camera.position.clone() : new V3(t.pos.x, t.pos.y + t.h - 0.15, t.pos.z);
+  const h = new V3(t.pos.x, t.pos.y + t.h - 0.15, t.pos.z);
   return losPts(o, h) ? { p: h, part: true } : null;
 }
 
@@ -4684,6 +4719,7 @@ const FX_MAT = {
 const fxMesh = kind => new THREE.Mesh(FX_GEO[kind], fxPool[kind].pop() || FX_MAT[kind]());
 function _tracer(a, b, color = 0xffe08a, w = 0.02, life = 0.12, own = false) {
   const d = b.clone().sub(a), len = d.length(); if (len < 0.01) return;
+  kcEvent(a, b, color, w, life); // (kept for the kill cam)
   const m = fxMesh('tracer'); m.material.color.set(color); m.material.opacity = 0.9; m.scale.set(w, len, w);
   m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new V3(0, 1, 0), d.normalize());
   scene.add(m); if (own && life <= 0.2) camera.attach(m);
@@ -4812,10 +4848,24 @@ function clearScorches() { scorches.length = 0; for (const o of scorchMeshes) { 
 function addScorch(p, r) { const s = [_r3(p.x), _r3(p.y + 0.15), _r3(p.z), r, Math.round(Math.random() * 628) / 100]; _addScorch(s); netFx({ t: 'sc', s }); }
 const validScorch = s => Array.isArray(s) && s.length === 5 && s.every(Number.isFinite) && s[3] > 0 && s[3] <= 4;
 function _boomFx(p, s = 4) {
-  const m = fxMesh('boom');
-  m.position.copy(p); scene.add(m); fx.push({ o: m, life: 0.4, max: 0.4, grow: s, pool: 'boom' });
-  boomLight.position.copy(p); boomLight.intensity = 4;
-  if (s >= 6) { // a big one (the bazooka): a fireball, a column of dark smoke, a brighter flash
+  if (KC && !KC.on) KC.bm.push({ t: KC.clock, p: p.clone(), s }); // (kept for the kill cam, 2026-12-07)
+  const m = fxMesh('boom'); m.userData.kcR = !!(KC && KC.replay);
+  m.position.copy(p); scene.add(m); fx.push({ o: m, life: 0.4, max: 0.4, grow: Math.min(s, 8), pool: 'boom' }); // (the flash ball no wider than 8.5 m: a vehicle's would swallow the camera)
+  boomLight.position.copy(p); boomLight.intensity = 4; boomLight.distance = 18;
+  if (s >= 10) { // a vehicle going up (2026-12-06): a fireball twice the bazooka's, the flash lighting everything 30 m round, flames thrown out and a tall column of smoke
+    const tex = GUN_FX.shotgun.smoke.tex, fl = GUN_FX.shotgun.flash.tex;
+    _puff(fl, p, s * 1.6, 0.5, { flash: true, additive: true }); _puff(fl, p.clone().setY(p.y + 1.2), s * 1.1, 0.75, { flash: true, additive: true });
+    for (let i = 0; i < 14; i++) { // the fireball: flame puffs flung out and up, burning off
+      const d = new V3(Math.random() - 0.5, 0.2 + Math.random() * 0.8, Math.random() - 0.5).normalize().multiplyScalar(4 + Math.random() * 7);
+      _puff(fl, p, 2.4 + Math.random() * 2, 0.5 + Math.random() * 0.5, { flash: true, additive: true, color: i % 2 ? 0xffb050 : 0xff7a30, vel: d, grow: 2 });
+    }
+    for (let i = 0; i < 30; i++) {
+      const d = new V3(Math.random() - 0.5, Math.random() * 1.2, Math.random() - 0.5).normalize().multiplyScalar(2.5 + Math.random() * 5);
+      _puff(tex, p, 1.8 + Math.random() * 1.4, 3 + Math.random() * 2.5, { color: i % 3 ? 0x3e3a35 : 0x7d6e5e, grow: 4, vel: d, rise: 2, opacity: 0.75, spin: 1.5 });
+    }
+    boomLight.intensity = 10; boomLight.distance = 32;
+    const pd = P.pos.distanceTo(p); if (pd < 25 && !KC.on) shake = Math.min(0.08, shake + 0.06 * (1 - pd / 25)); // (the ground shakes)
+  } else if (s >= 6) { // a big one (the bazooka): a fireball, a column of dark smoke, a brighter flash
     const tex = GUN_FX.shotgun.smoke.tex;
     _puff(GUN_FX.shotgun.flash.tex, p, s * 1.3, 0.35, { flash: true, additive: true });
     for (let i = 0; i < 18; i++) {
@@ -4871,9 +4921,11 @@ for (const [id, f] of Object.entries(GUN_FX)) { f.flash.tex = fxTexture(f.flash,
 const puffs = [], PUFF_MAX = 300;
 const puffPool = { add: [], norm: [] };
 function _puff(tex, p, size, life, opts) {
+  if (KC && KC.noPuff) return; // (an explosion played again in the kill cam: its puffs come from KC.pl)
+  if (KC && !KC.on) KC.pl.push({ t: KC.clock, tex, p: p.clone(), size, life, opts: Object.assign({}, opts, { vel: opts.vel && opts.vel.clone() }) }); // (kept for the kill cam, 2026-12-07)
   const kind = opts.additive ? 'add' : 'norm', m = puffPool[kind].pop() || new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending });
   m.map = tex; m.color.set(opts.color === undefined ? 0xffffff : opts.color); m.opacity = 0; m.rotation = Math.random() * Math.PI * 2; m.userData.pool = kind;
-  const o = new THREE.Sprite(m); o.position.copy(p); o.scale.setScalar(size); scene.add(o);
+  const o = new THREE.Sprite(m); o.position.copy(p); o.scale.setScalar(size); o.userData.kcT = KC ? KC.clock : 0; o.userData.kcR = !!(KC && KC.replay); scene.add(o); // (kcR: one played again in the kill cam)
   puffs.push({ o, t: 0, life, size, grow: opts.grow || 0, vel: opts.vel || new V3(), rise: opts.rise || 0, peak: opts.opacity === undefined ? 1 : opts.opacity, spin: (Math.random() - 0.5) * (opts.spin || 0), flash: !!opts.flash });
   while (puffs.length > PUFF_MAX) { const q = puffs.shift(); scene.remove(q.o); puffPool[q.o.material.userData.pool].push(q.o.material); }
 }
@@ -4891,9 +4943,9 @@ function _muzzleFx(id, p, d, own) {
   }
 }
 function muzzleFx(id, p, d, own, shooter) { _muzzleFx(id, p, d, own); netFx({ t: 'mz', k: id, i: shooter, p: arr(p), d: [Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100, Math.round(d.z * 100) / 100] }); }
-function updatePuffs(dt) {
+function updatePuffs(dt0) {
   for (let i = puffs.length - 1; i >= 0; i--) {
-    const q = puffs[i]; q.t += dt;
+    const q = puffs[i], dt = q.o.userData.kcR ? KC.rdt || dt0 : dt0; q.t += dt; // (the kill cam's go at its pace, slowed round the shot)
     const k = q.t / q.life;
     if (k >= 1) { scene.remove(q.o); puffPool[q.o.material.userData.pool].push(q.o.material); puffs.splice(i, 1); continue; }
     if (q.flash) { q.o.material.opacity = 1 - k; q.o.scale.setScalar(q.size * (0.8 + 0.4 * k)); continue; }
@@ -4966,9 +5018,28 @@ function sendChat() {
   closeChat(); postChat(text);
 }
 // Cheat codes, typed into the chat (host or solo): give_all_<gun> puts that gun in everyone's hands (every bot too, and it stays through respawns);
-// give_all_off lets the bots pick their own again. Guns: pistol carbine uzi shotgun rifle bazooka
+// give_all_off lets the bots pick their own again. Guns: pistol carbine uzi shotgun rifle bazooka. add_bot_<n> / remove_bot_<n> (n 1 if left off): n more bots
+// or n fewer, each new one on the side with fewer players and each one taken from the side with more bots (2026-12-06)
 let LOBBY_GUN = null;
+function botCheat(text) {
+  const m = /^\/?(add|remove)[_ ]bots?(?:[_ ](\d+))?$/i.exec(text); if (!m) return false;
+  if (NET.role === 'guest') { note('Cheat codes are for the host', 2.5); return true; }
+  const mode = LEVEL_DEFS[selLevel] ? LEVEL_DEFS[selLevel]().mode : MODE;
+  if (mode === 'drive' || mode === 'range') { note('Cheat: no bots on this level', 2.5); return true; }
+  const add = m[1].toLowerCase() === 'add', n = Math.min(20, Math.max(1, +m[2] || 1)), keys = GAME_TEAMS ? ['midas', 'pirates'] : [''];
+  const count = k => botPlan().filter(t => (t || '') === k).length, people = k => ents.filter(e => !e.bot && !e.isReplica && (!k || (e === P ? myTeam : e.team) === k)).length;
+  let done = 0;
+  for (let i = 0; i < n; i++) {
+    if (add) { if (bots.length + done >= 40) break; const k = keys.reduce((a, b) => count(b) + people(b) < count(a) + people(a) ? b : a); BOT_EXTRA[k] = (BOT_EXTRA[k] || 0) + 1; done++; }
+    else { const k = keys.reduce((a, b) => count(b) > count(a) ? b : a); if (!count(k)) break; BOT_EXTRA[k] = (BOT_EXTRA[k] || 0) - 1; done++; }
+  }
+  fitBots();
+  const tally = GAME_TEAMS ? ` (Midas ${bots.filter(b => b.team === 'midas').length}, Pirates ${bots.filter(b => b.team === 'pirates').length})` : '';
+  note(done ? `Cheat: ${add ? 'added' : 'removed'} ${done} bot${done === 1 ? '' : 's'}, ${bots.length} now${tally}` : `Cheat: no bots to ${add ? 'add' : 'remove'}`, 3);
+  return true;
+}
 function lobbyCheat(text) {
+  if (botCheat(text)) return true;
   const m = /^\/?give[_ ]all[_ ](\w+)$/i.exec(text); if (!m) return false;
   if (NET.role === 'guest') { note('Cheat codes are for the host', 2.5); return true; }
   const id = m[1].toLowerCase() === 'izu' ? 'uzi' : m[1].toLowerCase();
@@ -5085,13 +5156,14 @@ function damage(t, amt, attacker, weapon, head) {
   if (t.isRemote) sendTo(t, { t: 'hurt', a: felt });
   if (t.isPlayer) hurtFx(felt);
   if (t.health <= 0) {
-    t.health = 0; t.alive = false; t.deaths++; t.respawnT = t.bot ? BOT_RESPAWN : 3; // (bots wait longer: BOT_RESPAWN)
+    t.health = 0; t.alive = false; t.deaths++; t.respawnT = t.bot ? BOT_RESPAWN : KC_RESPAWN; // (bots wait longer: BOT_RESPAWN; players see the kill cam first, KC)
+    if (!t.isPlayer && !t.isRemote && VEH.fallOut && VEH.fallOut(t) && t.bot && t.ai && t.ai.seatV) leaveSeat(t); // (killed in a seat: down on the ground beside it, their guns with them, and the seat free)
     dropWeapons(t);
     const tk = sameTeam(attacker, t); // a teamkill (team battle): a point off the killer, so off their side's total too (teamKills adds up its players'), for either side; it can go below 0
     if (attacker === t) t.kills = Math.max(0, t.kills - 1); else if (tk) { attacker.kills--; attacker.streak = 0; } else { attacker.kills++; attacker.streak = (attacker.streak || 0) + 1; attacker.best = Math.max(attacker.best || 0, attacker.streak); if (head) attacker.hk = (attacker.hk || 0) + 1; if (weapon === 'knife') attacker.kk = (attacker.kk || 0) + 1; }
     t.streak = 0;
     feed(attacker.name, t.name, head ? ICON.head : ICON[weapon]);
-    if (t.isPlayer) $('msg').textContent = attacker === t ? (weapon === 'fall' ? 'You fell out of the map' : 'You blew yourself up') : `Killed by ${attacker.name}`;
+    if (t.isPlayer) { $('msg').textContent = attacker === t ? (weapon === 'fall' ? 'You fell to your death' : 'You blew yourself up') : `Killed by ${attacker.name}`; kcDied(attacker); }
     if (t.isRemote) sendTo(t, { t: 'died', by: attacker.name, self: attacker === t, w: weapon });
     if (attacker.isRemote && attacker !== t && !tk) sendTo(attacker, { t: 'kill' }); // (no kill sound for a teamkill)
     if (t.isPlayer) { sDeath(); spawnCorpse(t); } else { spawnCorpse(t); t.mesh.visible = false; if (attacker.isPlayer && !tk) sKill(); }
@@ -5108,6 +5180,9 @@ function resetMatch() {
   HEALS.forEach(h => setHeal(h, true));
   clearCorpses(); clearHoles(); clearBags();
   matchOver = false; endVictory();
+  // The bots start the round afresh: out of any vehicle, off any post, minds wiped (freshBrain); nobody holds the fort, and who follows whom is worked out again
+  for (const b of bots) { const ai = b.ai; if (!ai) continue; if (ai.seatV) leaveSeat(b); if (ai.driveV) leaveWheel(b); if (ai.post && ai.post.by === b) ai.post.by = null; b.ai = freshBrain(ai.style); }
+  fortHolder = null; followT = -1e9;
   ents.forEach(respawn); VEH.onLevel(); RANGE.onLevel(); if (LV && LV.gate) { GATE.hp = 100; gateLock = 0; setGate(true); } if (LV && LV.towerDoor) resetTowerDoor(); for (const sh of SHEDS) if (sh.lock) { sh.locked = false; sh.lockHp = 0; } // the vehicles go back to the lot; the fort's gate starts whole (and open in the new weapon system)
   if (NET.role === 'host') broadcast({ t: 'reset', tg: GAME_TEAMS });
 }
@@ -5366,6 +5441,8 @@ function knifeAttack(att) {
     if (e === att || !e.alive || Math.abs(e.pos.y - att.pos.y) > 1.2) continue;
     const d = new V3(e.pos.x - att.pos.x, 0, e.pos.z - att.pos.z), dist = d.length();
     if (dist > bd || d.normalize().dot(fwd) < 0.7) continue;
+    // (no knifing anyone sat in the jeep or the truck, nor through a vehicle's body: a bot by the door stabbed whoever was inside, 2026-12-06)
+    if (att.bot && (VEH.inArmour(e.id) || VEH.armorRay(new V3(att.pos.x, att.pos.y + 1.1, att.pos.z), d, dist))) continue;
     best = e; bd = dist;
   }
   if (!best) return false;
@@ -5471,7 +5548,7 @@ function buildAmmoBoxes() {
   // Battery packs: D, and F where the grenades were (range.js draws them;
   // before it has loaded there are none: the fort's switch builds them)
   if (RANGE.on) {
-    const spots = AMMO_SPOTS.map(a => ({ pos: a.pos, cell: a.cell, kind: a.nade ? 'F' : 'D', yaw: a.yaw })); // (just the two kinds, D and F; the ones by a weapon lie alongside it: pileUp)
+    const spots = AMMO_SPOTS.map(a => ({ pos: a.pos, cell: a.cell, kind: a.kind || (a.nade ? 'F' : 'D'), yaw: a.yaw })); // (D, F and Master Rifle rounds, R; the ones by a weapon lie alongside it: pileUp)
     for (const { pos: p, cell, kind, yaw } of spots) {
       const g = RANGE.packMesh(kind); g.position.set(p.x, p.y + 0.01, p.z); g.rotation.y = yaw ?? lieYaw(p); tiltTo(g, p); scene.add(g); // (on the ground, along its slope)
       ammoBoxes.push({ pos: p, cell: cell !== undefined ? cell : cellOf(p), mesh: g, active: true, t: 0, nade: kind === 'F', kind });
@@ -5533,6 +5610,7 @@ function lyingGun(id, pos) {
 }
 function addPickup(id, pos, opt) {
   const mesh = lyingGun(id, pos); scene.add(mesh);
+  mesh.userData.kcT = KC ? KC.clock : 0; // (when it appeared: the kill cam leaves out what wasn't there yet)
   PICKUPS.push(Object.assign({ id, pos: pos.clone(), active: true, t: 0, mesh, key: PICKUP_KEY++ }, opt || {}));
 }
 function nearestPickup(b) {
@@ -5751,7 +5829,9 @@ function botForce(b, id) { // the lobby cheat: this gun in hand
 function botChooseWeapon(b, dist) {
   if (LOBBY_GUN && b.inv.includes(LOBBY_GUN)) { const a = LOBBY_GUN === b.wpn ? b.ammo + b.reserve : b.ammoBy[LOBBY_GUN].mag + b.ammoBy[LOBBY_GUN].res; const pick = a > 0 ? LOBBY_GUN : 'pistol'; if (pick !== b.wpn) botSelect(b, pick); return; }
   const left = id => { if (!b.inv.includes(id)) return 0; if (id === b.wpn) return b.ammo + b.reserve; return b.ammoBy[id].mag + b.ammoBy[id].res; };
-  const pref = dist < 8 ? ['shotgun', 'uzi', 'carbine', 'rifle', 'pistol'] : dist > 18 ? ['rifle', 'carbine', 'uzi', 'pistol', 'shotgun'] : ['carbine', 'uzi', 'rifle', 'shotgun', 'pistol'];
+  // The power weapons first, whenever it has them (2026-12-06; the Carbine came first in the middle distances before): the Battery Gun and the Izu up close, the Izu
+  // then the Master Rifle in between, the Rifle far off. The Carbine and the Pistol only once the others are empty
+  const pref = dist < 8 ? ['shotgun', 'uzi', 'rifle', 'carbine', 'pistol'] : dist > 18 ? ['rifle', 'uzi', 'carbine', 'shotgun', 'pistol'] : ['uzi', 'rifle', 'shotgun', 'carbine', 'pistol'];
   const pick = pref.find(id => left(id) > 0) || 'pistol';
   if (pick !== b.wpn) botSelect(b, pick);
 }
@@ -5799,7 +5879,7 @@ function dropWeapons(e) {
 // (they stayed till someone took them until 2026-11-24). age: how long it's been down (the host's count, in its snapshot, so a guest fades it at the same time)
 const BAGS = [], BAG_MAX = 60, BAG_STAY = 30, BAG_FADE = 3; let BAG_KEY = 0;
 function addBag(kind, n, pos, key, age) {
-  const g = RANGE.packMesh(kind); g.position.set(pos.x, pos.y + 0.01, pos.z); g.rotation.y = lieYaw(pos); scene.add(g); // (on the ground)
+  const g = RANGE.packMesh(kind); g.userData.kcT = KC ? KC.clock : 0; g.position.set(pos.x, pos.y + 0.01, pos.z); g.rotation.y = lieYaw(pos); scene.add(g); // (on the ground)
   const b = { key: key === undefined ? ++BAG_KEY : key, kind, n, pos: pos.clone(), mesh: g, age: age || 0 }; BAGS.push(b); return b;
 }
 function removeBag(i) { const b = BAGS[i]; scene.remove(b.mesh); if (b.mats) b.mats.forEach(m => m.dispose()); BAGS.splice(i, 1); }
@@ -5931,12 +6011,13 @@ function botShoot(b, t, dist) {
   const tMoving = Math.hypot(t.vel.x, t.vel.z) > 3, start = botMuzzle(b, w);
   muzzleFx(b.wpn, start, seen.p.clone().sub(start).normalize(), false, b.id);
   sfx(w.sound, vol(b.pos) * 0.55); netFx({ t: 'sf', k: w.sound, p: arr(b.pos), r: 60, g: 0.55 });
+  const sd = seen.p.clone().sub(start), sl = sd.length(), blocked = sl > 0.01 && !!VEH.armorRay(start, sd.divideScalar(sl), sl); // (its gun's way to them goes into a vehicle's body: it can't hit them)
   let total = 0, head = false; const marks = [], tv = VEH.carrying(t.id), vd = new Map(); // tv: the vehicle the target's in (a miss that hits it, and half the misses aimed at it, hurt it)
   const vHit = v => vd.set(v, (vd.get(v) || 0) + w.dmg * falloffAt(w, dist));
   for (let i = 0; i < (w.pellets || 1); i++) {
     const base = w.pellets ? 0.75 - dist * 0.05 : 0.55 - dist * (0.011 + (w.rangeSpread ? 0.006 : 0));
     const acc = Math.max(0.03, Math.min(0.75, (base - (tMoving ? 0.12 : 0) - (t.h < STAND_H ? 0.08 : 0)) * D.acc * (w.botAcc || 1) * (seen.part ? 0.5 : 1) * (b.h < STAND_H ? 1.25 : 1))); // (crouched: steadier, 2026-11-26) // only a head showing: a smaller target
-    const hit = Math.random() < acc, hd = hit && !seen.part && Math.random() < (w.pellets ? 0.05 : 0.1);
+    const hit = Math.random() < acc && !blocked, hd = hit && !seen.part && Math.random() < (w.pellets ? 0.05 : 0.1);
     let aim = seen.part ? seen.p.clone() : new V3(t.pos.x, t.pos.y + (hd ? t.h - 0.1 : t.h * 0.65), t.pos.z);
     if (!hit) aim = botMiss(start, tv && Math.random() < 0.5 ? new V3(tv.pos.x + (Math.random() - 0.5) * 1.2, tv.pos.y + (tv.kind === 'motorcycle' ? 0.6 : 1.4) + (Math.random() - 0.5) * 0.8, tv.pos.z + (Math.random() - 0.5) * 1.2)
       : aim.add(new V3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.6)), marks, vHit);
@@ -6573,15 +6654,71 @@ function findCover(b, t) {
 // as it has free seats; each runs to it (updateBot: ai.boardV) and gets in once beside it and it's going slowly (under 4 m/s), into the front passenger's seat or
 // the back. Aboard, a bot sits in its seat (the vehicle shows it there: VEH.after), shoots at whoever it can see, and stays till its driver gets out or dies (or
 // the vehicle is wrecked), then gets out beside its seat. Host only (bots run there; the seats go to everyone in the vehicles' snapshot)
-function rideDriver(v) { if (!v || v.dead || !v.owner) return null; const d = ents.find(e => e.id === v.owner); return d && !d.bot && d.alive ? d : null; }
+function rideDriver(v) { if (!v || v.dead || !v.owner) return null; const d = ents.find(e => e.id === v.owner); return d && (!d.bot || v.botDrv) && d.alive ? d : null; } // (or a bot driving someone round: botDrive)
 function leaveSeat(b) {
   const ai = b.ai, v = ai.seatV; if (!v) return;
   if (v.occ[ai.seatK] === b.id) v.occ[ai.seatK] = null;
   if (b.alive) { b.pos.copy(VEH.exitSpot(v, ai.seatK)); b.vel.set(0, 0, 0); }
   b.mesh.rotation.set(0, b.yaw, 0); ai.seatV = null; ai.hpath = null; ai.path = null;
 }
+// Driving (2026-12-06): someone riding in the jeep with nobody at the wheel draws the nearest bot within DRIVE_R (on their side, on a team level) that isn't
+// riding or holding a post, which runs to it, gets in the driver's seat and takes them round the ring road (vehicles.js botInput) till nobody's riding any more,
+// then gets out beside the driver's door and gets on with its life. Host only, like the rest of the bots
+// Bots taking vehicles they come across for an assault on the fort: GRAB_P of the time when one comes within GRAB_R of an empty jeep or motorcycle (each one
+// weighed once a GRAB_AGAIN seconds), unless its side holds the fort, or it's in there; it waits GATHER seconds at the least for its side's bots to climb in
+const DRIVE_R = 40, DRIVE_WAIT = 20, GRAB_P = 0.15, GRAB_R = 25, GRAB_AGAIN = 60, GATHER = 4;
+function leaveWheel(b) {
+  const ai = b.ai, v = ai.driveV; if (!v) return;
+  if (v.claim === b.id) v.claim = null;
+  if (v.owner === b.id) { VEH.botOut(v, b); if (b.alive) { b.pos.copy(VEH.exitSpot(v, 0)); b.vel.set(0, 0, 0); } b.mesh.rotation.set(0, b.yaw, 0); }
+  if (ai.boardV === v) ai.boardV = null;
+  ai.driveV = null; ai.hpath = null; ai.path = null;
+}
+function botDrive(b, dt) {
+  const ai = b.ai, v = ai.driveV;
+  if (v) {
+    if (!VEH.list.includes(v) || !VEH.wantsDriver(v, b)) { leaveWheel(b); return false; }
+    if (v.owner === b.id) { // at the wheel: sits there, eyes on the road
+      // Before it sets off it waits a moment for its side's bots nearby to climb in (botRide sends them), and while any are still on their way, till the seats are
+      // full (or DRIVE_WAIT seconds, so nobody sits there for ever)
+      const D = v.botDrv; if (D) { D.held = (performance.now() - (D.t0 || (D.t0 = performance.now()))) / 1000; D.hold = !D.go && D.held < DRIVE_WAIT && VEH.freeSeat(v) > 0 && (D.held < (D.assault ? GATHER : 1.5) || bots.some(o => o.alive && o.ai && o.ai.boardV === v)); if (!D.hold && D.held > 0.2) D.go = true; }
+      if (D && D.done) { // at the fort: everyone out, to fight (the people riding along stay, and it won't come back for them till they've got out)
+        for (const o of bots) if (o.ai && o.ai.seatV === v) leaveSeat(o);
+        VEH.dropOff(v); leaveWheel(b); return false;
+      }
+      const p = VEH.seatAt(v, 0); b.pos.set(p.x, p.y - 0.5, p.z); b.vel.copy(v.vel); b.onGround = true; b.h = STAND_H; ai.crouchHold = 0; ai.boardV = null;
+      b.yaw = VEH.seatFace(v, 0); b.pitch = 0; crouchHit(b); updateNameTag(b);
+      return true;
+    }
+    ai.boardV = v; // (running to it: updateBot takes it there)
+    if (Math.hypot(v.pos.x - b.pos.x, v.pos.z - b.pos.z) < 3.4 && Math.abs(v.pos.y - b.pos.y) < 2.5) { VEH.botIn(v, b); ai.boardV = null; ai.hpath = null; ai.cov = null; return true; }
+    return false;
+  }
+  if (ai.seatV || ai.post || ai.boardV || (ai.driveT = (ai.driveT || 0) - dt) > 0) return false;
+  ai.driveT = 0.5;
+  for (const w of VEH.list || []) {
+    if (!VEH.wantsDriver(w) || bots.some(o => o.ai && o.ai.driveV === w)) continue;
+    const who = w.occ.map(id => ents.find(e => e.id === id)).filter(e => e && !e.bot);
+    if (teamsOn() && !who.some(e => sameTeam(b, e))) continue;
+    const d = Math.hypot(w.pos.x - b.pos.x, w.pos.z - b.pos.z); if (d > DRIVE_R) continue;
+    // the nearest of the bots that could go
+    if (bots.some(o => o !== b && o.alive && o.ai && !o.ai.seatV && !o.ai.post && !o.ai.driveV && !o.ai.boardV && (!teamsOn() || o.team === b.team) && Math.hypot(w.pos.x - o.pos.x, w.pos.z - o.pos.z) < d)) continue;
+    ai.driveV = w; ai.boardV = w; ai.hpath = null; ai.repathT = 0; return false;
+  }
+  if (inFortZone(b.pos) || teamHolds(b.team)) return false;
+  const now = performance.now() / 1000, seen = ai.vehSeen || (ai.vehSeen = {});
+  for (const w of VEH.list || []) {
+    if (w.dead || w.owner || w.claim || w.occ.some(Boolean) || !(w.key === 'jeep' || w.kind === 'motorcycle') || inFortZone(w.pos)) continue;
+    if (Math.hypot(w.pos.x - b.pos.x, w.pos.z - b.pos.z) > GRAB_R || Math.abs(w.pos.y - b.pos.y) > 4 || now - (seen[w.i] || -1e9) < GRAB_AGAIN) continue;
+    seen[w.i] = now;
+    if (Math.random() >= GRAB_P || !VEH.canAssault()) continue;
+    w.claim = b.id; ai.driveV = w; ai.boardV = w; ai.hpath = null; ai.repathT = 0; return false;
+  }
+  return false;
+}
 function botRide(b, dt) {
   const ai = b.ai;
+  if (ai.driveV) return false; // (on its way to drive, or driving: botDrive)
   if (ai.seatV) {
     const v = ai.seatV, d = rideDriver(v);
     if (!d || d.id !== ai.rideWith || v.occ[ai.seatK] !== b.id) { leaveSeat(b); return false; }
@@ -6777,6 +6914,7 @@ function defendMove(b, post, wish, dt, t, style) {
   } else { // at it: hold, looking out
     ai.hpath = null;
     if (!t) { b.yaw = turn(b.yaw, postFace(post, b.team), 3 * dt); b.pitch += (-0.12 - b.pitch) * Math.min(1, dt * 3); }
+    if (post.kind === 'bridge' || post.kind === 'gate') ai.standT = 0.3; // (the walkway over the gate, 'gate' post too: it stands up there, to shoot and to reload, 2026-12-06)
     if (b.reloading > 0) ai.crouchHold = 0.4; // (down behind the sill to reload)
     // Crouched to shoot, steadier (botShoot), whenever it can still see them from down there; checked a few times a second (standing up to look when it can't)
     if (t && b.reloading <= 0) {
@@ -6848,7 +6986,7 @@ const atLadderTop = b => (LV && LV.ladders || []).some(l => b.pos.y > l.box[5] -
 const huntClose = (b, a) => !b.pass && b.climb === undefined && !ladderAt(b.pos) && !atLadderTop(b) && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < REV_CLOSE && Math.abs(a.pos.y - b.pos.y) < 2 && !!seenAt(b, a);
 function updateBot(b, dt) {
   if (!b.alive) {
-    if (b.ai.seatV) leaveSeat(b); b.ai.boardV = null; if (b.ai.post) { if (b.ai.post.by === b) b.ai.post.by = null; b.ai.post = null; }
+    if (b.ai.seatV) leaveSeat(b); if (b.ai.driveV) leaveWheel(b); b.ai.boardV = null; if (b.ai.post) { if (b.ai.post.by === b) b.ai.post.by = null; b.ai.post = null; }
     b.respawnT -= dt; if (b.respawnT <= 0) respawn(b);
     return;
   }
@@ -6869,7 +7007,7 @@ function updateBot(b, dt) {
     if (t) { ai.lastSeen = t.pos.clone(); ai.lastSeenT = 9; ai.path = null; ai.flank = null; }
   }
   if (ai.target && !ai.target.alive) { ai.target = null; ai.lastSeenT = 0; ai.searchN = 0; }
-  if (botRide(b, dt)) return; // riding along in a teammate's vehicle: that's all it does
+  if (botDrive(b, dt) || botRide(b, dt)) return; // driving someone round, or riding along in a teammate's vehicle: that's all it does
   const fwd = new V3(Math.sin(b.yaw), 0, Math.cos(b.yaw)), right = new V3(Math.cos(b.yaw), 0, -Math.sin(b.yaw));
   const wish = new V3(); let speed = 4.2;
   const t = ai.target;
@@ -6981,8 +7119,8 @@ function updateBot(b, dt) {
   }
   // Crouch holds briefly after the reason for it goes away (losing sight of a target, say) so a cover bot doesn't
   // pop up and down every frame; stands back up only when there's headroom to
-  ai.crouchHold -= dt;
-  if (ai.crouchHold > 0) b.h = CROUCH_H;
+  ai.crouchHold -= dt; ai.standT = (ai.standT || 0) - dt;
+  if (ai.crouchHold > 0 && !(ai.standT > 0)) b.h = CROUCH_H;
   else if (b.h < STAND_H && !blockedAt(b.pos.x, b.pos.y, b.pos.z, STAND_H)) b.h = STAND_H;
   if (FN.comp && b.onGround && !ai.target && (ai.islandT = (ai.islandT || 0) + dt) > 1) { // cut off from the rest of the walking map for a few seconds: back onto it, at the nearest node that joins up
     ai.islandT = 0; const k = fortNode(b.pos, false);
@@ -7072,9 +7210,9 @@ function setGfx(lv) {
 $('sgfx').value = GFX.lv; $('ogfx').textContent = GFX_NAMES[GFX.lv - 1];
 $('sgfx').oninput = e => setGfx(+e.target.value);
 $('sthird').checked = !!CTL.third; $('sthird').onchange = e => { CTL.third = e.target.checked; saveCtl(); }; // View: first or third person
-// Hints: a short prompt the moment it matters, shown a few times per browser and then never again
+// Hints: a short prompt the moment it matters, shown once per browser and then never again (a few times, before 2026-12-07)
 const HINTS = (() => { try { return JSON.parse(localStorage.getItem('tse.hints') || '{}'); } catch (e) { return {}; } })(), hintSeen = new Set();
-function hint(key, text, d = 3.5, times = 3) {
+function hint(key, text, d = 3.5, times = 1) {
   if (hintSeen.has(key) || (HINTS[key] || 0) >= times) return;
   hintSeen.add(key); HINTS[key] = (HINTS[key] || 0) + 1; note(text, d);
   try { localStorage.setItem('tse.hints', JSON.stringify(HINTS)); } catch (e) {}
@@ -7183,10 +7321,12 @@ function playHints(dt) {
 const _fpvDir = new V3();
 function updateCamera(dt) {
   punch *= Math.exp(-10 * dt);
-  const ads = (mouseRight || tAim) && P.alive && P.reloading <= 0 && knifeT <= 0 && throwT <= 0 && !ART.on;
+  // A passenger looking out from their seat always has their sights up (2026-12-06; held low at the chest, the gun went through the door and the dash)
+  const seatAds = !!VEH.riding && !VEH.noGuns;
+  const ads = (mouseRight || tAim || seatAds) && P.alive && P.reloading <= 0 && knifeT <= 0 && throwT <= 0 && !ART.on;
   adsK += ((ads ? 1 : 0) - adsK) * Math.min(1, dt * 12);
   zoomK = adsK; // every gun brings its sights up to the eye...
-  const fovK = RANGE.on && !RANGE.zooms() ? 0 : adsK; // ...but in the new weapon system only the Carbine and the Rifle zoom the view
+  const fovK = seatAds || (RANGE.on && !RANGE.zooms()) ? 0 : adsK; // ...but in the new weapon system only the Carbine and the Rifle zoom the view (and never a passenger's, sights up in their seat)
   camera.fov = 75 - (75 - WP().fov) * fovK; vmCam.fov = 60 - 10 * fovK;
   camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix();
   P.eyeCur += ((P.h < STAND_H ? 1.05 : 1.6) - P.eyeCur) * Math.min(1, dt * 12);
@@ -7195,7 +7335,6 @@ function updateCamera(dt) {
     P.viewY = target < P.viewY ? target : P.viewY + (target - P.viewY) * Math.min(1, dt * 16);
   } else P.viewY = Math.max(P.pos.y + 0.4, P.viewY - dt * 3);
   camera.position.set(P.pos.x, P.viewY, P.pos.z);
-  leanOut(dt);
   shake *= Math.exp(-9 * dt);
   const sx = shake > 1e-4 ? (Math.random() - 0.5) * shake : 0, sy = shake > 1e-4 ? (Math.random() - 0.5) * shake : 0;
   camera.rotation.set(P.pitch + punch + sx, P.yaw + sy, sy * 0.5);
@@ -7220,28 +7359,6 @@ function updateCamera(dt) {
   }
   camera.updateMatrixWorld();
   VEH.camera(dt);
-}
-
-// Lean out: pressed up against a parapet or window sill (something solid ahead at waist height, clear air at eye height)
-// and looking down, your head goes out over it, so you can see and shoot the foot of the wall. Shots leave from the head.
-// Once you're out, the lean holds its direction while you look left, right or up to level; backing away from the wall
-// (or walking off the end of it) brings you back in.
-let leanK = 0, leanDir = null;
-const LEAN = { reach: 1.0, waist: 0.8, near: 0.9, look: -0.2, hold: 0.25, back: 0.35 };
-function leanOut(dt) {
-  let want = 0;
-  const e = camera.position, ok = (fx, fz, near) => tgRay(P.pos.x, P.pos.y + LEAN.waist, P.pos.z, fx, 0, fz, near) < near && tgRay(e.x, e.y, e.z, fx, 0, fz, LEAN.reach + 0.3) >= LEAN.reach + 0.3;
-  if (TG && P.alive) {
-    if (leanDir && P.pitch < LEAN.hold && ok(leanDir.x, leanDir.z, LEAN.near + LEAN.back)) want = LEAN.reach; // still hanging over
-    else {
-      leanDir = null;
-      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
-      if (P.pitch < LEAN.look && ok(fx, fz, LEAN.near)) { want = LEAN.reach * Math.min(1, (LEAN.look - P.pitch) / 0.3); if (want > LEAN.reach * 0.6) leanDir = { x: fx, z: fz }; }
-    }
-  } else leanDir = null;
-  leanK += (want - leanK) * Math.min(1, dt * 8);
-  const dx = leanDir ? leanDir.x : -Math.sin(P.yaw), dz = leanDir ? leanDir.z : -Math.cos(P.yaw);
-  if (leanK > 0.01) { camera.position.x += dx * leanK; camera.position.z += dz * leanK; camera.position.y -= leanK * 0.15; }
 }
 
 // ---------- Viewmodel ----------
@@ -7296,8 +7413,8 @@ function updateVM(dt) {
   knifeT -= dt; throwT -= dt; updateNadeVM();
   const kp = knifeT > 0 ? 1 - knifeT / 0.6 : 0;
   const ks = Math.max(0, Math.min(1, (kp - 0.2) / 0.6));
-  const inVeh = !!VEH.riding; // hands are on the wheel or the bench: no gun on screen
-  vm.visible = P.alive && !inVeh;
+  const inVeh = !!VEH.riding; // hands are on the wheel: no gun on screen (a passenger in their seat's view has theirs up, aiming: updateCamera)
+  vm.visible = P.alive && (!inVeh || !VEH.noGuns);
   knifeVM.visible = P.alive && !inVeh && kp > 0.15 && kp < 0.85;
   if (knifeVM.visible) {
     // Blade points away from the player and sweeps right to left in a forward arc
@@ -7362,7 +7479,7 @@ function updateHUD(dt) {
   if (lowK !== lowTo) {
     const step = dt * (lowTo > lowK ? 3 : 1.2);
     lowK = Math.abs(lowTo - lowK) <= step ? lowTo : lowK + Math.sign(lowTo - lowK) * step;
-    renderer.domElement.style.filter = lowK > 0 ? `saturate(${(1 - lowK).toFixed(3)})` : '';
+    renderer.domElement.style.filter = lowK > 0 ? `brightness(1.25) saturate(${(1 - lowK).toFixed(3)})` : '';
     $('low').style.opacity = lowK * 0.85;
   }
   const bd = $('board');
@@ -7408,13 +7525,15 @@ let BOT_LEVEL = 0; // off by default (the difficulty menu still starts at Medium
 const BOT_FILL = 12, TEAM_BOTS = 5, BOT_RESPAWN = 20; // (TEAM_BOTS: players a side in a team battle, bots filling the places people don't; 6 till 2026-11-26)
 // (BOT_RESPAWN: seconds a bot waits after dying before it's back; people wait 3. 3 for bots too until 2026-11-25, then 10)
 const botKind = () => (GAME_TEAMS ? 'teams' : 'ffa') + (BOT_LEVEL ? '+bots' : '');
+// (BOT_EXTRA: bots the add_bot / remove_bot cheat codes put in or took out, by side: '' without teams. On top of the Host Options' bots, or with them off)
+const BOT_EXTRA = {};
 function botPlan() {
   const mode = LEVEL_DEFS[selLevel] ? LEVEL_DEFS[selLevel]().mode : MODE;
-  if (!BOT_LEVEL || mode === 'drive' || mode === 'range') return [];
+  if (mode === 'drive' || mode === 'range') return [];
   const humans = ents.filter(e => !e.bot && !e.isReplica);
-  if (!GAME_TEAMS) return Array(Math.max(0, BOT_FILL - humans.length)).fill(undefined);
   const side = t => Math.max(0, TEAM_BOTS - humans.filter(e => (e === P ? myTeam : e.team) === t).length);
-  return [...Array(side('midas')).fill('midas'), ...Array(side('pirates')).fill('pirates')];
+  const base = !BOT_LEVEL ? {} : !GAME_TEAMS ? { '': Math.max(0, BOT_FILL - humans.length) } : { midas: side('midas'), pirates: side('pirates') };
+  return (GAME_TEAMS ? ['midas', 'pirates'] : ['']).flatMap(k => Array(Math.max(0, (base[k] || 0) + (BOT_EXTRA[k] || 0))).fill(k || undefined));
 }
 function setPlaying(on) {
   if (on) applySettings();
@@ -8480,7 +8599,7 @@ function updateRemotes(dt) {
     r.pos.lerp(r.target, Math.min(1, dt * 14));
     r.mesh.position.copy(r.pos); r.mesh.rotation.set(0, smoothYaw(r, dt), 0); // (upright: a vehicle seat tilts the body with the vehicle)
     r.onGround = Math.abs(r.vel.y) < 1;
-    animRig(r.rig, dt, Math.hypot(r.vel.x, r.vel.z), r.h < STAND_H, r.pitch); crouchHit(r); stepSound(r, dt);
+    if (!VEH.rides(r.id)) animRig(r.rig, dt, Math.hypot(r.vel.x, r.vel.z), r.h < STAND_H, r.pitch); crouchHit(r); stepSound(r, dt); // (sitting in a vehicle: it poses them, VEH.after)
     updateNameTag(r);
   }
 }
@@ -8589,7 +8708,8 @@ function onHostMsg(m) {
     case 'spawn': NET.spawnSeq = m.n; guestSpawn(v3(m.p), m.y); break;
     case 'died':
       P.alive = false; P.health = 0; sDeath();
-      $('msg').textContent = m.self ? (m.w === 'fall' ? 'You fell out of the map' : 'You blew yourself up') : `Killed by ${m.by}`;
+      $('msg').textContent = m.self ? (m.w === 'fall' ? 'You fell to your death' : 'You blew yourself up') : `Killed by ${m.by}`;
+      kcDied(m.self ? null : ents.find(o => o.name === m.by && o !== P) || { name: m.by });
       setMonitor(false);
       break;
     case 'hurt': hurtFx(Math.min(100, +m.a || 20)); break;
@@ -8663,7 +8783,7 @@ function updateReplicas(dt, now) {
     r.pos.lerp(r.target, Math.min(1, dt * 14));
     r.mesh.position.copy(r.pos); r.mesh.rotation.set(0, smoothYaw(r, dt), 0); // (upright: a vehicle seat tilts the body with the vehicle)
     r.onGround = Math.abs(r.vel.y) < 1;
-    animRig(r.rig, dt, Math.hypot(r.vel.x, r.vel.z), r.h < STAND_H, r.pitch); crouchHit(r); stepSound(r, dt);
+    if (!VEH.rides(r.id)) animRig(r.rig, dt, Math.hypot(r.vel.x, r.vel.z), r.h < STAND_H, r.pitch); crouchHit(r); stepSound(r, dt); // (sitting in a vehicle: it poses them, VEH.after)
     updateNameTag(r);
   }
 }
@@ -8955,6 +9075,232 @@ loadModels().then(() => ensureLevel(selLevel)).then(() => {
   GAME_STARTUP.fail('Game assets could not load. Check your connection and reload.');
 });
 let last = performance.now();
+// ---------- Kill cam ----------
+// The last few seconds are kept (KC.hz samples a second, KC.keep seconds): every character's rig (where it stood, its bones, the gun
+// in its hand), every vehicle, and every tracer. A moment after you die, they're played back from a camera behind your shoulder,
+// turning slowly round, with the one who killed you in view, slowed down round the shot; then you respawn (Space or a click skips it).
+// Your own body in first person is posed for the camera, not for anyone else to see: for those samples it is walked again from
+// how fast you moved, crouched and looked (animRig), as everyone else sees you.
+var KC = { hz: 30, keep: 5.5, before: 3, after: 0.8, wait: 0.9, slowA: 0.45, slowB: 0.3, rate: 0.4, dist: 3.4, up: 0.9, look: 0.25,
+  on: false, due: false, clock: 0, acc: 0, n: 0, head: 0, slotT: null, tracks: new Map(), ev: [], fx: [], saved: [], cam: null, pl: [], bm: [], noPuff: false, replay: false };
+KC.n = Math.ceil(KC.keep * KC.hz) + 2; KC.slotT = new Float64Array(KC.n).fill(-1e9);
+KC.len = (KC.before - KC.slowA) + (KC.slowA + KC.slowB) / KC.rate + (KC.after - KC.slowB); // seconds the replay takes
+const KC_RESPAWN = KC.wait + KC.len + 0.2; // how long a player killed waits to respawn (3 s before the kill cam)
+const _kq = new THREE.Quaternion(), _kq2 = new THREE.Quaternion(), _kp = new V3(), _kp2 = new V3(), _ks = new V3(), _ks2 = new V3(), _km = new THREE.Matrix4(), _km2 = new THREE.Matrix4();
+function kcPlace(o) { // in the scene, and everything it hangs from shown?
+  let vis = true;
+  for (let p = o; p; p = p.parent) { if (p === scene) return vis ? 1 : 0; if (!p.visible) vis = false; }
+  return -1; // not in the scene at all
+}
+function kcTrack(key, kind, nodes) {
+  let t = KC.tracks.get(key); if (t) return t;
+  const st = 10 + nodes.length * 7 + 4 + 16;
+  t = { key, kind, nodes, st, buf: new Float32Array(KC.n * st), vis: new Uint8Array(KC.n), gun: new Array(KC.n), last: KC.clock };
+  KC.tracks.set(key, t); return t;
+}
+function kcWrite(t, s, o, vis, extra) {
+  t.vis[s] = vis; t.last = KC.clock; if (!vis) return;
+  const b = t.buf, i = s * t.st;
+  o.updateMatrixWorld(); o.matrixWorld.decompose(_kp, _kq, _ks);
+  b[i] = _kp.x; b[i + 1] = _kp.y; b[i + 2] = _kp.z; b[i + 3] = _kq.x; b[i + 4] = _kq.y; b[i + 5] = _kq.z; b[i + 6] = _kq.w; b[i + 7] = _ks.x; b[i + 8] = _ks.y; b[i + 9] = _ks.z;
+  let j = i + 10;
+  if (!(vis & 4)) for (const n of t.nodes) { b[j] = n.position.x; b[j + 1] = n.position.y; b[j + 2] = n.position.z; b[j + 3] = n.quaternion.x; b[j + 4] = n.quaternion.y; b[j + 5] = n.quaternion.z; b[j + 6] = n.quaternion.w; j += 7; }
+  else j += t.nodes.length * 7;
+  if (extra) { b[j] = extra[0]; b[j + 1] = extra[1]; b[j + 2] = extra[2]; b[j + 3] = extra[3]; }
+  j += 4;
+  const g = t.kind === 'rig' ? t.key.gunVis : null; t.gun[s] = g && g.parent ? g : null;
+  if (t.gun[s]) { b.set(g.matrix.elements, j); if (!g.visible) t.gun[s] = null; }
+}
+// One sample of everything, at the end of the frame (the world as it was just drawn)
+function kcRecord(dt) {
+  if (KC.on || !P.rig) return;
+  KC.clock += dt; KC.acc += dt; if (KC.acc < 1 / KC.hz) return; KC.acc %= 1 / KC.hz;
+  const s = KC.head = (KC.head + 1) % KC.n; KC.slotT[s] = KC.clock;
+  const seen = new Set();
+  for (const r of KC_RIGS) {
+    const at = r.viewHid ? 1 : kcPlace(r.wrap); if (at < 0) { const t = KC.tracks.get(r); if (r.kcSeen && (!t || KC.clock - t.last > KC.keep)) { KC_RIGS.delete(r); KC.tracks.delete(r); } continue; }
+    r.kcSeen = true;
+    const t = kcTrack(r, 'rig', r.kcNodes || (r.kcNodes = [r.root, ...(() => { const a = []; r.root.traverse(o => { if (o.isBone) a.push(o); }); return a; })()]));
+    const fp = r === P.rig && bodyK > 0.01 && !VEH.riding && P.alive; // posed for your own eyes: walked again on playback
+    const still = r.wrap.matrixAutoUpdate === false; // a corpse that's settled: its bones don't change any more
+    const lamp = r === P.rig && P.alive && RANGE.lightOn() && !VEH.riding; // (16: your flashlight on)
+    kcWrite(t, s, r.wrap, at ? 1 | (fp ? 2 : 0) | (still ? 4 : 0) | (lamp ? 16 : 0) : 0, r === P.rig ? [Math.hypot(P.vel.x, P.vel.z), P.h < STAND_H ? 1 : 0, P.pitch, 0] : null);
+    seen.add(t);
+  }
+  for (const v of VEH.list || []) {
+    if (!v.g) continue;
+    const t = kcTrack(v, 'veh', v.body ? [v.body] : []);
+    kcWrite(t, s, v.g, kcPlace(v.g) > 0 ? 1 | (v.dead ? 8 : 0) | (!v.dead && v.lightsOn ? 16 : 0) : 0, null); seen.add(t); // (8: wrecked by then; 16: its headlights on)
+  }
+  for (const t of KC.tracks.values()) if (!seen.has(t)) t.vis[s] = 0;
+  const old = KC.clock - KC.keep; while (KC.ev.length && KC.ev[0].t < old) KC.ev.shift();
+  while (KC.pl.length && KC.pl[0].t < old) KC.pl.shift(); while (KC.bm.length && KC.bm[0].t < old) KC.bm.shift(); // (smoke, flashes and explosions)
+}
+function kcEvent(a, b, c, w, l) { if (KC && !KC.on) KC.ev.push({ t: KC.clock, a: a.clone(), b: b.clone(), c, w, l }); }
+
+// You died: by killer (null: by your own hand, or a fall)
+function kcDied(killer) {
+  if (!P.rig || KC.on) return;
+  KC.due = true; KC.deathT = KC.clock; KC.killer = killer && killer !== P ? killer : null;
+  KC.deathPos = P.pos.clone(); KC.deathYaw = P.yaw + Math.PI;
+}
+function kcStart() {
+  KC.due = false;
+  if (matchOver || VIC.on || P.alive) return;
+  KC.on = true; KC.pt = KC.start = Math.max(KC.deathT - KC.before, KC.oldest()); KC.end = KC.deathT + KC.after; KC.evI = 0; KC.cam = null; KC.anim = { amp: 0, phase: 0, cr: 0, pt: 0 };
+  while (KC.evI < KC.ev.length && KC.ev[KC.evI].t < KC.pt) KC.evI++;
+  KC.plI = 0; while (KC.plI < KC.pl.length && KC.pl[KC.plI].t < KC.pt) KC.plI++;
+  KC.bmI = 0; while (KC.bmI < KC.bm.length && KC.bm[KC.bmI].t < KC.pt) KC.bmI++;
+  if (playerModelIdx >= 0) { // your body, to go down as everyone else does when the shot lands
+    const r = makeRig(playerModelIdx); KC_RIGS.delete(r);
+    r.wrap.rotation.order = 'YXZ'; r.wrap.position.copy(KC.deathPos); r.wrap.rotation.y = KC.deathYaw; r.wrap.visible = false; scene.add(r.wrap);
+    KC.corpse = { w: r.wrap, t: 0, r };
+  }
+  document.body.classList.add('kc');
+}
+KC.oldest = () => { let m = Infinity; for (const t of KC.slotT) if (t > -1e8) m = Math.min(m, t); return m; };
+function kcEnd() {
+  if (!KC.on && !KC.due) return;
+  KC.on = KC.due = false; document.body.classList.remove('kc');
+  if (KC.corpse) { scene.remove(KC.corpse.w); KC.corpse = null; }
+  for (const v of VEH.list || []) if (v.kcGhost) { scene.remove(v.kcGhost.g); v.kcGhost = null; }
+  for (const f of KC.fx) { scene.remove(f.o); fxPool.tracer.push(f.o.material); } KC.fx.length = 0;
+  for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; if (q.o.userData.kcR) { scene.remove(q.o); puffPool[q.o.material.userData.pool].push(q.o.material); puffs.splice(i, 1); } } // (the replay's smoke and flashes)
+}
+function kcSkip() {
+  if (!KC.on) return;
+  if (NET.role !== 'guest') P.respawnT = Math.min(P.respawnT, Math.max(0, 3 - (KC.clock - KC.deathT))); // (never back sooner than without the kill cam)
+  kcEnd();
+}
+// Each frame: wait out the moment after the death, then move the playback on (slowed round the shot)
+function kcTick(dt) {
+  if (P.alive) { kcEnd(); return; }
+  if (KC.due && KC.clock - KC.deathT >= KC.wait) kcStart();
+  if (!KC.on) return;
+  const near = KC.pt > KC.deathT - KC.slowA && KC.pt < KC.deathT + KC.slowB, rdt = dt * (near ? KC.rate : 1);
+  KC.rdt = rdt; KC.pt += rdt;
+  if (KC.pt >= KC.end) { kcSkip(); return; }
+  while (KC.evI < KC.ev.length && KC.ev[KC.evI].t <= KC.pt) { // the shots, as they were fired
+    const e = KC.ev[KC.evI++], d = e.b.clone().sub(e.a), len = d.length(); if (len < 0.01) continue;
+    const m = fxMesh('tracer'); m.material.color.set(e.c); m.material.opacity = 0.9; m.scale.set(e.w, len, e.w);
+    m.position.copy(e.a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(_kp.set(0, 1, 0), d.normalize()); m.visible = false;
+    scene.add(m); KC.fx.push({ o: m, life: e.l, max: e.l });
+  }
+  // Smoke, flashes and explosions, as they happened (2026-12-07: they'd burnt out before the replay got to them, a vehicle's death blast too)
+  KC.replay = true; // (what's made now is the replay's, not the live game's)
+  while (KC.bmI < KC.bm.length && KC.bm[KC.bmI].t <= KC.pt) { const b = KC.bm[KC.bmI++]; KC.noPuff = true; _boomFx(b.p, b.s); KC.noPuff = false; }
+  while (KC.plI < KC.pl.length && KC.pl[KC.plI].t <= KC.pt) { const q = KC.pl[KC.plI++]; _puff(q.tex, q.p, q.size, q.life, Object.assign({}, q.opts, { vel: q.opts.vel && q.opts.vel.clone() })); }
+  KC.replay = false;
+  for (let i = KC.fx.length - 1; i >= 0; i--) { const f = KC.fx[i]; f.life -= rdt; f.o.material.opacity = Math.max(0, f.life / f.max) * 0.9; if (f.life <= 0) { scene.remove(f.o); fxPool.tracer.push(f.o.material); KC.fx.splice(i, 1); } }
+  const c = KC.corpse; if (c && KC.pt >= KC.deathT) updateCorpses(rdt, [c]);
+}
+// The two samples either side of time pt, and how far between them
+function kcSpan(pt) {
+  let a = -1, b = -1, ta = -1e9, tb = 1e9;
+  for (let s = 0; s < KC.n; s++) { const t = KC.slotT[s]; if (t <= pt && t > ta) { ta = t; a = s; } else if (t > pt && t < tb) { tb = t; b = s; } }
+  if (a < 0) return [b, b, 0]; if (b < 0) return [a, a, 0];
+  return [a, b, (pt - ta) / (tb - ta)];
+}
+function kcSave(o) { KC.saved.push([o, o.visible, o.position.clone(), o.quaternion.clone(), o.scale.clone(), o.matrixAutoUpdate ? null : o.matrix.clone()]); }
+// Before the frame is drawn: everything as it was at playback time, and the camera behind you
+function kcApply() {
+  if (!KC.on) return;
+  const [a, b, f] = kcSpan(KC.pt), near = f < 0.5 ? a : b;
+  const vehs = [], rigs = [];
+  for (const t of KC.tracks.values()) (t.kind === 'veh' ? vehs : rigs).push(t);
+  for (const fxo of fx) if (!fxo.o.userData.kcR) { KC.saved.push([fxo.o, fxo.o.visible]); fxo.o.visible = false; } // (shots fired since: not in the replay; its own explosions are)
+  for (const fxo of KC.fx) fxo.o.visible = true;
+  for (const pf of puffs) if (!pf.o.userData.kcR && pf.o.visible) { KC.saved.push([pf.o, true]); pf.o.visible = false; } // (the smoke and flashes there now: the replay has its own, as they were)
+  for (const it of [...PICKUPS, ...BAGS]) { const m = it.mesh; if (m && m.userData.kcT > KC.pt && m.visible) { KC.saved.push([m, true]); m.visible = false; } } // (dropped since: not down yet)
+  const place = (t, o, nodes = t.nodes) => { // the object where it was, in its present parent (nodes: whose bones take the recorded ones)
+    kcSave(o);
+    const vis = t.vis[near]; o.visible = !!vis; if (!vis) return false;
+    for (let p = o.parent; p && p !== scene; p = p.parent) if (!p.visible) { KC.saved.push([p, false]); p.visible = true; }
+    const ia = (t.vis[a] ? a : near) * t.st, ib = (t.vis[b] ? b : near) * t.st, B = t.buf;
+    _kp.set(B[ia], B[ia + 1], B[ia + 2]).lerp(_kp2.set(B[ib], B[ib + 1], B[ib + 2]), f);
+    _kq.set(B[ia + 3], B[ia + 4], B[ia + 5], B[ia + 6]).slerp(_kq2.set(B[ib + 3], B[ib + 4], B[ib + 5], B[ib + 6]), f);
+    _ks.set(B[ia + 7], B[ia + 8], B[ia + 9]).lerp(_ks2.set(B[ib + 7], B[ib + 8], B[ib + 9]), f);
+    _km.compose(_kp, _kq, _ks);
+    if (o.parent && o.parent !== scene) { o.parent.updateMatrixWorld(true); _km.premultiply(_km2.copy(o.parent.matrixWorld).invert()); }
+    _km.decompose(o.position, o.quaternion, o.scale); if (!o.matrixAutoUpdate) o.matrix.copy(_km);
+    if (!(t.vis[near] & 4)) nodes.forEach((n, k) => { // the bones
+      kcSave(n); const j = 10 + k * 7, A = ia + j, Bb = ib + j;
+      n.position.set(B[A], B[A + 1], B[A + 2]).lerp(_kp2.set(B[Bb], B[Bb + 1], B[Bb + 2]), f);
+      n.quaternion.set(B[A + 3], B[A + 4], B[A + 5], B[A + 6]).slerp(_kq2.set(B[Bb + 3], B[Bb + 4], B[Bb + 5], B[Bb + 6]), f);
+      if (!n.matrixAutoUpdate) n.matrix.compose(n.position, n.quaternion, n.scale);
+    });
+    return true;
+  };
+  for (const t of vehs) {
+    const v = t.key;
+    if (v.dead && t.vis[near] && !(t.vis[near] & 8)) { // wrecked since: a whole copy of it where it was, the wreck and its blown-off parts out of sight
+      const gh = v.kcGhost || (v.kcGhost = VEH.intact(v)); if (!gh.g.parent) scene.add(gh.g);
+      KC.saved.push([v.g, v.g.visible]); v.g.visible = false;
+      for (const L of v.loose || []) { KC.saved.push([L.g, L.g.visible]); L.g.visible = false; }
+      place(t, gh.g, [gh.body]); gh.g.updateMatrixWorld(true);
+    } else { if (v.kcGhost) { KC.saved.push([v.kcGhost.g, v.kcGhost.g.visible]); v.kcGhost.g.visible = false; } place(t, v.g); v.g.updateMatrixWorld(true); }
+    VEH.kcLights(v, !!(t.vis[near] & 16), !!t.vis[near] && !(t.vis[near] & 8));
+  }
+  if (VEH.kcGlow) VEH.kcGlow(); // (a wreck's fire lights things only once it's burning in the replay)
+  KC.lamp = null;
+  for (const t of rigs) {
+    const r = t.key, shown = place(t, r.wrap);
+    if (r.gunVis) { kcSave(r.gunVis); r.gunVis.visible = false; }
+    if (!shown) continue;
+    const g = t.gun[near], gi = near * t.st + 10 + t.nodes.length * 7;
+    if (g && g.parent) { if (g !== r.gunVis) kcSave(g); g.visible = true; g.matrix.fromArray(t.buf, gi + 4); }
+    if (t.vis[near] & 2) { // your body as you saw it from inside: walked again, as everyone else sees it
+      const e = t.buf.subarray(gi, gi + 4), live = { amp: r.amp, phase: r.phase, cr: r.cr, pt: r.pt };
+      Object.assign(r, KC.anim);
+      if (r.wristRest) r.gunBone.quaternion.copy(r.wristRest);
+      animRig(r, KC.rdt || 1 / 60, e[0], e[1] > 0.5, e[2]);
+      KC.anim = { amp: r.amp, phase: r.phase, cr: r.cr, pt: r.pt }; Object.assign(r, live);
+      if (g && g.userData.base) g.matrix.copy(g.userData.base);
+    }
+    if (r === P.rig && t.vis[near] & 16) KC.lamp = { pitch: t.buf[gi + 2] }; // (your flashlight, as it was: flashBeam lights it)
+    if (r === P.rig) { // seen from outside, it's all there
+      if (r.gear) { KC.saved.push([r.gear, r.gear.visible]); r.gear.visible = true; }
+      for (const o of r.body || []) { KC.saved.push([o.material, o.material.colorWrite, 'cw', o.material.depthWrite]); o.material.colorWrite = o.material.depthWrite = true; }
+    }
+  }
+  if (KC.corpse) KC.corpse.w.visible = KC.pt >= KC.deathT;
+  // The camera (2026-12-06): starts close on your face and pulls back as it goes once round you (over your body, looking down at it, once you're down)
+  const vt = KC.tracks.get(P.rig), alive = vt && vt.vis[near] && KC.pt < KC.deathT;
+  const fwd = alive ? _ks.set(0, 0, 1).applyQuaternion(P.rig.wrap.getWorldQuaternion(_kq)).setY(0).normalize() : _ks.set(Math.sin(KC.deathYaw), 0, Math.cos(KC.deathYaw));
+  const head = kcHead(alive ? P.rig : KC.corpse && KC.corpse.r, alive ? null : KC.deathPos);
+  const prog = Math.max(0, Math.min(1, (KC.pt - KC.start) / (KC.end - KC.start))), e = prog * prog * (3 - 2 * prog), down = Math.max(0, Math.min(1, (KC.pt - KC.deathT) / 0.8));
+  const th = Math.atan2(fwd.x, fwd.z) + 2 * Math.PI * e, r = 1.2 + 3.6 * e; // (in front, once round, from 1.2 m out to 4.8)
+  const dir = new V3(Math.sin(th) * (1 - 0.4 * down), 0.1 + 0.35 * e + 0.6 * down, Math.cos(th) * (1 - 0.4 * down)).normalize(); // (down: over the body, looking down at it)
+  const o = head.clone().setY(head.y + 0.35); // (from a little over the head: lying down, it's at the ground)
+  const room = d => TG ? Math.min(r, Math.max(0.5, tgRay(o.x, o.y, o.z, d.x, d.y, d.z, r + 0.3) - 0.3)) : r; // (pulled in where a wall is in the way)
+  let len = room(dir);
+  if (len < r * 0.7) { const flat = new V3(dir.x, 0.25, dir.z).normalize(), l2 = room(flat); if (l2 > len) { dir.copy(flat); len = l2; } } // (leaves or a roof overhead: lower down instead)
+  KC.cam = o.clone().addScaledVector(dir, len);
+  const look = head;
+  camera.position.copy(KC.cam); camera.lookAt(look); camera.updateMatrixWorld();
+}
+// Where a rig's head is (its head bone, else 1.6 m over at)
+function kcHead(r, at) {
+  if (r) {
+    if (r.kcHead === undefined) { r.kcHead = null; r.root.traverse(o => { if (!r.kcHead && o.isBone && /head/i.test(o.name) && !/end|top/i.test(o.name)) r.kcHead = o; }); }
+    if (r.kcHead) { r.wrap.updateMatrixWorld(true); return r.kcHead.getWorldPosition(new V3()).add(_kp2.set(0, 0.1, 0).applyQuaternion(r.kcHead.getWorldQuaternion(_kq2))); } // (up the bone, from the neck to the middle of the face)
+    if (!at) at = r.wrap.getWorldPosition(new V3());
+  }
+  return at.clone().setY(at.y + 1.6);
+}
+// After the frame: everything back as the game left it
+function kcRestore() {
+  for (let i = KC.saved.length - 1; i >= 0; i--) {
+    const s = KC.saved[i], o = s[0];
+    if (s[2] === 'cw') { o.colorWrite = s[1]; o.depthWrite = s[3]; continue; }
+    o.visible = s[1]; if (s.length < 3) continue;
+    o.position.copy(s[2]); o.quaternion.copy(s[3]); o.scale.copy(s[4]); if (s[5]) o.matrix.copy(s[5]);
+  }
+  KC.saved.length = 0;
+}
+addEventListener('keydown', e => { if (KC.on && e.code === 'Space' && !e.repeat) kcSkip(); });
+addEventListener('mousedown', () => { if (KC.on) kcSkip(); });
+
 function loop(now) {
   requestAnimationFrame(loop);
   if (LITE) dynRes((now - last) / 1000);
@@ -9002,6 +9348,8 @@ function loop(now) {
   updateHUD(dt);
   updateChatbox();
   if (isTouch) touchTick(dt);
+  kcTick(dt); kcApply(); // (the kill cam: the world as it was, seen from behind you)
+  if (KC.on) LAMPS.after(dt); // (and its lamps again, from where everyone was then: your flashlight too)
   if (TG) { sun.position.copy(camera.position).addScaledVector(SUN_DIR, 60); sun.target.position.copy(camera.position); sun.target.updateMatrixWorld(); }
   updateSkyDiscs();
   const dk = inDarkCPU(camera.position) ? DARK_VM : 1; // and in the dark with you
@@ -9013,18 +9361,21 @@ function loop(now) {
   if (BULB.n.value) vmLight.color.add(_bulbCol.setRGB(1, 0.8, 0.5).multiplyScalar(Math.min(1.2, bulbAtCPU(camera.position)))); // (or in the bulbs' light)
   if (MUZ.n.value) vmLight.color.add(_bulbCol.setRGB(1, 0.78, 0.45).multiplyScalar(Math.min(3, muzAtCPU(camera.position) * 4))); // (and your own shots' flash)
   if (VIC.on) victoryHide();
+  if (VEH.mirrors) VEH.mirrors(); // (the jeep's side mirrors, from where everything is now)
   ps1Begin();
   renderer.clear();
   renderWorld();
+  kcRestore();
   renderer.clearDepth();
-  if (!bodyOn && !tpOn && !PREGAME && !VIC.on && $('title').style.display === 'none') renderer.render(vmScene, vmCam); // the gun in front of you is only for first person
+  if (!bodyOn && !tpOn && !PREGAME && !VIC.on && !KC.on && $('title').style.display === 'none') renderer.render(vmScene, vmCam); // the gun in front of you is only for first person
   ps1End();
+  kcRecord(dt);
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=76"></script>
-<script src="range.js?v=55"></script>
-<script src="art.js?v=13"></script>
+<script src="vehicles.js?v=127"></script>
+<script src="range.js?v=59"></script>
+<script src="art.js?v=14"></script>
 <script src="headlights.js?v=37"></script>
 </body>
 </html>

@@ -275,16 +275,40 @@
   }
   // The triangles of mesh m near p (p in the frame mat takes m to), handed over in that frame
   const _ea = new V3(), _eb = new V3(), _ec = new V3(), _en = new V3(), _e1 = new V3(), _e2 = new V3();
+  // A big mesh's triangles in a grid of TRI_CELL across (in its own x and z), each in every cell its bounding ball reaches: a dot looks only at the cells
+  // round it (2026-12-06: every tyre-mark dot went through all ~60k triangles of the island's trees, rocks and roads)
+  const TRI_CELL = 4, TRI_GRID_MIN = 256;
+  function gridOf(C) {
+    const S = C.S; let x0 = Infinity, z0 = Infinity;
+    for (let t = 0; t < C.n; t++) { x0 = Math.min(x0, S[t * 4] - S[t * 4 + 3]); z0 = Math.min(z0, S[t * 4 + 2] - S[t * 4 + 3]); }
+    const cells = new Map();
+    for (let t = 0; t < C.n; t++) {
+      const x = S[t * 4], z = S[t * 4 + 2], R = S[t * 4 + 3];
+      const ia = Math.floor((x - R - x0) / TRI_CELL), ib = Math.floor((x + R - x0) / TRI_CELL), ja = Math.floor((z - R - z0) / TRI_CELL), jb = Math.floor((z + R - z0) / TRI_CELL);
+      for (let i = ia; i <= ib; i++) for (let j = ja; j <= jb; j++) { const k = i * 65536 + j; let c = cells.get(k); if (!c) cells.set(k, (c = [])); c.push(t); }
+    }
+    return { x0, z0, cells, seen: new Uint32Array(C.n), q: 0 };
+  }
   function meshTris(m, mat, p, r, fn) {
     const C = trisOf(m.geometry), T = C.T, S = C.S, sc = mat.getMaxScaleOnAxis();
     _lp.copy(p).applyMatrix4(_inv.copy(mat).invert()); const rl = r / sc;
-    for (let t = 0; t < C.n; t++) {
-      const dx = S[t * 4] - _lp.x, dy = S[t * 4 + 1] - _lp.y, dz = S[t * 4 + 2] - _lp.z, R = S[t * 4 + 3] + rl;
-      if (dx * dx + dy * dy + dz * dz > R * R) continue;
-      _ea.fromArray(T, t * 9).applyMatrix4(mat); _eb.fromArray(T, t * 9 + 3).applyMatrix4(mat); _ec.fromArray(T, t * 9 + 6).applyMatrix4(mat);
-      _en.crossVectors(_e1.subVectors(_eb, _ea), _e2.subVectors(_ec, _ea)); const l = _en.length(); if (l < 1e-12) continue; _en.divideScalar(l);
-      fn(_ea, _eb, _ec, _en, t, C);
+    const G = C.n >= TRI_GRID_MIN ? C.grid || (C.grid = gridOf(C)) : null;
+    if (G) {
+      const q = ++G.q, ia = Math.floor((_lp.x - rl - G.x0) / TRI_CELL), ib = Math.floor((_lp.x + rl - G.x0) / TRI_CELL), ja = Math.floor((_lp.z - rl - G.z0) / TRI_CELL), jb = Math.floor((_lp.z + rl - G.z0) / TRI_CELL);
+      for (let i = ia; i <= ib; i++) for (let j = ja; j <= jb; j++) {
+        const c = G.cells.get(i * 65536 + j); if (!c) continue;
+        for (const t of c) { if (G.seen[t] === q) continue; G.seen[t] = q; triNear(T, S, t, rl, mat, fn, C); }
+      }
+      return;
     }
+    for (let t = 0; t < C.n; t++) triNear(T, S, t, rl, mat, fn, C);
+  }
+  function triNear(T, S, t, rl, mat, fn, C) {
+    const dx = S[t * 4] - _lp.x, dy = S[t * 4 + 1] - _lp.y, dz = S[t * 4 + 2] - _lp.z, R = S[t * 4 + 3] + rl;
+    if (dx * dx + dy * dy + dz * dz > R * R) return;
+    _ea.fromArray(T, t * 9).applyMatrix4(mat); _eb.fromArray(T, t * 9 + 3).applyMatrix4(mat); _ec.fromArray(T, t * 9 + 6).applyMatrix4(mat);
+    _en.crossVectors(_e1.subVectors(_eb, _ea), _e2.subVectors(_ec, _ea)); const l = _en.length(); if (l < 1e-12) return; _en.divideScalar(l);
+    fn(_ea, _eb, _ec, _en, t, C);
   }
   // A door or a vehicle part: its own triangles, in its own frame (a door: every mesh under the hinge)
   function sprayObject(L, A, p, n, r, rgba) {
