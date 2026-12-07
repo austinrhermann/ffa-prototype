@@ -1227,6 +1227,39 @@
     S.gn.gain.setTargetAtTime(0.055 + (gas ? 0.03 : 0), t, 0.08);
     S.ng.gain.setTargetAtTime(v.onGround ? Math.min(0.12, Math.max(0, (v.slip - 3) / 40)) : 0, t, 0.05);
   }
+  // Everyone else's (2026-12-07: only the one you're in made a sound, so bots' and other players' vehicles drove by silent): the same note, for the
+  // OTHERS.n nearest vehicles someone's driving within OTHERS.range, quieter with distance and panned to the side it's on. A fixed few voices, handed
+  // to whichever vehicles are nearest each frame
+  const OTHERS = { n: 3, range: 70, gain: 0.07 }, others = [], _sr = new V3();
+  function othersTick(dt) {
+    if (!AC || AC.state !== 'running') return;
+    if (!others.length) for (let k = 0; k < OTHERS.n; k++) {
+      const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), gn = AC.createGain(), n = AC.createBufferSource(), nf = AC.createBiquadFilter(), ng = AC.createGain();
+      o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 700; gn.gain.value = 0;
+      n.buffer = noiseBuf; n.loop = true; nf.type = 'bandpass'; nf.frequency.value = 1900; nf.Q.value = 4; ng.gain.value = 0;
+      const pn = AC.createStereoPanner ? AC.createStereoPanner() : null, out = pn || master; if (pn) pn.connect(master);
+      o.connect(f); o2.connect(f); f.connect(gn); gn.connect(out); n.connect(nf); nf.connect(ng); ng.connect(out); o.start(); o2.start(); n.start();
+      others.push({ o, o2, gn, ng, pn, v: null });
+    }
+    const mine = cur || ride, t = AC.currentTime;
+    const near = list.filter(v => v !== mine && !v.dead && (v.owner || v.botDrv) && v.pos.distanceTo(camera.position) < OTHERS.range)
+      .sort((a, b) => a.pos.distanceToSquared(camera.position) - b.pos.distanceToSquared(camera.position)).slice(0, OTHERS.n);
+    for (const V of others) if (V.v && !near.includes(V.v)) V.v = null; // (a voice keeps its vehicle while it's still among the nearest)
+    for (const v of near) if (!others.some(V => V.v === v)) { const V = others.find(W => !W.v); if (V) V.v = v; }
+    _sr.set(1, 0, 0).applyQuaternion(camera.quaternion);
+    for (const V of others) {
+      const v = V.v;
+      if (!v || !isFinite(v.speed)) { V.gn.gain.setTargetAtTime(0, t, 0.1); V.ng.gain.setTargetAtTime(0, t, 0.1); continue; }
+      const base = v.kind === 'motorcycle' ? [70, 150, 14] : v.p.mass > 2500 ? [38, 60, 9] : [55, 95, 12];
+      const sp = Math.abs(v.speed), gear = Math.min(5, Math.floor(sp / base[2])), frac = (sp - gear * base[2]) / base[2];
+      const acc = dt > 0 && v.sndSp !== undefined ? (sp - v.sndSp) / dt : 0; v.sndSp = sp; v.sndGas = (v.sndGas || 0) + ((acc > 1 ? 1 : 0) - (v.sndGas || 0)) * Math.min(1, dt * 6); // (on the gas: speeding up)
+      const fr = base[0] + (gear ? 0.35 : 0) * base[1] + frac * base[1] * 0.65 + v.sndGas * 6, k = vol(v.pos, OTHERS.range) * OTHERS.gain / 0.055;
+      V.o.frequency.setTargetAtTime(fr, t, 0.05); V.o2.frequency.setTargetAtTime(fr * 0.5, t, 0.05);
+      V.gn.gain.setTargetAtTime((0.055 + v.sndGas * 0.03) * k, t, 0.08);
+      V.ng.gain.setTargetAtTime(v.onGround !== false ? Math.min(0.12, Math.max(0, ((v.slip || 0) - 3) / 40)) * k : 0, t, 0.05);
+      if (V.pn) { const d = _c.copy(v.pos).sub(camera.position), l = d.length() || 1; V.pn.pan.setTargetAtTime(Math.max(-0.85, Math.min(0.85, d.dot(_sr) / l)), t, 0.05); }
+    }
+  }
   function thud(v, hit) { if (AC && hit > 4) sBoom(vol(v.pos, 60) * Math.min(0.5, hit / 40)); }
 
   // ---------------------------------------------------------------- getting in and out
@@ -2045,7 +2078,7 @@
       }
       const mine = cur || ride; // the engine plays for everyone aboard, whichever seat (and stops when you're let out, killed, or it's wrecked)
       if (mine !== S.want) { S.want = mine; if (mine) soundStart(mine); else soundStop(); }
-      soundTick();
+      soundTick(); othersTick(dt);
     },
     block: blockBody,
     armorRay,
