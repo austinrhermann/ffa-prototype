@@ -55,14 +55,15 @@
     wheelbase: 1.45, track: 0.3, wheelR: 0.33, spring: 2.4, damp: 0.5, travel: 0.8, lean: 1, gravity: 14, airPitch: 2.2, bounce: 0.3, steerRate: 7, downforce: 0 };
   const PRESETS = {
     // Austin's tuning (2026-11-22). It never goes faster than its top speed setting, downhill included (a fixed 42 mph until then).
+    // Top speeds (2026-12-06): the motorcycle's 35 mph (56.33 km/h; 80, 50 mph, before), and the jeep's cut by as much, to 38.73 km/h (24 mph; 55, 34 mph, before)
     // Its wheelbase and wheel size come from the Motorcycle model once that has loaded (setMotorcycleModel).
-    motorcycle: { kind: 'motorcycle', name: 'Motorcycle', color: 0xc9342b, p: { power: 13.5, top: 80, brake: 10, rev: 10, hand: 7, slide: 2.4, steer: 40, steerFall: 210, grip: 10, maxLat: 3.7, mass: 230, wheelbase: 1.5832, track: 0.3, wheelR: 0.3689, spring: 2.4, damp: 0.5, travel: 0.8, lean: 1, gravity: 14, airPitch: 2.2, bounce: 0.1, steerRate: 19, downforce: 0, hp: 281 } },
+    motorcycle: { kind: 'motorcycle', name: 'Motorcycle', color: 0xc9342b, p: { power: 13.5, top: 56.33, brake: 10, rev: 10, hand: 7, slide: 2.4, steer: 40, steerFall: 210, grip: 10, maxLat: 3.7, mass: 230, wheelbase: 1.5832, track: 0.3, wheelR: 0.3689, spring: 2.4, damp: 0.5, travel: 0.8, lean: 1, gravity: 14, airPitch: 2.2, bounce: 0.1, steerRate: 19, downforce: 0, hp: 281 } },
     // The truck (Austin's tuning, 2026-11-03, on James's jeep): two seats in front, six on benches in the back. Drawn from the Cargo Truck
     // model once it has loaded (setModel), which also sets its wheelbase, track and wheel size; until then built from boxes.
     // The Officer Jeep (2026-12-04): four seats, two in front and two behind, all facing forward, in a closed body with open windows. Its handling is
     // halfway between the Motorcycle's and the Truck's (each setting the middle of theirs, rounded). Drawn from Officer_Jeep (tools/build_jeep.py)
     // once it has loaded, like the truck; until then built from boxes.
-    jeep: { kind: 'truck', name: 'Jeep', color: 0x4a4440, p: { power: 10, top: 55, brake: 6, rev: 22, hand: 8, slide: 0.9, steer: 37, steerFall: 140, grip: 4, maxLat: 3.2, mass: 3530, wheelbase: 2.329, track: 1.565, wheelR: 0.456, spring: 2, damp: 0.55, travel: 0.65, lean: 0, gravity: 14, airPitch: 1.8, bounce: 0.1, steerRate: 7.5, downforce: 0, hp: 375 } }, // (Austin's tuning, 2026-12-05; health up a quarter, 2026-12-06)
+    jeep: { kind: 'truck', name: 'Jeep', color: 0x4a4440, p: { power: 10, top: 38.73, brake: 6, rev: 22, hand: 8, slide: 0.9, steer: 37, steerFall: 140, grip: 4, maxLat: 3.2, mass: 3530, wheelbase: 2.329, track: 1.565, wheelR: 0.456, spring: 2, damp: 0.55, travel: 0.65, lean: 0, gravity: 14, airPitch: 1.8, bounce: 0.1, steerRate: 7.5, downforce: 0, hp: 375 } }, // (Austin's tuning, 2026-12-05; health up a quarter, 2026-12-06)
     truck: { kind: 'truck', name: 'Truck', color: 0x5b6142, p: { power: 6.5, top: 55, brake: 2, rev: 40, hand: 9, slide: 4.3, steer: 34, steerFall: 65, grip: 3, maxLat: 2.75, mass: 4460, wheelbase: 3.0433, track: 1.9286, wheelR: 0.5704, spring: 1.6, damp: 0.6, travel: 0.5, lean: 0, gravity: 14, airPitch: 2.2, bounce: 0.25, steerRate: 9, downforce: 0, hp: 600 } },
   };
   const DEAD_LEAN = 1.32; // a wrecked motorcycle lies on its side
