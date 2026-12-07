@@ -4848,7 +4848,8 @@ function clearScorches() { scorches.length = 0; for (const o of scorchMeshes) { 
 function addScorch(p, r) { const s = [_r3(p.x), _r3(p.y + 0.15), _r3(p.z), r, Math.round(Math.random() * 628) / 100]; _addScorch(s); netFx({ t: 'sc', s }); }
 const validScorch = s => Array.isArray(s) && s.length === 5 && s.every(Number.isFinite) && s[3] > 0 && s[3] <= 4;
 function _boomFx(p, s = 4) {
-  const m = fxMesh('boom');
+  if (KC && !KC.on) KC.bm.push({ t: KC.clock, p: p.clone(), s }); // (kept for the kill cam, 2026-12-07)
+  const m = fxMesh('boom'); m.userData.kcR = !!(KC && KC.replay);
   m.position.copy(p); scene.add(m); fx.push({ o: m, life: 0.4, max: 0.4, grow: Math.min(s, 8), pool: 'boom' }); // (the flash ball no wider than 8.5 m: a vehicle's would swallow the camera)
   boomLight.position.copy(p); boomLight.intensity = 4; boomLight.distance = 18;
   if (s >= 10) { // a vehicle going up (2026-12-06): a fireball twice the bazooka's, the flash lighting everything 30 m round, flames thrown out and a tall column of smoke
@@ -4863,7 +4864,7 @@ function _boomFx(p, s = 4) {
       _puff(tex, p, 1.8 + Math.random() * 1.4, 3 + Math.random() * 2.5, { color: i % 3 ? 0x3e3a35 : 0x7d6e5e, grow: 4, vel: d, rise: 2, opacity: 0.75, spin: 1.5 });
     }
     boomLight.intensity = 10; boomLight.distance = 32;
-    const pd = P.pos.distanceTo(p); if (pd < 25) shake = Math.min(0.08, shake + 0.06 * (1 - pd / 25)); // (the ground shakes)
+    const pd = P.pos.distanceTo(p); if (pd < 25 && !KC.on) shake = Math.min(0.08, shake + 0.06 * (1 - pd / 25)); // (the ground shakes)
   } else if (s >= 6) { // a big one (the bazooka): a fireball, a column of dark smoke, a brighter flash
     const tex = GUN_FX.shotgun.smoke.tex;
     _puff(GUN_FX.shotgun.flash.tex, p, s * 1.3, 0.35, { flash: true, additive: true });
@@ -4920,9 +4921,11 @@ for (const [id, f] of Object.entries(GUN_FX)) { f.flash.tex = fxTexture(f.flash,
 const puffs = [], PUFF_MAX = 300;
 const puffPool = { add: [], norm: [] };
 function _puff(tex, p, size, life, opts) {
+  if (KC && KC.noPuff) return; // (an explosion played again in the kill cam: its puffs come from KC.pl)
+  if (KC && !KC.on) KC.pl.push({ t: KC.clock, tex, p: p.clone(), size, life, opts: Object.assign({}, opts, { vel: opts.vel && opts.vel.clone() }) }); // (kept for the kill cam, 2026-12-07)
   const kind = opts.additive ? 'add' : 'norm', m = puffPool[kind].pop() || new THREE.SpriteMaterial({ transparent: true, depthWrite: false, blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending });
   m.map = tex; m.color.set(opts.color === undefined ? 0xffffff : opts.color); m.opacity = 0; m.rotation = Math.random() * Math.PI * 2; m.userData.pool = kind;
-  const o = new THREE.Sprite(m); o.position.copy(p); o.scale.setScalar(size); o.userData.kcT = KC ? KC.clock : 0; scene.add(o);
+  const o = new THREE.Sprite(m); o.position.copy(p); o.scale.setScalar(size); o.userData.kcT = KC ? KC.clock : 0; o.userData.kcR = !!(KC && KC.replay); scene.add(o); // (kcR: one played again in the kill cam)
   puffs.push({ o, t: 0, life, size, grow: opts.grow || 0, vel: opts.vel || new V3(), rise: opts.rise || 0, peak: opts.opacity === undefined ? 1 : opts.opacity, spin: (Math.random() - 0.5) * (opts.spin || 0), flash: !!opts.flash });
   while (puffs.length > PUFF_MAX) { const q = puffs.shift(); scene.remove(q.o); puffPool[q.o.material.userData.pool].push(q.o.material); }
 }
@@ -4940,9 +4943,9 @@ function _muzzleFx(id, p, d, own) {
   }
 }
 function muzzleFx(id, p, d, own, shooter) { _muzzleFx(id, p, d, own); netFx({ t: 'mz', k: id, i: shooter, p: arr(p), d: [Math.round(d.x * 100) / 100, Math.round(d.y * 100) / 100, Math.round(d.z * 100) / 100] }); }
-function updatePuffs(dt) {
+function updatePuffs(dt0) {
   for (let i = puffs.length - 1; i >= 0; i--) {
-    const q = puffs[i]; q.t += dt;
+    const q = puffs[i], dt = q.o.userData.kcR ? KC.rdt || dt0 : dt0; q.t += dt; // (the kill cam's go at its pace, slowed round the shot)
     const k = q.t / q.life;
     if (k >= 1) { scene.remove(q.o); puffPool[q.o.material.userData.pool].push(q.o.material); puffs.splice(i, 1); continue; }
     if (q.flash) { q.o.material.opacity = 1 - k; q.o.scale.setScalar(q.size * (0.8 + 0.4 * k)); continue; }
@@ -9079,7 +9082,7 @@ let last = performance.now();
 // Your own body in first person is posed for the camera, not for anyone else to see: for those samples it is walked again from
 // how fast you moved, crouched and looked (animRig), as everyone else sees you.
 var KC = { hz: 30, keep: 5.5, before: 3, after: 0.8, wait: 0.9, slowA: 0.45, slowB: 0.3, rate: 0.4, dist: 3.4, up: 0.9, look: 0.25,
-  on: false, due: false, clock: 0, acc: 0, n: 0, head: 0, slotT: null, tracks: new Map(), ev: [], fx: [], saved: [], cam: null };
+  on: false, due: false, clock: 0, acc: 0, n: 0, head: 0, slotT: null, tracks: new Map(), ev: [], fx: [], saved: [], cam: null, pl: [], bm: [], noPuff: false, replay: false };
 KC.n = Math.ceil(KC.keep * KC.hz) + 2; KC.slotT = new Float64Array(KC.n).fill(-1e9);
 KC.len = (KC.before - KC.slowA) + (KC.slowA + KC.slowB) / KC.rate + (KC.after - KC.slowB); // seconds the replay takes
 const KC_RESPAWN = KC.wait + KC.len + 0.2; // how long a player killed waits to respawn (3 s before the kill cam)
@@ -9131,6 +9134,7 @@ function kcRecord(dt) {
   }
   for (const t of KC.tracks.values()) if (!seen.has(t)) t.vis[s] = 0;
   const old = KC.clock - KC.keep; while (KC.ev.length && KC.ev[0].t < old) KC.ev.shift();
+  while (KC.pl.length && KC.pl[0].t < old) KC.pl.shift(); while (KC.bm.length && KC.bm[0].t < old) KC.bm.shift(); // (smoke, flashes and explosions)
 }
 function kcEvent(a, b, c, w, l) { if (KC && !KC.on) KC.ev.push({ t: KC.clock, a: a.clone(), b: b.clone(), c, w, l }); }
 
@@ -9145,6 +9149,8 @@ function kcStart() {
   if (matchOver || VIC.on || P.alive) return;
   KC.on = true; KC.pt = KC.start = Math.max(KC.deathT - KC.before, KC.oldest()); KC.end = KC.deathT + KC.after; KC.evI = 0; KC.cam = null; KC.anim = { amp: 0, phase: 0, cr: 0, pt: 0 };
   while (KC.evI < KC.ev.length && KC.ev[KC.evI].t < KC.pt) KC.evI++;
+  KC.plI = 0; while (KC.plI < KC.pl.length && KC.pl[KC.plI].t < KC.pt) KC.plI++;
+  KC.bmI = 0; while (KC.bmI < KC.bm.length && KC.bm[KC.bmI].t < KC.pt) KC.bmI++;
   if (playerModelIdx >= 0) { // your body, to go down as everyone else does when the shot lands
     const r = makeRig(playerModelIdx); KC_RIGS.delete(r);
     r.wrap.rotation.order = 'YXZ'; r.wrap.position.copy(KC.deathPos); r.wrap.rotation.y = KC.deathYaw; r.wrap.visible = false; scene.add(r.wrap);
@@ -9159,6 +9165,7 @@ function kcEnd() {
   if (KC.corpse) { scene.remove(KC.corpse.w); KC.corpse = null; }
   for (const v of VEH.list || []) if (v.kcGhost) { scene.remove(v.kcGhost.g); v.kcGhost = null; }
   for (const f of KC.fx) { scene.remove(f.o); fxPool.tracer.push(f.o.material); } KC.fx.length = 0;
+  for (let i = puffs.length - 1; i >= 0; i--) { const q = puffs[i]; if (q.o.userData.kcR) { scene.remove(q.o); puffPool[q.o.material.userData.pool].push(q.o.material); puffs.splice(i, 1); } } // (the replay's smoke and flashes)
 }
 function kcSkip() {
   if (!KC.on) return;
@@ -9179,6 +9186,11 @@ function kcTick(dt) {
     m.position.copy(e.a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(_kp.set(0, 1, 0), d.normalize()); m.visible = false;
     scene.add(m); KC.fx.push({ o: m, life: e.l, max: e.l });
   }
+  // Smoke, flashes and explosions, as they happened (2026-12-07: they'd burnt out before the replay got to them, a vehicle's death blast too)
+  KC.replay = true; // (what's made now is the replay's, not the live game's)
+  while (KC.bmI < KC.bm.length && KC.bm[KC.bmI].t <= KC.pt) { const b = KC.bm[KC.bmI++]; KC.noPuff = true; _boomFx(b.p, b.s); KC.noPuff = false; }
+  while (KC.plI < KC.pl.length && KC.pl[KC.plI].t <= KC.pt) { const q = KC.pl[KC.plI++]; _puff(q.tex, q.p, q.size, q.life, Object.assign({}, q.opts, { vel: q.opts.vel && q.opts.vel.clone() })); }
+  KC.replay = false;
   for (let i = KC.fx.length - 1; i >= 0; i--) { const f = KC.fx[i]; f.life -= rdt; f.o.material.opacity = Math.max(0, f.life / f.max) * 0.9; if (f.life <= 0) { scene.remove(f.o); fxPool.tracer.push(f.o.material); KC.fx.splice(i, 1); } }
   const c = KC.corpse; if (c && KC.pt >= KC.deathT) updateCorpses(rdt, [c]);
 }
@@ -9196,9 +9208,9 @@ function kcApply() {
   const [a, b, f] = kcSpan(KC.pt), near = f < 0.5 ? a : b;
   const vehs = [], rigs = [];
   for (const t of KC.tracks.values()) (t.kind === 'veh' ? vehs : rigs).push(t);
-  for (const fxo of fx) { KC.saved.push([fxo.o, fxo.o.visible]); fxo.o.visible = false; } // (shots fired since: not in the replay)
+  for (const fxo of fx) if (!fxo.o.userData.kcR) { KC.saved.push([fxo.o, fxo.o.visible]); fxo.o.visible = false; } // (shots fired since: not in the replay; its own explosions are)
   for (const fxo of KC.fx) fxo.o.visible = true;
-  for (const pf of puffs) if (pf.o.userData.kcT > KC.pt && pf.o.visible) { KC.saved.push([pf.o, true]); pf.o.visible = false; } // (smoke and flashes from later: not yet)
+  for (const pf of puffs) if (!pf.o.userData.kcR && pf.o.visible) { KC.saved.push([pf.o, true]); pf.o.visible = false; } // (the smoke and flashes there now: the replay has its own, as they were)
   for (const it of [...PICKUPS, ...BAGS]) { const m = it.mesh; if (m && m.userData.kcT > KC.pt && m.visible) { KC.saved.push([m, true]); m.visible = false; } } // (dropped since: not down yet)
   const place = (t, o, nodes = t.nodes) => { // the object where it was, in its present parent (nodes: whose bones take the recorded ones)
     kcSave(o);
