@@ -1700,7 +1700,26 @@
   const PASS = { back: 0.2, turn: 0.75, lift: 0.16, rearIn: 0.18, maxYaw: 2.4 }, _sb = new V3();
   // Where seat k's body faces (the way the rig is turned before a passenger twists at the waist toward their aim)
   const seatFace = (v, k) => v.yaw + v.seats[k].yaw + (k === 1 && !v.seats[k].yaw && !v.seats[k].row ? Math.sign(v.seats[k].p.x) * PASS.turn : 0); // (the jeep's front passenger faces forward)
+  // Seated bodies (2026-12-06): posed in full every frame only close to the camera and in view; further off every SEAT_LOD.mid frames, out of view every
+  // SEAT_LOD.off. In between, the body is just carried along with the vehicle, as last posed in it (rig.seatRel: its place in the vehicle's frame). Yours: always
+  const SEAT_LOD = { near: 20, far: 50, mid: 2, farN: 4, off: 8 }, _sFr = new THREE.Frustum(), _sPm = new THREE.Matrix4(), _sSph = new THREE.Sphere(), _sm = new THREE.Matrix4();
+  const seatView = () => { camera.updateMatrixWorld(); _sPm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _sFr.setFromProjectionMatrix(_sPm); }; // (once a frame: after)
   function seat(rig, wrap, v, dt, k, who) {
+    if (who === P) { seatFull(rig, wrap, v, dt, k, who); rig.seatRel = null; return; }
+    const d = camera.position.distanceTo(v.pos), seen = _sFr.intersectsSphere(_sSph.set(v.pos, 3));
+    const every = !seen ? SEAT_LOD.off : d < SEAT_LOD.near ? 1 : d < SEAT_LOD.far ? SEAT_LOD.mid : SEAT_LOD.farN;
+    rig.seatDt = (rig.seatDt || 0) + dt; rig.seatN = (rig.seatN || 0) + 1;
+    if (rig.seatRel && rig.seatAt === v && rig.seatK === k && rig.seatN % every) { // (carried along, as last posed)
+      v.body.updateMatrixWorld(true);
+      _sm.multiplyMatrices(v.body.matrixWorld, rig.seatRel).decompose(wrap.position, wrap.quaternion, wrap.scale); wrap.visible = true;
+      if (k === 0) stowGun(rig);
+      return;
+    }
+    seatFull(rig, wrap, v, Math.min(0.2, rig.seatDt), k, who); rig.seatDt = 0;
+    wrap.updateMatrixWorld(true);
+    rig.seatRel = (rig.seatRel || new THREE.Matrix4()).copy(v.body.matrixWorld).invert().multiply(wrap.matrixWorld); rig.seatAt = v; rig.seatK = k;
+  }
+  function seatFull(rig, wrap, v, dt, k, who) {
     rig.amp = 0; // (the game walks your body at the vehicle's speed: sitting, the legs stay still)
     if (v.seats[k].peg && rig.bones.thighL && rig.piv1) return seatMotorcycle(rig, wrap, v, dt, k, who);
     if (v.seats[k].row && rig.bones.thighL && rig.piv1) return seatRow(rig, wrap, v, dt, k, who);
@@ -2037,8 +2056,9 @@
       // Your body: in Test Drive drawn on foot (third person); in a vehicle drawn in the chase view, hidden in your seat's view
       if (cur || ride) setSelf(view === 'chase'); // (on foot the game's own body view decides)
       for (const e of ents) if (e.rig) { // out of the driver's seat, the gun comes back and the arms straighten (a driver's are posed again below)
+        if (!VEH.rides(e.id)) e.rig.seatRel = null; // (out of the seat: posed in full when back in one)
         if (e.rig.seatHid) { e.rig.seatHid = false; if (e.rig.gunVis) e.rig.gunVis.visible = true; }
-        if (e.rig.ikBent) armsBack(e.rig);
+        if (e.rig.ikBent && !(e.rig.seatRel && VEH.rides(e.id))) armsBack(e.rig); // (not a driver carried along as last posed: seat)
       }
       // A passenger holds the gun they have out, in either view (on foot, first person hides your own; the game swaps it as you change weapons: updateSelfView)
       if (ride && P.rig && P.rig.gunVis) P.rig.gunVis.visible = P.alive && !P.rig.hideHeld && view === 'chase'; // (in the seat's view it's the game's own, sights up)
@@ -2046,6 +2066,7 @@
       if (cur && P.rig) seat(P.rig, P.rig.wrap, cur, dt, 0, P);
       if (ride && P.rig) seat(P.rig, P.rig.wrap, ride, dt, rideSeat, P);
       // Everyone else sits in their seats
+      seatView();
       for (const v of list) v.occ.forEach((id, k) => {
         const who = k === 0 ? v.owner : id; if (!who || who === me()) return;
         const e = ents.find(x => x.id === who && x !== P); if (e && e.alive !== false && e.rig && e.mesh) seat(e.rig, e.mesh, v, dt, k, e); // (not the dead: their body's on the ground: fallOut)
