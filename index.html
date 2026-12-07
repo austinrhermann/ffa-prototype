@@ -25,6 +25,7 @@
 html,body,body *{font-family:var(--font) !important;font-size-adjust:var(--fsa);font-synthesis:none;-webkit-font-smoothing:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--hud);user-select:none}
 canvas{display:block}
+#view{filter:brightness(1.25)}
 body>canvas:first-child{position:fixed;left:0;top:0}
 #hud{position:fixed;inset:0;pointer-events:none}
 .ch{position:absolute;background:var(--accent);left:50%;top:50%}
@@ -62,10 +63,10 @@ body.touch #chatin{left:50%;transform:translateX(-50%);bottom:auto;top:calc(54px
 #cpu{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(8,14,12,.92);border:2px solid #3fbf7f;border-radius:6px;padding:12px;color:#bff5d6;font:13px/1.5 ui-monospace,Menlo,monospace;text-align:center}
 #cpu canvas{display:block;width:336px;height:368px;image-rendering:pixelated;margin-bottom:8px}
 /* ?dev: the map is on the computer's own screen, and the camera looks straight at it; just the way out shows here */
-#kc{display:none;position:absolute;inset:0;pointer-events:none}body.kc #kc{display:block}.kcbar{position:absolute;left:0;right:0;height:9%;background:#000}.kcbar.t{top:0}.kcbar.b{bottom:0}body.kc .ch,body.kc #msg,body.kc #hit,body.kc #ammo,body.kc #hurt,body.kc #vig,body.kc #low,body.kc #note,body.kc #feed,body.kc #top{display:none!important}body.kc canvas{filter:none!important}
+#kc{display:none;position:absolute;inset:0;pointer-events:none}body.kc #kc{display:block}.kcbar{position:absolute;left:0;right:0;height:9%;background:#000}.kcbar.t{top:0}.kcbar.b{bottom:0}body.kc .ch,body.kc #msg,body.kc #hit,body.kc #ammo,body.kc #hurt,body.kc #vig,body.kc #low,body.kc #note,body.kc #feed,body.kc #top{display:none!important}body.kc #view{filter:brightness(1.25)!important}
 #msg{position:absolute;top:38%;left:50%;transform:translateX(-50%);font-size:24px;text-shadow:0 2px 6px #000;text-align:center}
 #resume{position:absolute;top:44%;left:50%;transform:translateX(-50%);background:var(--panel);padding:8px 16px;border-radius:4px;font-size:15px;display:none}
-#note{position:absolute;top:60%;left:50%;transform:translateX(-50%);font-size:16px;text-shadow:0 2px 6px #000}
+#note{position:absolute;top:60%;left:50%;transform:translateX(-50%);font-size:14px;text-shadow:0 2px 6px #000}
 #board{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);padding:16px 22px;border-radius:6px;display:none;min-width:320px;max-height:84vh;overflow:auto}
 #board table{width:100%;border-collapse:collapse;font-size:15px}
 #board th{text-align:left;opacity:.6;font-weight:500;padding:4px 8px}
@@ -616,6 +617,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.autoClear = false;
 document.body.prepend(renderer.domElement);
+renderer.domElement.id = 'view'; // the 3D view, 25% brighter all over (#view's filter; with the low-health grey in it too, 2026-12-07)
 renderer.domElement.addEventListener('webglcontextlost', e => {
   e.preventDefault();
   GAME_STARTUP.fail('Graphics were interrupted. Reload the game to reconnect. If this happens again, close other tabs and apps first.');
@@ -1663,7 +1665,7 @@ function updateSheds(dt) {
     const want = sh.open ? -Math.PI / 2 : 0;
     sh.a += Math.max(-4 * dt, Math.min(4 * dt, want - sh.a)); sh.door.rotation.y = (sh.rot || 0) + sh.a;
   }
-  if (P.alive && nearShed(P) >= 0) hint('shed', 'E opens and shuts the door', 3.5, 2);
+  if (P.alive && nearShed(P) >= 0) hint('shed', 'E opens and shuts the door', 3.5);
 }
 // ---------- Cutting holes in a level's set, and the tunnel (Minimal + tunnel) ----------
 // cutConvex(root, planes): take out of every mesh under root the part of each triangle that lies inside a convex region,
@@ -7203,9 +7205,9 @@ function setGfx(lv) {
 $('sgfx').value = GFX.lv; $('ogfx').textContent = GFX_NAMES[GFX.lv - 1];
 $('sgfx').oninput = e => setGfx(+e.target.value);
 $('sthird').checked = !!CTL.third; $('sthird').onchange = e => { CTL.third = e.target.checked; saveCtl(); }; // View: first or third person
-// Hints: a short prompt the moment it matters, shown a few times per browser and then never again
+// Hints: a short prompt the moment it matters, shown once per browser and then never again (a few times, before 2026-12-07)
 const HINTS = (() => { try { return JSON.parse(localStorage.getItem('tse.hints') || '{}'); } catch (e) { return {}; } })(), hintSeen = new Set();
-function hint(key, text, d = 3.5, times = 3) {
+function hint(key, text, d = 3.5, times = 1) {
   if (hintSeen.has(key) || (HINTS[key] || 0) >= times) return;
   hintSeen.add(key); HINTS[key] = (HINTS[key] || 0) + 1; note(text, d);
   try { localStorage.setItem('tse.hints', JSON.stringify(HINTS)); } catch (e) {}
@@ -7472,7 +7474,7 @@ function updateHUD(dt) {
   if (lowK !== lowTo) {
     const step = dt * (lowTo > lowK ? 3 : 1.2);
     lowK = Math.abs(lowTo - lowK) <= step ? lowTo : lowK + Math.sign(lowTo - lowK) * step;
-    renderer.domElement.style.filter = lowK > 0 ? `saturate(${(1 - lowK).toFixed(3)})` : '';
+    renderer.domElement.style.filter = lowK > 0 ? `brightness(1.25) saturate(${(1 - lowK).toFixed(3)})` : '';
     $('low').style.opacity = lowK * 0.85;
   }
   const bd = $('board');
