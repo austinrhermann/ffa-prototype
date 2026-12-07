@@ -1088,14 +1088,17 @@
   }
   // Wheelies (2026-12-06): a motorcycle pulling away hard lifts its front wheel, the whole machine tipping back about where its back wheel meets the ground, more
   // the harder it pulls (its own acceleration, so everyone sees it the same): a little (WHEELIE.small), or out of a burnout up to WHEELIE.max; it comes down as the pull eases off or it gets up to speed
-  const WHEELIE = { a0: 3, a1: 5.5, vMin: 0.3, vMax: 13, max: Math.PI / 4, small: 15 * Math.PI / 180, burn: 0.25, big: 2.5, smooth: 6, up: 5, down: 5 };
+  const WHEELIE = { a0: 3, a1: 5.5, vMin: 0.3, vMax: 13, max: Math.PI / 4, small: 15 * Math.PI / 180, burn: 0.25, big: 2.5, hold: 0.75, smooth: 6, up: 5, down: 5 };
   const _wl0 = new V3(), _wl1 = new V3();
   function wheelie(v, dt) {
     const W = WHEELIE, sp = v.speed || 0, a = dt > 0 && v.wlSp !== undefined ? (sp - v.wlSp) / dt : 0; v.wlSp = sp;
     // Only a launch out of a burnout (held W.burn s or more) lifts it all the way, for the next W.big s; pulling away otherwise just lightens the front (W.small)
     if (burnOf(v)) { v.wlBurn = (v.wlBurn || 0) + dt; v.wlBig = v.wlBurn >= W.burn ? W.big : 0; } else { v.wlBurn = 0; if (v.wlBig > 0) v.wlBig -= dt; }
     if (Math.abs(a) < 60) v.wlA = (v.wlA || 0) + (a - (v.wlA || 0)) * Math.min(1, dt * W.smooth); // (not a jump in speed, as when it's put back on its wheels)
-    const want = !v.dead && v.onGround && sp > W.vMin && sp < W.vMax ? (v.wlBig > 0 ? W.max : W.small) * Math.max(0, Math.min(1, (v.wlA - W.a0) / (W.a1 - W.a0))) : 0;
+    let want = !v.dead && v.onGround && sp > W.vMin && sp < W.vMax ? (v.wlBig > 0 ? W.max : W.small) * Math.max(0, Math.min(1, (v.wlA - W.a0) / (W.a1 - W.a0))) : 0;
+    // Out of a burnout the big wheelie stays up at its height for W.hold s after the pull that raised it fades (it came down after about half a second, 2026-12-07)
+    if (v.wlBig > 0 && want > W.max / 2) { v.wlHold = W.hold; v.wlPeak = Math.max(v.wlPeak || 0, want); } else if (v.wlHold > 0) v.wlHold -= dt;
+    if (v.wlHold > 0 && !v.dead && sp > W.vMin) want = Math.max(want, v.wlPeak); else { v.wlHold = 0; v.wlPeak = 0; } // (over a bump too: it stays up)
     v.wl = (v.wl || 0) + (want - (v.wl || 0)) * Math.min(1, dt * (want > (v.wl || 0) ? W.up : W.down));
     if (v.wl < 1e-3) return;
     const L = v.p.wheelbase / 2;
