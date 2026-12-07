@@ -109,7 +109,7 @@
   // doors become meshes of their own, which blow off when it's wrecked (blowApart). Doors: [name, side (+1 the driver's, +x), front z, back z], each from the window
   // frame's top down to the sill, less the wheel arches
   const JEEP_SEAT_DROP = 0.2; // (the cushions' tops, 1.2 m up as built, at 1.0: a seated head clears the roof's underside, 2.15)
-  const MOTO_PASS_UP = 0.15; // (the motorcycle passenger: how much higher than the saddle they sit, so they shoot over the rider's head)
+  const MOTO_PASS_UP = 0.3; // (the motorcycle passenger: how much higher than the saddle they sit, so they shoot over the rider's head)
   const JEEP_DOORS = [['Door_FL', 1, 0.56, -0.18], ['Door_RL', 1, -0.18, -0.9], ['Door_FR', -1, 0.56, -0.18], ['Door_RR', -1, -0.18, -0.9]];
   function splitJeep(m) {
     let mesh = null; m.body.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Officer Truck') mesh = o; });
@@ -2057,6 +2057,7 @@
       if (cur || ride) setSelf(view === 'chase'); // (on foot the game's own body view decides)
       for (const e of ents) if (e.rig) { // out of the driver's seat, the gun comes back and the arms straighten (a driver's are posed again below)
         if (!VEH.rides(e.id)) e.rig.seatRel = null; // (out of the seat: posed in full when back in one)
+        e.rig.viewHid = false;
         if (e.rig.seatHid) { e.rig.seatHid = false; if (e.rig.gunVis) e.rig.gunVis.visible = true; }
         if (e.rig.ikBent && !(e.rig.seatRel && VEH.rides(e.id))) armsBack(e.rig); // (not a driver carried along as last posed: seat)
       }
@@ -2070,6 +2071,11 @@
       for (const v of list) v.occ.forEach((id, k) => {
         const who = k === 0 ? v.owner : id; if (!who || who === me()) return;
         const e = ents.find(x => x.id === who && x !== P); if (e && e.alive !== false && e.rig && e.mesh) seat(e.rig, e.mesh, v, dt, k, e); // (not the dead: their body's on the ground: fallOut)
+      });
+      // Riding a motorcycle in your own eyes, the one on the back isn't drawn (2026-12-06): you can't see behind you, and their arms and gun, aiming over
+      // your head, came into view beside it (the kill cam still has them: viewHid)
+      if (cur && view === 'seat' && cur.kind === 'motorcycle') cur.occ.forEach((id, k) => {
+        const e = k > 0 && id && ents.find(x => x.id === id && x !== P); if (e && e.rig && e.mesh) { e.mesh.visible = false; e.rig.viewHid = true; }
       });
     },
     exit: () => (cur ? leave(true) : unride(true)),

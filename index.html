@@ -9111,7 +9111,7 @@ function kcRecord(dt) {
   const s = KC.head = (KC.head + 1) % KC.n; KC.slotT[s] = KC.clock;
   const seen = new Set();
   for (const r of KC_RIGS) {
-    const at = kcPlace(r.wrap); if (at < 0) { const t = KC.tracks.get(r); if (r.kcSeen && (!t || KC.clock - t.last > KC.keep)) { KC_RIGS.delete(r); KC.tracks.delete(r); } continue; }
+    const at = r.viewHid ? 1 : kcPlace(r.wrap); if (at < 0) { const t = KC.tracks.get(r); if (r.kcSeen && (!t || KC.clock - t.last > KC.keep)) { KC_RIGS.delete(r); KC.tracks.delete(r); } continue; }
     r.kcSeen = true;
     const t = kcTrack(r, 'rig', r.kcNodes || (r.kcNodes = [r.root, ...(() => { const a = []; r.root.traverse(o => { if (o.isBone) a.push(o); }); return a; })()]));
     const fp = r === P.rig && bodyK > 0.01 && !VEH.riding && P.alive; // posed for your own eyes: walked again on playback
@@ -9354,8 +9354,8 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=117"></script>
-<script src="range.js?v=58"></script>
+<script src="vehicles.js?v=119"></script>
+<script src="range.js?v=59"></script>
 <script src="art.js?v=14"></script>
 <script src="headlights.js?v=37"></script>
 </body>

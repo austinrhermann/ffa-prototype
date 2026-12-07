@@ -286,7 +286,8 @@
     const g = gunOf(s), w = WEAPONS[s.model], q = aimQ(), half = spreadNow(g) * 0.005; // spread N: N × 0.01 rad across
     statShot(P); // (one trigger pull, however many pellets: the end-of-match accuracy)
     const targets = [...W.meshes, ...W.floors], start = vmMuzzleWorld(), byE = new Map(), holes = [];
-    for (const e of ents) if (e !== P && e.alive && e.hit) targets.push(...e.hit);
+    const myV = VEH.riding; // (riding along: never the people in your own vehicle, so a passenger shooting ahead over the rider doesn't hit them, 2026-12-06)
+    for (const e of ents) if (e !== P && e.alive && e.hit && !(myV && VEH.carrying(e.id) === myV)) targets.push(...e.hit);
     // A shut gate and the bunker's door (while it's locked) take damage from anyone's bullets: each pellet's body damage times DOOR_K, as one hit on the door per shot
     if (DOORS && DOORS.hit && gateSiegeOn()) targets.push(DOORS.hit);
     const bdh = lockedDoorHit(); if (bdh) targets.push(bdh);
