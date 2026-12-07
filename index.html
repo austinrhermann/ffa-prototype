@@ -9127,7 +9127,7 @@ function kcRecord(dt) {
   for (const v of VEH.list || []) {
     if (!v.g) continue;
     const t = kcTrack(v, 'veh', v.body ? [v.body] : []);
-    kcWrite(t, s, v.g, kcPlace(v.g) > 0 ? 1 | (v.dead ? 8 : 0) : 0, null); seen.add(t); // (8: wrecked by then)
+    kcWrite(t, s, v.g, kcPlace(v.g) > 0 ? 1 | (v.dead ? 8 : 0) | (!v.dead && v.lightsOn ? 16 : 0) : 0, null); seen.add(t); // (8: wrecked by then; 16: its headlights on)
   }
   for (const t of KC.tracks.values()) if (!seen.has(t)) t.vis[s] = 0;
   const old = KC.clock - KC.keep; while (KC.ev.length && KC.ev[0].t < old) KC.ev.shift();
@@ -9227,7 +9227,9 @@ function kcApply() {
       for (const L of v.loose || []) { KC.saved.push([L.g, L.g.visible]); L.g.visible = false; }
       place(t, gh.g, [gh.body]); gh.g.updateMatrixWorld(true);
     } else { if (v.kcGhost) { KC.saved.push([v.kcGhost.g, v.kcGhost.g.visible]); v.kcGhost.g.visible = false; } place(t, v.g); v.g.updateMatrixWorld(true); }
+    VEH.kcLights(v, !!(t.vis[near] & 16), !!t.vis[near] && !(t.vis[near] & 8));
   }
+  if (VEH.kcGlow) VEH.kcGlow(); // (a wreck's fire lights things only once it's burning in the replay)
   KC.lamp = null;
   for (const t of rigs) {
     const r = t.key, shown = place(t, r.wrap);
@@ -9358,7 +9360,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=124"></script>
+<script src="vehicles.js?v=125"></script>
 <script src="range.js?v=59"></script>
 <script src="art.js?v=14"></script>
 <script src="headlights.js?v=37"></script>

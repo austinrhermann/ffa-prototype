@@ -352,11 +352,14 @@
   // The lit ones, in the world: [{ o: where, d: which way, far, cone, fov, asp, col, v: the vehicle }]. They're on while the headlights are (lightsOn: L at the
   // wheel; they come on by themselves when you get in at dusk or night, unless someone has switched them, and they stay as they are when you get out; until
   // 2026-11-23 they were on only while someone drove)
+  // In the kill cam (2026-12-07), as they were then (index.html's kcApply: kcLit), on the whole copy of one wrecked since (kcGhost)
+  const kcOn = () => typeof KC !== 'undefined' && KC.on;
   function lampBeams() {
-    const out = [];
+    const out = [], kc = kcOn();
     for (const v of list) {
-      if (v.dead || !v.lamps || !v.lightsOn) continue;
-      for (const l of v.lamps) {
+      const src = kc && v.kcGhost && v.kcGhost.g.visible ? v.kcGhost : v;
+      if (!(kc ? v.kcLit : !v.dead && v.lightsOn) || !src.lamps) continue;
+      for (const l of src.lamps) {
         l.o.updateWorldMatrix(true, false);
         out.push({ o: l.p.clone().applyMatrix4(l.o.matrixWorld), d: l.d.clone().transformDirection(l.o.matrixWorld), far: l.far, cone: l.cone, fov: l.fov, asp: l.asp, col: l.col, v });
       }
@@ -560,7 +563,8 @@
   const glows = [], _gw = new V3();
   function glowTick(dt) {
     if (!glows.length) for (let k = 0; k < GLOW.n; k++) { const l = new THREE.PointLight(GLOW.col, 0, GLOW.reach, 2); scene.add(l); glows.push({ l, t: Math.random() * 9 }); }
-    const lit = list.filter(v => v.fire).sort((a, b) => a.pos.distanceToSquared(camera.position) - b.pos.distanceToSquared(camera.position));
+    const kc = kcOn(), lit = list.filter(v => v.fire && !(kc && v.kcAlive)).sort( // (the kill cam: not before it was wrecked)
+      (a, b) => a.pos.distanceToSquared(camera.position) - b.pos.distanceToSquared(camera.position));
     glows.forEach((G, k) => {
       const v = lit[k]; if (!v) { G.l.intensity = 0; return; }
       G.t += dt; v.fire.sp.getWorldPosition(_gw); G.l.position.set(_gw.x, _gw.y + GLOW.up, _gw.z);
@@ -1941,7 +1945,12 @@
     spawn: (key, pos, yaw) => { const v = make(key, pos.x, pos.z, yaw); return v; },
     remove: removeVehicles,
     // A vehicle is wrecked: nobody can drive it, and anyone in it bails out
-    intact(v) { const o = v.kind === 'motorcycle' ? buildMotorcycle(v) : buildTruck(v); o.g.traverse(x => { if (x.isMesh) x.castShadow = x.receiveShadow = true; }); return o; }, // a fresh, whole copy of its body (the kill cam's, for before it was wrecked)
+    intact(v) { // a fresh, whole copy of its body (the kill cam's, for before it was wrecked), with its headlights
+      const o = Object.assign({ kind: v.kind, key: v.key, p: v.p }, v.kind === 'motorcycle' ? buildMotorcycle(v) : buildTruck(v)); o.g.traverse(x => { if (x.isMesh) x.castShadow = x.receiveShadow = true; });
+      o.lamps = lampsOf(o); return o;
+    },
+    kcLights(v, lit, alive) { v.kcLit = lit; v.kcAlive = alive; if (v.kcGhost) { v.kcGhost.lightsOn = lit; lampGlow(v.kcGhost); } }, // (the kill cam: the headlights on then, and not wrecked yet)
+    kcGlow: () => glowTick(0), // (the fire's light again, once kcLights has said which were burning then)
     wreck(v) { if (!v || v.dead) return; v.dead = true; v.hp = 0; darken(v); wreckFx(v); },
     damage: (v, d, by) => { if (!aboard(v, by)) damageV(v, d, by); }, // (v, amount, who): a shot into its body; on a guest it's sent to the host. Not from anyone in it
     blast: blastV,   // (where, distance -> damage to a person there, who): a grenade, mine or F tube shell
