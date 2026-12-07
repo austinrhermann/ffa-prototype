@@ -1235,13 +1235,13 @@ function levelFortress() {
       // on the valley floor and beside road B)
       ['uzi', 28, 34.3, 50], ['uzi', -16, 24.4, 52], ['uzi', 33.9, 25.5, 85.9],
       ['shotgun', 12, 31.6, 40], ['shotgun', 0, 23.4, 54], ['shotgun', 26.1, 24.6, 76.7]],
-    // A motorcycle in the courtyard facing the gate, another on the dirt track under the mountains facing east along it (Austin's drawing, 2026-11-26; on the
-    // mountain between the clearings by the guns there since 2026-12-06, facing along its top), and one beside each side's jeep (2026-12-06).
+    // A motorcycle on the dirt track under the mountains facing east along it (Austin's drawing, 2026-11-26; on the mountain between the clearings by the guns
+    // there since 2026-12-06, facing along its top), and one beside each side's jeep (2026-12-06). (The one in the courtyard went on 2026-12-07)
     // (The dock and its truck and motorcycle went with the sea to the south, 2026-11-23: mountains now)
     // And an Officer Jeep at each side's spawn (2026-12-04): beside the ring of spawn points in each clearing, on the side toward the fort, nose to the road there
     // (the Pirates' in clearing A, Midas's in clearing B). The truck that stood on the road behind the hill went on 2026-12-05 (Austin): just the jeeps now, and the
     // burnt-out truck on the hill (wreck)
-    vehicles: [['motorcycle', -1.6, -1.7, 0], ['motorcycle', -3, 102, 0], ['jeep', -44, 87.5, 2.0], ['jeep', 44.2, 87.4, -1.35], ['motorcycle', -48.5, 89.6, 2.0], ['motorcycle', 43.4, 84.0, -1.35]], // (Midas' jeep: a car length further out of the clearing, 2026-12-06)
+    vehicles: [['motorcycle', -3, 102, 0], ['jeep', -44, 87.5, 2.0], ['jeep', 44.2, 87.4, -1.35], ['motorcycle', -48.5, 89.6, 2.0], ['motorcycle', 43.4, 84.0, -1.35]], // (Midas' jeep: a car length further out of the clearing, 2026-12-06)
     // The computer room's LEDs blink, and the light on top of the tower pulses (blinkLights)
     blink: { leds: ['M_Red_LED', 'M_Red_LED001', 'M_Green_LED'], beacon: 50 },
     wreck: { at: [-17.6, 19.05], yaw: 2.47, sink: 0.5, flat: 0.2, door: [0.8, 3.2], doorYaw: 0.7 },
@@ -3327,7 +3327,7 @@ function switchLevel(id) {
 // Start screen and results show the rules
 function updateGoal() {
   $('goal').textContent = (GAME_TEAMS ? `Team free for all: Midas against the Pirates. Pick your side under Your character. The first team to ${KILL_LIMIT} kills wins. Friendly fire is on for everyone, but the bots never go after their own side, and killing a teammate takes a kill off your team.` : `First to ${KILL_LIMIT} kills wins.`) +
-    ' Fight in and around the fort. There\'s a motorcycle in the courtyard and a jeep on the road behind the hill (E to get in). The gate starts shut with a health bar: bullets and blasts from anyone wear it down, and the Midas bots shoot it until it gives way, and once it is open you can shut it again with E at the door (30 seconds after it was broken). The computer up in the tower room shows everyone on a map and opens or shuts the gate.';
+    ' Fight in and around the fort. There\'s a jeep and a motorcycle by each side\'s spawn, and a motorcycle on the mountain between them (E to get in). The gate starts shut with a health bar: bullets and blasts from anyone wear it down, and the Midas bots shoot it until it gives way, and once it is open you can shut it again with E at the door (30 seconds after it was broken). The computer up in the tower room shows everyone on a map and opens or shuts the gate.';
   $('mtitle').textContent = 'Fortress Free-For-All';
 }
 
