@@ -57,7 +57,7 @@
     },
     blast: { max: 25, ring: 0.5, show: false }, // max: damage in the centre ring; ring: width of each ring (m); show: draw them where a blast goes off
     throw: { fuse: 2.25 },                   // seconds from pulling the pin (hold to cook)
-    mine: { arm: 1.5, radius: 2, warn: 1 },  // arms after placing; anyone within radius sets it off, then it beeps for warn seconds
+    mine: { arm: 1.5, radius: 2, warn: 0.5 },  // arms after placing; anyone within radius sets it off, then it beeps for warn seconds (1 until 2026-12-06)
     tube: { launch: 40, reload: 1.6, slow: 1 }, // launch: how hard it lobs the shell (the grenade throw is 25); slow: your speed while you carry it
     knife: { front: 4, back: 20, reach: 2 }, // (back: a stab in the back kills, all of everyone's health)
     move: { walk: 5, run: 20.5, jump: 12, crouch: 0.5 }, // spread added walking, running, in the air; crouching multiplies it
@@ -75,6 +75,7 @@
   const SAVE = 'tse.range.v5', SAVE_X = 'tse.range.cross';
   const S = (() => { try { return merge(clone(DEFAULTS), JSON.parse(localStorage.getItem(SAVE) || 'null')); } catch (e) { return clone(DEFAULTS); } })();
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
+  if (S.mine.warn === 1) S.mine.warn = 0.5; // (a mine's warning saved at the old default: the new, half a second shorter, 2026-12-06)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
   if (S.knife.back === 20) S.knife.back = LIFE0; // a knife from behind saved at the old full health still kills
   // damage saved when health was bigger can't be more than the health now (more than all of it kills just the same; the sliders stop at LIFE)
@@ -229,7 +230,8 @@
   function blast(pos, owner, src, opt) {
     const R = blastR();
     bulbsBlast(pos, Math.min(R, 6));
-    addScorch(pos, Math.min(4, R * 0.3)); _boomFx(pos, src === 'tube' ? 6.5 : R * 0.6); sBoom(vol(pos, 90));
+    const fxS = src === 'tube' ? 6.5 : src === 'wreck' ? 11 : R * 0.6; // (a vehicle going up: the biggest, brightest of all, 2026-12-06)
+    addScorch(pos, Math.min(4, R * 0.3)); _boomFx(pos, fxS); sBoom(vol(pos, 90));
     const o = pos.clone(); o.y += 0.3;
     showRings(o);
     const name = { throw: 'grenade', mine: 'mine', tube: 'F tube', wreck: 'blast' }[src] || 'blast';
@@ -244,7 +246,7 @@
         damage(e, d * K(), owner, 'frag', false);
         if (owner === P && e !== P) hitFeedback(false, kill);
       }
-      netFx({ t: 'bm', p: arr(pos), s: R * 0.6 });
+      netFx({ t: 'bm', p: arr(pos), s: fxS });
       if (NET.role !== 'guest') { // the shut gate and the locked bunker door wear down too, and vehicles (vehicles.js: more than a person would take)
         VEH.blast(o, d => ringDmg(d) * K(), owner || P);
         if (gateSiegeOn()) { const dr = LV.gate.doors, dd = Math.max(0, new V3((dr.x0 + dr.x1) / 2, dr.y0 + 1.5, dr.z).distanceTo(o) - 1.5), dm = ringDmg(dd); if (dm > 0) damageGate(dm * K() * DOOR_BLAST_K); }
@@ -276,7 +278,8 @@
     const m = S.move, hs = Math.hypot(P.vel.x, P.vel.z);
     // Aiming tightens the gun's own spread (aim) and the spread from moving (aimMove) separately
     const own = (g.spread + heat * g.grow) * (1 - (1 - g.aim) * adsK);
-    const moving = g.moving * (!P.onGround ? m.jump : hs > 5 ? m.run : hs > 0.5 ? m.walk : 0) * (1 - (1 - g.aimMove) * adsK);
+    // (riding in a vehicle, you're carried, not moving: no moving spread, 2026-12-06)
+    const moving = VEH.riding ? 0 : g.moving * (!P.onGround ? m.jump : hs > 5 ? m.run : hs > 0.5 ? m.walk : 0) * (1 - (1 - g.aimMove) * adsK);
     return (own + moving) * (P.h < STAND_H ? m.crouch : 1);
   }
   function fireGun(s) {

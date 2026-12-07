@@ -56,14 +56,14 @@
   const PRESETS = {
     // Austin's tuning (2026-11-22). It never goes faster than its top speed setting, downhill included (a fixed 42 mph until then).
     // Its wheelbase and wheel size come from the Motorcycle model once that has loaded (setMotorcycleModel).
-    motorcycle: { kind: 'motorcycle', name: 'Motorcycle', color: 0xc9342b, p: { power: 13.5, top: 80, brake: 10, rev: 10, hand: 7, slide: 2.4, steer: 40, steerFall: 210, grip: 10, maxLat: 3.7, mass: 230, wheelbase: 1.5832, track: 0.3, wheelR: 0.3689, spring: 2.4, damp: 0.5, travel: 0.8, lean: 1, gravity: 14, airPitch: 2.2, bounce: 0.1, steerRate: 19, downforce: 0, hp: 120 } },
+    motorcycle: { kind: 'motorcycle', name: 'Motorcycle', color: 0xc9342b, p: { power: 13.5, top: 80, brake: 10, rev: 10, hand: 7, slide: 2.4, steer: 40, steerFall: 210, grip: 10, maxLat: 3.7, mass: 230, wheelbase: 1.5832, track: 0.3, wheelR: 0.3689, spring: 2.4, damp: 0.5, travel: 0.8, lean: 1, gravity: 14, airPitch: 2.2, bounce: 0.1, steerRate: 19, downforce: 0, hp: 281 } },
     // The truck (Austin's tuning, 2026-11-03, on James's jeep): two seats in front, six on benches in the back. Drawn from the Cargo Truck
     // model once it has loaded (setModel), which also sets its wheelbase, track and wheel size; until then built from boxes.
     // The Officer Jeep (2026-12-04): four seats, two in front and two behind, all facing forward, in a closed body with open windows. Its handling is
     // halfway between the Motorcycle's and the Truck's (each setting the middle of theirs, rounded). Drawn from Officer_Jeep (tools/build_jeep.py)
     // once it has loaded, like the truck; until then built from boxes.
-    jeep: { kind: 'truck', name: 'Jeep', color: 0x4a4440, p: { power: 10, top: 55, brake: 6, rev: 22, hand: 8, slide: 0.9, steer: 37, steerFall: 140, grip: 4, maxLat: 3.2, mass: 3530, wheelbase: 2.329, track: 1.565, wheelR: 0.456, spring: 2, damp: 0.55, travel: 0.65, lean: 0, gravity: 14, airPitch: 1.8, bounce: 0.1, steerRate: 7.5, downforce: 0, hp: 300 } }, // (Austin's tuning, 2026-12-05)
-    truck: { kind: 'truck', name: 'Truck', color: 0x5b6142, p: { power: 6.5, top: 55, brake: 2, rev: 40, hand: 9, slide: 4.3, steer: 34, steerFall: 65, grip: 3, maxLat: 2.75, mass: 4460, wheelbase: 3.0433, track: 1.9286, wheelR: 0.5704, spring: 1.6, damp: 0.6, travel: 0.5, lean: 0, gravity: 14, airPitch: 2.2, bounce: 0.25, steerRate: 9, downforce: 0, hp: 480 } },
+    jeep: { kind: 'truck', name: 'Jeep', color: 0x4a4440, p: { power: 10, top: 55, brake: 6, rev: 22, hand: 8, slide: 0.9, steer: 37, steerFall: 140, grip: 4, maxLat: 3.2, mass: 3530, wheelbase: 2.329, track: 1.565, wheelR: 0.456, spring: 2, damp: 0.55, travel: 0.65, lean: 0, gravity: 14, airPitch: 1.8, bounce: 0.1, steerRate: 7.5, downforce: 0, hp: 375 } }, // (Austin's tuning, 2026-12-05; health up a quarter, 2026-12-06)
+    truck: { kind: 'truck', name: 'Truck', color: 0x5b6142, p: { power: 6.5, top: 55, brake: 2, rev: 40, hand: 9, slide: 4.3, steer: 34, steerFall: 65, grip: 3, maxLat: 2.75, mass: 4460, wheelbase: 3.0433, track: 1.9286, wheelR: 0.5704, spring: 1.6, damp: 0.6, travel: 0.5, lean: 0, gravity: 14, airPitch: 2.2, bounce: 0.25, steerRate: 9, downforce: 0, hp: 600 } },
   };
   const DEAD_LEAN = 1.32; // a wrecked motorcycle lies on its side
   const LEAN_MAX = 0.85 * 0.7; // the furthest a motorcycle leans in a turn, radians (~34°; 0.85, ~49°, until 2026-11-22: cut by 30%)
@@ -109,6 +109,7 @@
   // doors become meshes of their own, which blow off when it's wrecked (blowApart). Doors: [name, side (+1 the driver's, +x), front z, back z], each from the window
   // frame's top down to the sill, less the wheel arches
   const JEEP_SEAT_DROP = 0.2; // (the cushions' tops, 1.2 m up as built, at 1.0: a seated head clears the roof's underside, 2.15)
+  const MOTO_PASS_UP = 0.15; // (the motorcycle passenger: how much higher than the saddle they sit, so they shoot over the rider's head)
   const JEEP_DOORS = [['Door_FL', 1, 0.56, -0.18], ['Door_RL', 1, -0.18, -0.9], ['Door_FR', -1, 0.56, -0.18], ['Door_RR', -1, -0.18, -0.9]];
   function splitJeep(m) {
     let mesh = null; m.body.traverse(o => { if (o.isMesh && o.material && o.material.name === 'Officer Truck') mesh = o; });
@@ -161,7 +162,8 @@
     const rp = new THREE.Group(), rs = new THREE.Group(), wb = m.wheelB.clone(); rp.position.set(0, r, -L / 2); g.add(rp); rp.add(rs); rs.add(wb);
     wb.position.set(0, 0, 0); wb.scale.setScalar(k);
     // Seats: p is just under the saddle's top (where a seated body's middle goes, like the cars'); peg is the left footpeg
-    const seats = m.seats.map((s, k) => ({ p: s.p.clone().add(new V3(0, -0.03, 0)), eye: s.p.clone().add(new V3(0, k ? 0.72 : 0.68, k ? 0 : 0.1)), yaw: 0, peg: s.peg.clone(), saddle: s.p.clone() }));
+    // The passenger sits MOTO_PASS_UP higher than the saddle behind the rider (2026-12-06), so they see and shoot over the rider's head
+    const seats = m.seats.map((s, k) => { const sp = s.p.clone().add(new V3(0, k ? MOTO_PASS_UP : 0, 0)); return { p: sp.clone().add(new V3(0, -0.03, 0)), eye: sp.clone().add(new V3(0, k ? 0.72 : 0.68, k ? 0 : 0.1)), yaw: 0, peg: s.peg.clone(), saddle: sp }; });
     return { g, body, wheels: [{ piv, spin }, { piv: rp, spin: rs }], steerN: 1, fork, grips: ['Grip_L', 'Grip_R'].map(n => fork.getObjectByName(n)), seats };
   }
   // A vehicle drawn from its model: the body on the suspension, the wheels on the axles, the steering wheel turning on its
@@ -424,7 +426,7 @@
   // vehicles it simulates (a guest's go to the host, as its shots do). Landings and walls, past a speed, cost a share of the vehicle's health (per m/s over); two
   // vehicles each take what their own change of speed comes to, so the heavier one takes less (the jeep rams the motorcycle hard, the motorcycle barely dents the
   // jeep); running someone down, if it kills them, dents it a little (a motorcycle more)
-  const KNOCK = { land: 10, landK: 0.035, wall: 12, wallK: 0.02, ram: 6, ramK: 4, person: 0.03, personMoto: 0.08 };
+  const KNOCK = { land: 10, landK: 0.00875, landMoto: 0.7, wall: 12, wallK: 0.0025, ram: 6, ramK: 0.5, person: 0.00375, personMoto: 0.01 }; // (walls, rams and people run down halved, 2026-12-06, and halved twice more; landings halved twice, and a motorcycle's 30% less again)
   const driverOf = v => (v === cur ? P : v.owner ? ents.find(e => e.id === v.owner) || null : null);
   function knock(v, d, by) { if (!v.dead && d > 0.5) damageV(v, d, by === undefined ? driverOf(v) : by); }
   // A blast at o: how far it is to the nearest of the body's boxes, and the damage at that distance (dmgAt, what a person there would take) times BLAST_K
@@ -450,12 +452,34 @@
     for (const b of armorOf(v) || [[-0.5, 0.5, 0, 1.2, -1, 1]]) g = Math.min(g, Math.hypot(Math.max(0, b[0] - x, x - b[1]), Math.max(0, b[2] - y1, y0 - b[3]), Math.max(0, b[4] - z, z - b[5])));
     return Math.max(0, g - 0.3); // (a body's half width)
   }
+  // Wrecked (2026-12-06): it stops dead where it is, and everyone aboard is thrown out round it before the blast, so whoever it kills falls there, their guns, ammo
+  // and batteries spilt on the ground round the wreck (they stayed in their seats, and it all landed inside it). The host's own people: you and its bots, and guests
+  // (where it counts them; their own game puts them back where they say they are)
+  function spill(v) {
+    const who = [[v.owner, 0], ...v.occ.map((id, k) => [id, k]).slice(1)].filter(([id]) => id);
+    for (const [id, k] of who) {
+      const e = ents.find(o => o.id === id || (o === P && id === me())); if (!e || !e.alive) continue;
+      // (beside their door, then out away from the body a little more, and along it: the guns they drop go down within 0.6 m of them, all clear of it)
+      const s = spotFor(v, k), dx = s.x - v.pos.x, dz = s.z - v.pos.z, d = Math.hypot(dx, dz) || 1, out = 0.5 + Math.random() * 0.8, side = (Math.random() - 0.5) * 1.4;
+      const x = s.x + dx / d * out - dz / d * side, z = s.z + dz / d * out + dx / d * side, g = groundAt(x, z, v.pos.y + 2);
+      e.pos.set(x, g !== null ? g : s.y, z); if (e.vel) e.vel.set(0, 0, 0);
+    }
+  }
+  // Killed in a seat (2026-12-06): their body goes down on the ground beside their door, not in the seat (it stayed sitting there, drawn by seat, till they came back)
+  function fallOut(e) {
+    const id = e === P ? me() : e.id, v = list.find(o => o.owner === id || (o.occ && o.occ.includes(id))); if (!v) return false;
+    const k = v.owner === id ? 0 : v.occ.indexOf(id), s = spotFor(v, k);
+    e.pos.set(s.x, s.y, s.z); if (e.vel) e.vel.set(0, 0, 0);
+    return true;
+  }
   function wreckFx(v) {
+    if (simulated(v)) { v.vel.x = v.vel.z = 0; v.speed = 0; v.steer = 0; v.pivot = 0; } // (it stops dead)
+    if (NET.role !== 'guest') spill(v);
     const p = engineWorld(v);
     // A grenade's blast (its flash, its sound and its damage, to people and vehicles near; guests see it from the host), from the whole body rather than just the engine
     // (2026-12-05): its rings are measured from the nearest of the body's boxes, and those aboard or against it are hit through it (it used to shelter them from its own blast)
-    if (NET.role !== 'guest') RANGE.boom(p, v.lastBy || null, 'wreck', { gap: e => hullGap(v, e), through: e => v.owner === e.id || v.occ.includes(e.id) || hullGap(v, e) < 0.6 });
-    for (let i = 0; i < 6; i++) _puff(GUN_FX.shotgun.flash.tex, p.clone().add(new V3((Math.random() - 0.5) * 1.2, Math.random() * 0.8, (Math.random() - 0.5) * 1.2)), 1.2 + Math.random(), 0.3, { flash: true, additive: true });
+    if (NET.role !== 'guest') RANGE.boom(p, v.lastBy || null, 'wreck', { gap: e => (v.owner === e.id || v.occ.includes(e.id) ? 0 : hullGap(v, e)), through: e => v.owner === e.id || v.occ.includes(e.id) || hullGap(v, e) < 0.6 });
+    for (let i = 0; i < 10; i++) _puff(GUN_FX.shotgun.flash.tex, p.clone().add(new V3((Math.random() - 0.5) * 2.4, Math.random() * 1.6, (Math.random() - 0.5) * 2.4)), 2.4 + Math.random() * 1.6, 0.45, { flash: true, additive: true }); // (bigger and brighter, 2026-12-06)
     if (simulated(v)) v.vy = (v.vy || 0) + (v.kind === 'motorcycle' ? 2.5 : 1.5); // it jumps a little
     v.smokeDeadT = 0;
     if (v.kind === 'motorcycle') blowWheel(v);
@@ -469,13 +493,38 @@
   const burns = v => v.kind === 'motorcycle' || !!v.ant; // (the jeep and the motorcycle)
   const FIRE_PAL = [null, [70, 14, 6], [130, 28, 8], [190, 56, 10], [228, 100, 18], [246, 150, 40], [252, 200, 80], [255, 236, 160]];
   const _fr = new THREE.Raycaster();
+  // The hood under the jeep's fire is burnt black (2026-12-06): a ragged blot of black and near-black pixels lying on its skin, as blocky as the flames (SCORCH.px
+  // pixels across, SCORCH.size metres)
+  const SCORCH = { px: 20, size: 1.25, lift: 0.012 };
+  let scorchTex = null;
+  function scorchMark(at, n) {
+    if (!scorchTex) {
+      const N = SCORCH.px, cv = document.createElement('canvas'); cv.width = cv.height = N; const ctx = cv.getContext('2d'), img = ctx.createImageData(N, N), d = img.data;
+      const lobes = [...Array(5)].map(() => [Math.random() * Math.PI * 2, 0.12 + Math.random() * 0.14]); // (a few bulges, so it isn't round)
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const dx = (x + 0.5) / N * 2 - 1, dy = (y + 0.5) / N * 2 - 1, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+        const edge = 0.62 + lobes.reduce((t, [la, h]) => t + h * Math.max(0, Math.cos(a - la)) ** 3, 0) + (Math.random() - 0.5) * 0.12, k = (r / edge), i = (y * N + x) * 4;
+        if (k > 1) { d[i + 3] = 0; continue; }
+        const c = k < 0.55 ? 8 : k < 0.85 ? 20 : 34; d[i] = c; d[i + 1] = c * 0.9; d[i + 2] = c * 0.8; d[i + 3] = k < 0.85 ? 255 : 200; // black at the middle, sooty at the edge
+      }
+      ctx.putImageData(img, 0, 0); scorchTex = new THREE.CanvasTexture(cv); scorchTex.magFilter = scorchTex.minFilter = THREE.NearestFilter;
+    }
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(SCORCH.size, SCORCH.size), new THREE.MeshBasicMaterial({ map: scorchTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    m.position.copy(at).addScaledVector(n, SCORCH.lift); m.quaternion.setFromUnitVectors(_c.set(0, 0, 1), n); m.rotateZ(Math.random() * Math.PI * 2);
+    return m;
+  }
   function startFire(v) {
     stopFire(v); if (!burns(v)) return;
+    let scorch = null;
     const at = engineAt(v), moto = v.kind === 'motorcycle'; v.body.updateMatrixWorld(true);
     if (v.shell) {
       _fr.set(at.clone().setY(4).applyMatrix4(v.body.matrixWorld), new V3(0, -1, 0).applyQuaternion(v.body.getWorldQuaternion(_bq)));
       const hit = _fr.intersectObject(v.shell, true).find(h => h.object !== (v.ant && v.ant.mesh));
-      if (hit) at.y = hit.point.applyMatrix4(_c2.copy(v.body.matrixWorld).invert()).y - 0.03; // (its foot just under the hood's skin)
+      if (hit) {
+        const inv = _c2.copy(v.body.matrixWorld).invert(), n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).transformDirection(inv);
+        at.y = hit.point.applyMatrix4(inv).y - 0.03; // (its foot just under the hood's skin)
+        scorch = scorchMark(hit.point, n); v.body.add(scorch);
+      }
     }
     const { w: W, h: H } = FIRE, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
     const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter;
@@ -483,9 +532,9 @@
     const fw = moto ? FIRE.widthMoto : FIRE.width;
     sp.center.set(0.5, 0); sp.scale.set(fw, fw * H / W, 1); sp.renderOrder = 5; // (drawn after the smoke round it)
     if (moto) v.g.add(sp); else { sp.position.copy(at); v.body.add(sp); } // (the motorcycle's follows its engine as it falls over: fireTick)
-    v.fire = { sp, tex, ctx: cv.getContext('2d'), img: new ImageData(W, H), heat: new Float32Array(W * H), age: 0, step: 0 };
+    v.fire = { sp, tex, scorch, ctx: cv.getContext('2d'), img: new ImageData(W, H), heat: new Float32Array(W * H), age: 0, step: 0 };
   }
-  function stopFire(v) { if (!v.fire) return; v.fire.sp.parent && v.fire.sp.parent.remove(v.fire.sp); v.fire.tex.dispose(); v.fire.sp.material.dispose(); v.fire = null; }
+  function stopFire(v) { if (!v.fire) return; v.fire.sp.parent && v.fire.sp.parent.remove(v.fire.sp); const sc = v.fire.scorch; if (sc) { sc.parent && sc.parent.remove(sc); sc.geometry.dispose(); sc.material.dispose(); } v.fire.tex.dispose(); v.fire.sp.material.dispose(); v.fire = null; }
   function fireTick(v, dt) {
     const F = v.fire; if (!F) return;
     if (v.kind === 'motorcycle') { // on top of the engine, the way up being the world's, whichever way the motorcycle lies
@@ -502,6 +551,20 @@
     const d = F.img.data;
     for (let i = 0; i < W * H; i++) { const c = FIRE_PAL[Math.min(7, Math.floor(heat[i] * 8))]; if (c) { d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; } else d[i * 4 + 3] = 0; }
     F.ctx.putImageData(F.img, 0, 0); F.tex.needsUpdate = true;
+  }
+  // The fire lights what's round it (2026-12-06): a warm, flickering glow from the burning wrecks nearest the camera, up to GLOW.n of them. A fixed set of lights,
+  // made once and left dark when nothing's burning (lights coming and going would have three.js build every material's shader again)
+  const GLOW = { n: 2, col: 0xff7428, power: 1.2, reach: 9, up: 0.45, rise: 0.6 };
+  const glows = [], _gw = new V3();
+  function glowTick(dt) {
+    if (!glows.length) for (let k = 0; k < GLOW.n; k++) { const l = new THREE.PointLight(GLOW.col, 0, GLOW.reach, 2); scene.add(l); glows.push({ l, t: Math.random() * 9 }); }
+    const lit = list.filter(v => v.fire).sort((a, b) => a.pos.distanceToSquared(camera.position) - b.pos.distanceToSquared(camera.position));
+    glows.forEach((G, k) => {
+      const v = lit[k]; if (!v) { G.l.intensity = 0; return; }
+      G.t += dt; v.fire.sp.getWorldPosition(_gw); G.l.position.set(_gw.x, _gw.y + GLOW.up, _gw.z);
+      const flick = 0.82 + 0.1 * Math.sin(G.t * 11) + 0.06 * Math.sin(G.t * 27 + 1.3) + Math.random() * 0.08; // (the flames' own flicker)
+      G.l.intensity = GLOW.power * flick * Math.min(1, v.fire.age / GLOW.rise);
+    });
   }
   // A piece blown off (a wheel, a door): a darkened copy of obj, turning about its middle (at, in obj's own frame; its origin if none), sent off at vel spinning,
   // bouncing on the ground until it lies flat. Its thin side is along its own x (a wheel's axle, a door's face), so flat is that side up; thick: half of it
@@ -581,11 +644,11 @@
     L.g.rotation.x += L.spin.x * dt; L.g.rotation.y += L.spin.y * dt; L.g.rotation.z += L.spin.z * dt;
     if (P0.y < KILL_Y) { scene.remove(L.g); L.gone = true; }
   }
-  // Smoke off a hurt vehicle's engine (and a wreck's, thick for a while, then a wisp)
+  // Smoke off a hurt vehicle's engine (and a wreck's, thick for a while, then a wisp: half as many puffs since 2026-12-06)
   function smokeTick(v, dt) {
     const h = hurt(v); if (h < SMOKE_AT) return;
     if (v.dead) v.smokeDeadT = (v.smokeDeadT || 0) + dt;
-    const heavy = h >= BLACK_AT, every = v.dead ? (v.smokeDeadT < 25 ? 0.05 : 0.3) : heavy ? 0.06 : 0.12;
+    const heavy = h >= BLACK_AT, every = v.dead ? (v.smokeDeadT < 25 ? 0.1 : 0.6) : heavy ? 0.06 : 0.12;
     if ((v.dmgSmokeT = (v.dmgSmokeT || 0) - dt) > 0) return; v.dmgSmokeT = every;
     const tex = GUN_FX.shotgun && GUN_FX.shotgun.smoke.tex; if (!tex) return;
     const p = engineWorld(v), dark = v.dead || heavy;
@@ -595,7 +658,7 @@
   // Back as good as new, where it started the round (a guest, when the host's vehicles say so)
   function revive(v) {
     if (v === cur) leave(true); if (v === ride) unride(true);
-    v.dead = false; v.hp = v.p.hp; v.netDmg = 0; v.smokeDeadT = 0; v.lastBy = null; v.blown = v.sag = null; stopFire(v); dropWheel(v); v.occ = v.occ.map(() => null); v.owner = null; v.net = null;
+    v.dead = false; v.hp = v.p.hp; v.netDmg = 0; v.smokeDeadT = 0; v.lastBy = null; v.blown = v.sag = null; stopFire(v); dropWheel(v); v.occ = v.occ.map(() => null); v.owner = null; v.claim = v.dropFor = null; v.botDrv = null; v.net = null;
     rebuild(v); if (NET.role !== 'guest') respawn(v);
   }
 
@@ -626,7 +689,9 @@
   const armorOf = v => (v.model && v.key === 'truck' ? TRUCK_ARMOR : v.model && v.key === 'jeep' ? JEEP_ARMOR : v.kind === 'motorcycle' ? MOTO_ARMOR : null);
   const _ai = new THREE.Matrix4(), _ao = new V3(), _ad = new V3(), _an = new V3();
   // First armour along a ray within far: { t, n (the face's normal, world), v }, or null. A box the ray starts inside doesn't
-  // count, so whoever sits in a seat shoots (and sees) out through the windows, and the open back.
+  // count, so whoever sits in a seat shoots (and sees) out through the windows, and the open back. Nor does a vehicle at all for a ray that starts inside its hull
+  // (2026-12-06): shooting from a seat down through your own door goes out through it, and doesn't hurt the vehicle you're in
+  const hullOf = boxes => boxes.hull || (boxes.hull = [0, 1, 2].map(a => [Math.min(...boxes.map(b => b[a * 2])), Math.max(...boxes.map(b => b[a * 2 + 1]))]));
   function armorRay(o, d, far) {
     let best = null;
     for (const v of list) {
@@ -635,6 +700,7 @@
       if (along < -4.5 || along > far + 4.5 || cx * cx + cy * cy + cz * cz - along * along > 20.25) continue;
       if (!v.armM) continue; _ai.copy(v.armInv);
       _ao.copy(o).applyMatrix4(_ai); _ad.copy(d).transformDirection(_ai);
+      const H = hullOf(boxes); if (_ao.x > H[0][0] && _ao.x < H[0][1] && _ao.y > H[1][0] && _ao.y < H[1][1] && _ao.z > H[2][0] && _ao.z < H[2][1]) continue; // (inside it)
       for (const b of boxes) {
         let t0 = -Infinity, t1 = Infinity, ax = -1, inside = true;
         for (let a = 0; a < 3; a++) {
@@ -657,10 +723,13 @@
   // The chase camera starts a little above and behind (CAM_PITCH, Austin's angle: 2026-11-03) and stays wherever the mouse leaves it
   const CAM_PITCH = 0.25, MOTORCYCLE_PITCH = -0.3; // MOTORCYCLE_PITCH: riding a motorcycle, the seat view looks this far down, so the handlebars sit across the bottom of the screen
   const seatPitch = () => (cur && cur.kind === 'motorcycle' ? MOTORCYCLE_PITCH : 0);
+  let wantOut = false; // you asked the bot driving to let you out
+  let holdE = null; // E going down by a free motorcycle: let go soon and you ride it; hold it (HOLD_E s) and you get on the back for a bot to drive (index.html's botDrive)
+  const HOLD_E = 0.45;
   let cur = null, ride = null, rideSeat = 0, view = 'chase', camYaw = 0, camPitch = CAM_PITCH, tuneOpen = false; // ride: the vehicle you're a passenger in, in seat rideSeat
   const camPos = new V3(), camLook = new V3();
   const me = () => (NET.role === 'guest' ? NET.myId : P.id);
-  const simulated = v => v.owner === me() || (!v.owner && NET.role !== 'guest'); // the driver runs their own vehicle; the host runs parked ones
+  const simulated = v => v.owner === me() || ((!v.owner || v.botDrv) && NET.role !== 'guest'); // the driver runs their own vehicle; the host runs parked ones, and those its bots drive
 
   function make(key, x, z, yaw) {
     const pr = PRESETS[key];
@@ -668,7 +737,7 @@
       pitchRate: 0, steer: 0, spin: 0, onGround: true, owner: null, net: null, dead: false, susp: { h: 0, hv: 0, p: 0, pv: 0, r: 0, rv: 0 }, prevV: new V3(), prevYaw: yaw, speed: 0, slip: 0 };
     v.hp = v.p.hp; list.push(v); rebuild(v); place(v); return v;
   }
-  function clearAll() { for (const v of list) { scene.remove(v.g); dropWheel(v); } list.length = 0; if (cur) soundStop(); cur = null; ride = null; setTune(false); }
+  function clearAll() { for (const v of list) { scene.remove(v.g); dropWheel(v); } list.length = 0; for (const G of glows) G.l.intensity = 0; if (cur) soundStop(); cur = null; ride = null; setTune(false); }
   function spawnLot(lot) { clearAll(); for (const [key, x, z, yaw] of lot) make(key, x, z, yaw); }
   // Take vehicles out: anyone in them gets out first; the rest keep their order
   function removeVehicles(vs) {
@@ -824,7 +893,7 @@
         const gv = vf * Math.tan(pT), hit = Math.max(0, gv - v.vy); v.pos.y = gc; v.vy = gv; v.onGround = true; v.pitch += (pT - v.pitch) * 0.6; // (the hit: how fast it meets the ground, not just how fast it falls: landing on a down slope is soft)
         v.susp.hv -= Math.min(4, hit * 0.25) * p.travel; // the body dips on landing
         if (hit > 5) { if (v === cur) shake = Math.max(shake, Math.min(0.09, hit * 0.006)); v.vel.multiplyScalar(Math.max(0.75, 1 - hit * 0.012)); thud(v, hit); }
-        if (hit > KNOCK.land) knock(v, (hit - KNOCK.land) * KNOCK.landK * p.hp); // (10 m/s is a drop of about 3.5 m)
+        if (hit > KNOCK.land) knock(v, (hit - KNOCK.land) * KNOCK.landK * p.hp * (v.kind === 'motorcycle' ? KNOCK.landMoto : 1)); // (10 m/s is a drop of about 3.5 m)
       }
     }
     v.gcPrev = gc;
@@ -937,10 +1006,33 @@
     }
   }
   // People on foot can't walk through vehicles, and a moving one knocks you aside
+  // The jeep's hood and roof take someone's weight (2026-12-06): jump onto the hood from the ground and onto the roof from the hood. [x0, x1, z0, z1, top] in its
+  // own frame (JEEP_ARMOR's tops). Someone standing there goes where the jeep goes; a step up of more than TOP_STEP (the roof's edge, from the hood) is a wall
+  const JEEP_TOPS = [[-1.03, 1.03, 0.74, 2.2, 1.53], [-1.03, 1.03, -2.07, 0.74, 2.23]], TOP_STEP = 0.45, TOP_EDGE = 0.45; // (TOP_EDGE: a body's width over the edge is enough)
+  const _tl = new V3(), _tw = new V3();
+  const topAt = (lx, lz, m) => { let t = null; for (const [x0, x1, z0, z1, y] of JEEP_TOPS) if (lx > x0 - m && lx < x1 + m && lz > z0 - m && lz < z1 + m && (t === null || y > t)) t = y; return t; };
+  function standOn(e, v) { // true: e is on (or above) its top, and nothing else of it pushes them about
+    if (v.key !== 'jeep' || !v.model || !v.armInv) return false;
+    const was = e.onTop && e.onTop.v === v ? e.onTop : null;
+    if (was) { _tw.copy(was.l).applyMatrix4(v.armM); e.pos.x += _tw.x - was.w.x; e.pos.z += _tw.z - was.w.z; e.pos.y += _tw.y - was.w.y; } // (carried along with it)
+    _tl.copy(e.pos).applyMatrix4(v.armInv);
+    let top = topAt(_tl.x, _tl.z, TOP_EDGE);
+    if (was && (top === null || top > was.l.y + TOP_STEP)) { // walked off the edge, or into the roof's side from the hood
+      if (top !== null) { _tl.x = was.l.x; _tl.z = was.l.z; top = was.l.y; _tw.copy(_tl).applyMatrix4(v.armM); e.pos.x = _tw.x; e.pos.z = _tw.z; e.vel.x = e.vel.z = 0; }
+      else { e.onTop = null; return false; }
+    }
+    if (top === null || _tl.y < top - TOP_STEP) { if (was) e.onTop = null; return false; }
+    if (_tl.y > top + 0.05 && !was) return true; // (in the air over it)
+    if (e.vel.y > 0 && _tl.y > top - 0.05) { e.onTop = null; return true; } // (jumping off it)
+    _tl.y = top; _tw.copy(_tl).applyMatrix4(v.armM); e.pos.copy(_tw); e.vel.y = 0; e.onGround = true;
+    e.onTop = { v, l: _tl.clone(), w: _tw.clone() };
+    return true;
+  }
   function blockBody(e) {
-    if (!list.length || (e === P && cur)) return;
+    if (!list.length || (e === P && cur)) { if (e.onTop) e.onTop = null; return; }
     for (const v of list) {
       if (v.pos.distanceTo(e.pos) > 12) continue;
+      if (standOn(e, v)) continue;
       for (const [x, y, z, r] of spheres(v)) {
         if (e.pos.y > y + r || e.pos.y + e.h < y - r - 0.3) continue;
         let nx = e.pos.x - x, nz = e.pos.z - z; const d = Math.hypot(nx, nz), min = r + R; if (d >= min || d < 1e-4) continue;
@@ -991,8 +1083,26 @@
     v.armM = v.armM || new THREE.Matrix4(); v.armInv = v.armInv || new THREE.Matrix4();
     v.g.updateMatrix(); v.body.updateMatrix(); v.armM.multiplyMatrices(v.g.matrix, v.body.matrix); v.armInv.copy(v.armM).invert();
   }
+  // Wheelies (2026-12-06): a motorcycle pulling away hard lifts its front wheel, the whole machine tipping back about where its back wheel meets the ground, more
+  // the harder it pulls (its own acceleration, so everyone sees it the same): a little (WHEELIE.small), or out of a burnout up to WHEELIE.max; it comes down as the pull eases off or it gets up to speed
+  const WHEELIE = { a0: 3, a1: 5.5, vMin: 0.3, vMax: 13, max: Math.PI / 4, small: 15 * Math.PI / 180, burn: 0.25, big: 2.5, smooth: 6, up: 5, down: 5 };
+  const _wl0 = new V3(), _wl1 = new V3();
+  function wheelie(v, dt) {
+    const W = WHEELIE, sp = v.speed || 0, a = dt > 0 && v.wlSp !== undefined ? (sp - v.wlSp) / dt : 0; v.wlSp = sp;
+    // Only a launch out of a burnout (held W.burn s or more) lifts it all the way, for the next W.big s; pulling away otherwise just lightens the front (W.small)
+    if (burnOf(v)) { v.wlBurn = (v.wlBurn || 0) + dt; v.wlBig = v.wlBurn >= W.burn ? W.big : 0; } else { v.wlBurn = 0; if (v.wlBig > 0) v.wlBig -= dt; }
+    if (Math.abs(a) < 60) v.wlA = (v.wlA || 0) + (a - (v.wlA || 0)) * Math.min(1, dt * W.smooth); // (not a jump in speed, as when it's put back on its wheels)
+    const want = !v.dead && v.onGround && sp > W.vMin && sp < W.vMax ? (v.wlBig > 0 ? W.max : W.small) * Math.max(0, Math.min(1, (v.wlA - W.a0) / (W.a1 - W.a0))) : 0;
+    v.wl = (v.wl || 0) + (want - (v.wl || 0)) * Math.min(1, dt * (want > (v.wl || 0) ? W.up : W.down));
+    if (v.wl < 1e-3) return;
+    const L = v.p.wheelbase / 2;
+    v.g.updateMatrix(); _wl0.set(0, 0, -L).applyMatrix4(v.g.matrix);
+    v.g.rotation.x -= v.wl; v.g.updateMatrix(); _wl1.set(0, 0, -L).applyMatrix4(v.g.matrix);
+    v.g.position.add(_wl0.sub(_wl1));
+  }
   function pose(v, dt) {
     v.g.position.copy(v.pos); v.g.rotation.set(-v.pitch, v.yaw, v.roll, 'YXZ');
+    if (v.kind === 'motorcycle') wheelie(v, dt);
     const s = v.susp, sg = v.sag; v.body.position.y = s.h - (sg ? sg.y : 0); v.body.rotation.set(-s.p + (sg ? sg.p : 0), 0, s.r + (sg ? sg.r : 0)); // (sg: a wrecked jeep down on the corners that lost their wheels)
     const burn = burnOf(v), r0 = rearFrom(v);
     v.spin += (v.speed || 0) / v.p.wheelR * dt; v.spinR = (v.spinR === undefined ? v.spin : v.spinR) + (burn ? BURN_SPIN : v.speed || 0) / v.p.wheelR * dt;
@@ -1093,11 +1203,12 @@
     if (z === 'rear') { const k = freeRear(v); return k > 0 ? [`E  Climb in the back of the ${n}`, () => rideAlong(v, k)] : [`The back of the ${n} is full`, null]; }
     if (z === 'passenger') return !v.occ[1] ? [`E  ${v.kind === 'motorcycle' ? 'Ride on the back of' : 'Ride along in'} the ${n}`, () => rideAlong(v, 1)] : [`The passenger seat is taken`, null];
     if (v.owner && v.owner !== me()) return v.seats.length > 1 ? [`Someone is driving: go round to the other side to ride along`, null] : [`Someone is riding the ${n}`, null];
+    if (v.kind === 'motorcycle' && !v.owner && !v.occ[1]) return [`E  Ride the ${n}   (hold E: on the back, a bot drives)`, () => enter(v)];
     return [`E  ${v.kind === 'motorcycle' ? 'Ride' : 'Drive'} the ${n}`, () => enter(v)];
   }
   function use(v) { const [text, act] = offer(v); if (act) act(); else note(text, 1.5); }
   function rideAlong(v, k) {
-    ride = v; rideSeat = k; v.occ[k] = me(); view = 'seat'; camYaw = 0; camPitch = 0; // in the fort you ride in your seat, ready to shoot
+    v.boardAt = P.pos.clone(); ride = v; rideSeat = k; v.occ[k] = me(); view = 'seat'; camYaw = 0; camPitch = 0; // in the fort you ride in your seat, ready to shoot
     camPos.copy(camera.position); camLook.copy(v.pos);
     if (NET.role === 'guest' && NET.conn && NET.conn.open) NET.conn.send({ t: 'vride', i: v.i, s: k });
     note(`${k > 1 ? 'In the back of' : 'Riding along in'} the ${v.name.toLowerCase()}. ${TOUCH ? 'Exit gets out' : 'V changes view, E gets out'}`, 3);
@@ -1106,16 +1217,41 @@
   function spotFor(v, k) {
     axes(v);
     const side = (v.kind === 'motorcycle' ? 0.4 : v.model ? v.model.half : v.p.track / 2) + 0.7, back = lenOf(v) / 2 - midOf(v) + 0.8;
-    const tries = k > 1 ? [[0, -back], [-side, -back + 1], [side, -back + 1]] : k === 1 ? [[side, 0], [-side, 0]] : [[-side, 0], [side, 0]];
+    const fwd = lenOf(v) / 2 + midOf(v) + 0.8;
+    const first = k > 1 ? [[0, -back], [-side, -back + 1], [side, -back + 1]] : k === 1 ? [[side, 0], [-side, 0]] : [[-side, 0], [side, 0]];
+    const tries = [...first, [-side, -back + 1], [side, -back + 1], [0, -back], [0, fwd], [-side, fwd - 1], [side, fwd - 1]];
+    // (only ground at about the vehicle's own level, with nothing between the seat and it: in a corner, the ground found past a wall was the cellar under
+    // the courtyard, or nothing at all, and you were put out under the map, 2026-12-06)
+    const ok = (x, g, z, sight = true) => {
+      if (g === null || Math.abs(g - v.pos.y) > 1.6 || meshBlocked(x, g + 0.05, z, STAND_H)) return false;
+      if (!sight || typeof tgRay !== 'function') return true;
+      return [1.1, 1.6].some(h => { // (at the waist or the head: one may start inside a low step the vehicle's up against)
+        const ox = v.pos.x, oy = v.pos.y + h, oz = v.pos.z, dx = x - ox, dy = g + h - oy, dz = z - oz, d = Math.hypot(dx, dy, dz);
+        return d < 0.01 || tgRay(ox, oy, oz, dx / d, dy / d, dz / d, d) >= d - 0.05;
+      });
+    };
     for (const [sr, sf] of tries) { // sr: toward the driver's right, sf: forward
       const x = v.pos.x + _r.x * sr + _f.x * sf, z = v.pos.z + _r.z * sr + _f.z * sf, g = groundAt(x, z, v.pos.y + 2);
-      if (g !== null && !meshBlocked(x, g + 0.05, z, STAND_H)) return new V3(x, g, z);
+      if (ok(x, g, z)) return new V3(x, g, z);
     }
-    return new V3(v.pos.x, v.pos.y + 1.5, v.pos.z);
+    for (let r = side + 0.3; r <= side + 3; r += 0.5) for (let i = 0; i < 16; i++) { // further out, all the way round
+      const a = v.yaw + i * Math.PI / 8, x = v.pos.x + Math.sin(a) * r, z = v.pos.z + Math.cos(a) * r, g = groundAt(x, z, v.pos.y + 2);
+      if (ok(x, g, z)) return new V3(x, g, z);
+    }
+    const e = v.boardAt; if (e && Math.hypot(e.x - v.pos.x, e.z - v.pos.z) > side - 0.3 && ok(e.x, groundAt(e.x, e.z, e.y + 0.5), e.z)) return e.clone(); // where you got on (if it's not where the vehicle is now)
+    for (let r = side; r <= side + 3; r += 0.5) for (let i = 0; i < 16; i++) { // the nearest open ground at its level, seen from the seat or not
+      const a = v.yaw + i * Math.PI / 8, x = v.pos.x + Math.sin(a) * r, z = v.pos.z + Math.cos(a) * r, g = groundAt(x, z, v.pos.y + 2);
+      if (ok(x, g, z, false)) return new V3(x, g, z);
+    }
+    return new V3(v.pos.x, v.pos.y + (v.kind === 'motorcycle' ? 1.2 : 2.3), v.pos.z); // nowhere at all: up on top (a jeep's roof holds you: standOn)
   }
   function unride(force) {
     const v = ride; if (!v) return false;
-    if (Math.hypot(v.vel.x, v.vel.z) > 9 && !force) { note('Wait till it slows down to get out', 1.5); return false; }
+    if (Math.hypot(v.vel.x, v.vel.z) > 9 && !force) { // a bot at the wheel pulls over to let you out (you get out once it's slowed down: update)
+      if (v.owner && !human(v.owner)) { pullOver(v); wantOut = true; note('The driver is pulling over', 1.5); } else note('Wait till it slows down to get out', 1.5);
+      return false;
+    }
+    wantOut = false;
     const spot = spotFor(v, rideSeat);
     P.pos.copy(spot); P.vel.set(0, 0, 0); P.yaw = Math.atan2(-_f.x, -_f.z); P.pitch = -0.1; P.viewY = spot.y + 1.6;
     if (v.occ[rideSeat] === me()) v.occ[rideSeat] = null;
@@ -1125,8 +1261,8 @@
   }
   function enter(v) {
     if (v.owner && v.owner !== me()) { note(`Someone is already in the ${v.name.toLowerCase()}`, 1.5); return; }
-    // a motorcycle starts in the rider's own eyes, the handlebars across the bottom of the screen (it started in the chase view until 2026-11-21); the truck behind it
-    v.owner = me(); v.net = null; cur = v; view = v.kind === 'motorcycle' ? 'seat' : 'chase'; camYaw = 0; camPitch = view === 'chase' ? CAM_PITCH : seatPitch();
+    // everything starts in the chase view, behind it (a motorcycle started in the rider's own eyes from 2026-11-21 to 2026-12-06; V still goes there)
+    v.boardAt = P.pos.clone(); v.owner = me(); v.net = null; cur = v; view = 'chase'; camYaw = 0; camPitch = view === 'chase' ? CAM_PITCH : seatPitch();
     camPos.copy(camera.position); camLook.copy(v.pos);
     if (!v.lightsSet && nightOn()) v.lightsOn = true; // headlights on by themselves at dusk and night, the first time (after that they're as someone left them)
     if (NET.role === 'guest' && NET.conn && NET.conn.open) NET.conn.send({ t: 'vreq', i: v.i });
@@ -1259,6 +1395,282 @@
   function sendParams(v) {
     const m = { t: 'vp', i: v.i, p: v.p };
     if (NET.role === 'guest') { if (NET.conn && NET.conn.open) NET.conn.send(m); } else broadcast(m);
+  }
+
+  // ---------------------------------------------------------------- bots at the wheel
+  // A person riding on their own in the jeep (any seat but the driver's) draws a bot over to drive (index.html's botDrive), which takes them round the ring road
+  // round the hill in the middle of the island a few times, then up the road into the fort: an assault, where the bots get out and fight. A bot can also take an
+  // empty vehicle it comes across (v.claim) and, once its side's bots nearby have climbed in, drive them straight up to the fort. The host runs it, as it runs its
+  // bots (v.botDrv: the driver's state)
+  // The ring road, a loop of [x, z] points about 2 m apart: road A from the junction below the fort down to clearing A, the dirt track under the mountains to
+  // clearing B, road B back up toward the valley, and the valley floor (the level's botLink) back to the junction
+  const RING = { step: 2, look: 6, lookK: 0.55, fast: 30, slow: 10, bendSlow: 0.4, gas: 2, steerK: 2.6, huntR: 32, huntLose: 45, huntCone: 1.3, huntFor: 8, huntRest: 3, near: 28, stuckT: 1.4, waitF: 2.5, backT: 1.6, ahead: 9, wide: 1.6 };
+  let ringLv = null, ringPts = null;
+  function ringRoad() {
+    if (ringLv === LV) return ringPts; ringLv = LV; ringPts = null;
+    if (!LV || !LV.tracks || !LV.tracks[0] || !LV.roads || !LV.roads.roads || !LV.roads.roads[1] || !LV.botLink) return null;
+    const raw = [...LV.tracks[0], ...LV.roads.roads[1].map(p => [p[0], p[1]]).reverse(), ...LV.botLink].filter((p, k, a) => !k || Math.hypot(p[0] - a[k - 1][0], p[1] - a[k - 1][1]) > 0.5);
+    const dense = typeof trackDense === 'function' ? trackDense([...raw, raw[0]]) : [...raw, raw[0]], out = [dense[0]];
+    let run = 0;
+    for (let k = 1; k < dense.length; k++) { run += Math.hypot(dense[k][0] - dense[k - 1][0], dense[k][1] - dense[k - 1][1]); if (run >= RING.step) { out.push(dense[k]); run = 0; } }
+    if (Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) < RING.step * 0.5) out.pop(); // (closed: the last point is the first)
+    return (ringPts = out);
+  }
+  const aboard = (v, by) => { const id = by === P ? me() : by && by.id; return !!id && !!v && (v.owner === id || v.occ.includes(id)); };
+  const human = id => { if (!id) return false; const e = ents.find(o => o.id === id); return !!e && !e.bot; };
+  // A jeep (or a motorcycle: hold E to get on the back) with someone riding in it and nobody at the wheel (or a bot): it wants a bot to drive
+  // (or one a bot has taken for an assault). Not again for the same people once a bot has dropped them at the fort (v.dropFor), till they get out and back in
+  const crew = v => v.occ.filter((id, k) => k > 0 && human(id)).sort().join(',');
+  function wantsDriver(v, b) {
+    if (v.dead || !(v.key === 'jeep' || v.kind === 'motorcycle') || !ringRoad() || (v.owner && !(b && v.owner === b.id))) return false;
+    if (b && v.claim === b.id) return true;
+    const c = crew(v); if (!c) { v.dropFor = null; return false; }
+    return c !== v.dropFor;
+  }
+  const dropOff = v => { v.dropFor = crew(v) || null; v.claim = null; };
+  const canAssault = () => { const N = driveNet(); return !!N && N.lanes.some(l => l.name === 'fort'); };
+  function botIn(v, b) { v.owner = b.id; v.net = null; v.botDrv = { i: -1, dir: 0, stuck: 0, back: 0, stop: 0, assault: v.claim === b.id }; if (!v.lightsSet && nightOn()) v.lightsOn = true; }
+  function pullOver(v) {
+    if (v.botDrv) v.botDrv.stop = 3;
+    else if (NET.role === 'guest' && NET.conn && NET.conn.open) NET.conn.send({ t: 'vstop', i: v.i }); // (the host runs the bot)
+  }
+  function botOut(v, b) { if (v.owner === b.id) v.owner = null; v.botDrv = null; }
+  const _bi = { thr: 0, steer: 0, hand: false, reset: false };
+  // ---------------------------------------------------------------- where bots drive (2026-12-06)
+  // A network of ways a vehicle can go, built once a level the first time a bot drives: the ring road and the main road from the junction up through the gate
+  // into the fort's courtyard (lanes), and the bunker track if a vehicle fits along all of it (drivable). Nodes every DNET.step metres, joined where lanes meet
+  const DNET = { step: 2, grade: 0.4, tilt: 0.36, halfW: 1.15, gateR: 12, gateV: 6 };
+  let dnetLv = null, dnet = null;
+  const resample = (pts, step) => { const out = [pts[0]]; let run = 0; for (let k = 1; k < pts.length; k++) { run += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); if (run >= step) { out.push(pts[k]); run = 0; } } if (out[out.length - 1] !== pts[pts.length - 1]) out.push(pts[pts.length - 1]); return out; };
+  const smooth = pts => resample(typeof trackDense === 'function' ? trackDense(pts) : pts, DNET.step);
+  // Can a vehicle drive straight from a to b ([x, z]), starting on the ground at g0 (or the ground there)? Every metre: ground (no higher than a step up or down
+  // from the last), a gentle enough slope along and across, above the water, and the way to the next metre clear at 0.7 and 1.5 m up, down the middle and either
+  // side. The ground's height at b if so, null if not
+  function drivable(a, b, g0) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(d)), ux = dx / (d || 1), uz = dz / (d || 1), rx = uz, rz = -ux;
+    let px = a[0], pz = a[1], pg = g0 !== undefined && g0 !== null ? g0 : groundAt(px, pz, 90); if (pg === null) return null;
+    for (let k = 1; k <= n; k++) {
+      const t = k / n, x = a[0] + dx * t, z = a[1] + dz * t, st = Math.hypot(x - px, z - pz), g = groundAt(x, z, pg + 2.5);
+      if (g === null || Math.abs(g - pg) > DNET.grade * st + 0.15 || g < waterAt(x, z) + 0.3) return null;
+      const gl = groundAt(x + rx * DNET.halfW, z + rz * DNET.halfW, g + 2), gr = groundAt(x - rx * DNET.halfW, z - rz * DNET.halfW, g + 2);
+      if (gl === null || gr === null || Math.abs(gl - gr) > DNET.tilt * 2 * DNET.halfW) return null;
+      for (const off of [-DNET.halfW, 0, DNET.halfW]) for (const h of [0.7, 1.5]) {
+        const ox = px + rx * off, oz = pz + rz * off, oy = pg + h, ex = x + rx * off - ox, ey = g + h - oy, ez = z + rz * off - oz, len = Math.hypot(ex, ey, ez);
+        if (tgRay(ox, oy, oz, ex / len, ey / len, ez / len, len) < len) return null;
+      }
+      px = x; pz = z; pg = g;
+    }
+    return pg;
+  }
+  function driveNet() {
+    if (dnetLv === LV) return dnet; dnetLv = LV; dnet = null;
+    const ring = ringRoad(); if (!ring || typeof tgRay !== 'function') return null;
+    const t0 = performance.now(), nodes = [], lanes = [];
+    const N = { nodes, lanes };
+    N.addLane = (name, pts, opts = {}) => {
+      const ids = pts.map(([x, z]) => { nodes.push({ x, z, nb: [], lane: name, cap: 99 }); return nodes.length - 1; });
+      for (let k = 1; k < ids.length; k++) N.link(ids[k - 1], ids[k], opts.k || 1);
+      if (opts.loop) N.link(ids[ids.length - 1], ids[0], 1);
+      lanes.push({ name, ids, ...opts }); return ids;
+    };
+    N.link = (a, b, k) => { const c = Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z) * k; nodes[a].nb.push([b, c]); nodes[b].nb.push([a, c]); };
+    N.nearest = (x, z, not) => { let best = -1, bd = Infinity; nodes.forEach((n, i) => { if (not && not(n)) return; const d = (n.x - x) ** 2 + (n.z - z) ** 2; if (d < bd) { bd = d; best = i; } }); return [best, Math.sqrt(bd)]; };
+    N.addLane('ring', ring, { loop: true });
+    // The main road up to the fort and in through the gate to the courtyard (LV.fortDrive, or the gate and the middle of the courtyard), and the branch to the bunker
+    if (LV.botMain) {
+      const g = LV.gate && LV.gate.at, end = LV.fortDrive || (g ? [[g[0], g[1] + 1], [g[0] + 0.2, g[1] - 4], [g[0] + 0.3, g[1] - 9]] : []);
+      const ids = N.addLane('fort', smooth([...LV.botMain, ...end]));
+      const [j, jd] = N.nearest(nodes[ids[0]].x, nodes[ids[0]].z, n => n.lane !== 'fort'); if (j >= 0 && jd < 8) N.link(ids[0], j, 1);
+      if (g) for (const i of ids) if (Math.hypot(nodes[i].x - g[0], nodes[i].z - g[1]) < DNET.gateR) nodes[i].cap = DNET.gateV; // (slow through the gate)
+      lanes[lanes.length - 1].end = ids[ids.length - 1];
+    }
+    if (LV.botBunker && drivableLine(LV.botBunker)) { const ids = N.addLane('bunker', smooth(LV.botBunker)); const [j, jd] = N.nearest(nodes[ids[0]].x, nodes[ids[0]].z, n => n.lane !== 'bunker'); if (j >= 0 && jd < 8) N.link(ids[0], j, 1); lanes[lanes.length - 1].end = ids[ids.length - 1]; }
+    // Lanes that cross or touch join there
+    for (let a = 0; a < nodes.length; a++) for (let b = a + 1; b < nodes.length; b++) if (nodes[a].lane !== nodes[b].lane && Math.hypot(nodes[a].x - nodes[b].x, nodes[a].z - nodes[b].z) < 2.5) N.link(a, b, 1);
+    dnet = N; console.info(`Drive network: ${nodes.length} nodes, ${lanes.map(l => l.name).join(', ')} (${Math.round(performance.now() - t0)} ms)`);
+    return dnet;
+  }
+  const drivableLine = pts => pts.every((p, k) => !k || drivable(pts[k - 1], p) !== null);
+  function dijkstra(nodes, from, to) { // cost from `from` to everything (or the way to `to`)
+    const dist = new Float64Array(nodes.length).fill(Infinity), prev = new Int32Array(nodes.length).fill(-1), open = [from]; dist[from] = 0;
+    while (open.length) {
+      let bi = 0; for (let k = 1; k < open.length; k++) if (dist[open[k]] < dist[open[bi]]) bi = k;
+      const i = open[bi]; open[bi] = open[open.length - 1]; open.pop();
+      if (i === to) break;
+      for (const [j, c] of nodes[i].nb) if (dist[i] + c < dist[j]) { if (dist[j] === Infinity) open.push(j); dist[j] = dist[i] + c; prev[j] = i; }
+    }
+    if (to === undefined) return dist;
+    if (dist[to] === Infinity) return null;
+    const way = []; for (let i = to; i >= 0; i = prev[i]) way.push(i); return way.reverse();
+  }
+  // ---------------------------------------------------------------- trips
+  // What a bot at the wheel does: a few laps of the ring road (TRIP.laps; none when it took the vehicle for an assault), then the shortest way up the road and in
+  // through the gate to the fort's courtyard, where it stops (D.done) and index.html's botDrive gets the bots out to fight. No fort on the level: laps for ever
+  const TRIP = { laps: [2, 3] };
+  // An enemy's vehicle within FOE.r: at least FOE.laps laps from then, and another while it's been seen in the last FOE.hold seconds (up to FOE.extra more);
+  // already within FOE.commit of the courtyard, it carries on in
+  const FOE = { r: 60, laps: 2, hold: 20, extra: 3, commit: 45 };
+  function nearNode(N, x, z, yaw) { // the nearest node, preferring one ahead
+    let best = 0, bd = Infinity; const fx = Math.sin(yaw), fz = Math.cos(yaw);
+    N.nodes.forEach((n, i) => { const dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz) + (dx * fx + dz * fz < 0 ? 4 : 0); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  function planTrip(v, D) {
+    const N = driveNet(); if (!N) return false;
+    const from = nearNode(N, v.pos.x, v.pos.z, v.yaw), fort = N.lanes.find(l => l.name === 'fort');
+    if (D.laps === undefined) D.laps = !fort ? Infinity : D.assault ? 0 : TRIP.laps[0] + (Math.random() * (TRIP.laps[1] - TRIP.laps[0] + 1) | 0);
+    if (D.laps <= 0 && D.foeT > 0 && (D.extra || 0) < FOE.extra) { D.laps = 1; D.extra = (D.extra || 0) + 1; } // (still at it with the other side's vehicle: another lap)
+    if (D.laps > 0) { // once round the ring the way it's facing
+      D.laps--;
+      const ring = N.lanes[0].ids, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+      let k0 = 0, kd = Infinity; ring.forEach((i, k) => { const d = Math.hypot(N.nodes[i].x - v.pos.x, N.nodes[i].z - v.pos.z); if (d < kd) { kd = d; k0 = k; } });
+      const a = N.nodes[ring[(k0 + 1) % ring.length]], b = N.nodes[ring[(k0 - 1 + ring.length) % ring.length]], dir = (a.x - b.x) * fx + (a.z - b.z) * fz >= 0 ? 1 : -1, way = [];
+      for (let s = 0; s <= ring.length; s++) way.push(ring[((k0 + dir * s) % ring.length + ring.length) % ring.length]);
+      return setRoute(v, D, from === way[0] ? way : [...(dijkstra(N.nodes, from, way[0]) || [from]), ...way.slice(1)], 'ring');
+    }
+    return setRoute(v, D, dijkstra(N.nodes, from, fort.end) || [from], 'fort');
+  }
+  function setRoute(v, D, ids, kind) {
+    const N = dnet; D.path = ids.map(i => [N.nodes[i].x, N.nodes[i].z, N.nodes[i].cap]); D.pi = 0; D.kind = kind; return true;
+  }
+  // ---------------------------------------------------------------- driving it
+  // Pure pursuit along the route: steer for the curve that runs through a point a little way ahead (further the faster), as fast as the bends coming up allow (each
+  // bend's speed from how sharp it is and how hard the tyres hold; braking for it in time), slower through the gate. Behind it (a dead end, or a new trip back the
+  // way it came): it backs round, the wheel the other way. An enemy on foot ahead: it leaves the route and runs them down (RING.hunt*), then picks it up again
+  const FEEL = { ang: 0.45, len: 2.5, k: 0.3, h: 0.8, push: 1.2 };
+  const AVOID = { scan: 40, horizon: 1.8, miss: 3.2, yieldK: 3, ahead: 6, k: 0.9, wide: 3.2, head: 0.12, gap: 5, closeK: 0.8, creep: 3, steer: 1.4 };
+  const DRIVE = { pace: 0.7, look: 4, lookK: 0.45, lookMax: 14, fast: 30, latK: 0.8, brake: 6, behind: 2.1, turned: 1.0, backFor: 2.5, arrive: 4 };
+  const enemyOf = (drv, e) => e !== drv && e.alive && !(typeof isArtist === 'function' && isArtist(e)) && (typeof teamsOn === 'function' && teamsOn() ? !sameTeam(drv, e) : true);
+  function botInput(v, dt) {
+    const D = v.botDrv, p = v.p, px = v.pos.x, pz = v.pos.z;
+    if (D.done) { const vf0 = v.vel.x * Math.sin(v.yaw) + v.vel.z * Math.cos(v.yaw); _bi.thr = vf0 > 0.4 ? -1 : vf0 < -0.4 ? 1 : 0; _bi.steer = 0; _bi.hand = Math.abs(vf0) < 0.5; return _bi; } // (at the fort: everyone out)
+    if (!D.path && !planTrip(v, D)) return parked;
+    const [fx, fz] = fwdOfYaw(v.yaw), vf = v.vel.x * fx + v.vel.z * fz, path = D.path, last = path.length - 1;
+    // Where it is along the route: the nearest point a little behind to well ahead of the last
+    let bd = Infinity; for (let k = Math.max(0, D.pi - 2); k <= Math.min(last, D.pi + 14); k++) { const d = (path[k][0] - px) ** 2 + (path[k][1] - pz) ** 2; if (d < bd) { bd = d; D.pi = k; } }
+    const end = path[last], toEnd = Math.hypot(end[0] - px, end[1] - pz);
+    const stops = D.kind === 'fort'; // (the fort: it stops there; a lap carries on into the next)
+    if (D.pi >= last - 1 && toEnd < DRIVE.arrive) { if (!stops) { D.path = null; return botInput(v, 0); } D.done = true; return botInput(v, dt); }
+    const drv = ents.find(e => e.id === v.owner) || null;
+    // The other side out driving too: it keeps to the ring road for a few laps more (its passengers shooting it out), and gives up on the fort for now
+    if (drv && (D.foeLook = (D.foeLook || 0) - dt) <= 0) {
+      D.foeLook = 0.5; D.foeT = Math.max(0, (D.foeT || 0) - 0.5);
+      const foe = list.some(o => {
+        if (o === v || o.dead || !o.owner || Math.hypot(o.pos.x - px, o.pos.z - pz) > FOE.r) return false;
+        const e = ents.find(x => x.id === o.owner); return !!e && enemyOf(drv, e);
+      });
+      if (foe) {
+        D.foeT = FOE.hold;
+        if (!D.foeLaps) { D.foeLaps = true; D.laps = Math.max(D.laps || 0, FOE.laps); D.extra = 0; }
+        const fe = D.kind === 'fort' && D.path[D.path.length - 1];
+        if (fe && Math.hypot(fe[0] - px, fe[1] - pz) > FOE.commit && !D.prey) D.path = null; // (not already up at the gate)
+      }
+    }
+    // Someone to run down: kept while they're alive, on foot and in reach, for huntFor seconds; then a rest before the next
+    const prey = D.prey, gone = e => !e.alive || VEH.carrying(e.id) || Math.hypot(e.pos.x - px, e.pos.z - pz) > RING.huntLose || Math.abs(e.pos.y - v.pos.y) > 4;
+    if (prey && (gone(prey) || (D.huntT += dt) > RING.huntFor)) { D.prey = null; D.rest = RING.huntRest; D.path = null; }
+    if (!D.prey && drv && !D.hold && (D.rest = (D.rest || 0) - dt) <= 0 && (D.look = (D.look || 0) - dt) <= 0) {
+      D.look = 0.3; let pick = null, pd = RING.huntR;
+      for (const e of ents) {
+        if (!enemyOf(drv, e) || v.occ.includes(e.id) || VEH.carrying(e.id) || Math.abs(e.pos.y - v.pos.y) > 3) continue;
+        const dx = e.pos.x - px, dz = e.pos.z - pz, d = Math.hypot(dx, dz);
+        if (d < pd && Math.abs(wrapA(Math.atan2(dx, dz) - v.yaw)) < RING.huntCone) { pick = e; pd = d; }
+      }
+      if (pick) { D.prey = pick; D.huntT = 0; }
+    }
+    if (!D.path) { if (!planTrip(v, D)) return parked; return botInput(v, 0); }
+    // The point to steer for, look metres along the route ahead of where it is
+    const look = Math.min(DRIVE.lookMax, DRIVE.look + Math.abs(vf) * DRIVE.lookK);
+    let tx = path[last][0], tz = path[last][1], run = Math.sqrt(bd);
+    for (let k = D.pi; k < last; k++) { const s = Math.hypot(path[k + 1][0] - path[k][0], path[k + 1][1] - path[k][1]); if (run + s >= look) { const f = (look - run) / s; tx = path[k][0] + (path[k + 1][0] - path[k][0]) * f; tz = path[k][1] + (path[k + 1][1] - path[k][1]) * f; break; } run += s; }
+    if (D.prey) { tx = D.prey.pos.x; tz = D.prey.pos.z; }
+    const ld = Math.max(2, Math.hypot(tx - px, tz - pz)), alpha = wrapA(Math.atan2(tx - px, tz - pz) - v.yaw);
+    // How fast: the slowest the bends ahead allow, each one's limit brought back to here at DRIVE.brake m/s² (and to a stop at the end)
+    const latA = p.maxLat * 9.8 * DRIVE.latK, reach = vf * vf / (2 * DRIVE.brake) + 12;
+    let want = D.prey || !stops ? DRIVE.fast : Math.min(DRIVE.fast, Math.sqrt(2 * DRIVE.brake * Math.max(0, toEnd - 2)) + 1), dist = 0;
+    if (!D.prey) for (let k = D.pi; k < last - 2 && dist < reach; k++) {
+      const a = path[k], b = path[k + 1], c = path[Math.min(last, k + 3)], s = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const turn = Math.abs(wrapA(Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1]))), arc = Math.hypot(c[0] - b[0], c[1] - b[1]) + s * 0.5;
+      const lim = Math.min(turn > 1e-3 ? Math.sqrt(latA * arc / turn) : 99, b[2] || 99);
+      want = Math.min(want, Math.sqrt(lim * lim + 2 * DRIVE.brake * dist)); dist += s;
+    }
+    want = Math.min(want, p.top / 3.6 * DRIVE.pace); // (bots drive a little under flat out)
+    if (Math.abs(alpha) > 1.2) want = Math.min(want, 5);
+    let friend = false, dodge = 0;
+    for (const e of ents) { // one of its own (or someone riding along) on foot ahead: stop for them; still there after a moment, go round them slowly
+      if (!e.alive || v.occ.includes(e.id) || e.id === v.owner || (drv && enemyOf(drv, e)) || VEH.carrying(e.id)) continue;
+      const dx = e.pos.x - px, dz = e.pos.z - pz, f = dx * fx + dz * fz, s = dx * fz - dz * fx;
+      if (f > 0 && f < RING.ahead + Math.max(0, vf) * 0.6 && Math.abs(s) < RING.wide && Math.abs(e.pos.y - v.pos.y) < 3) {
+        friend = true;
+        if ((D.waitF || 0) < RING.waitF) want = 0;
+        else { want = Math.min(want, f < 3 ? 0 : 2.5); dodge += Math.sign(wrapA(Math.atan2(dx, dz) - v.yaw)) || 1; }
+        break;
+      }
+    }
+    D.waitF = friend ? (D.waitF || 0) + dt : 0;
+    // Other vehicles in the way (driving, parked or wrecked): no faster than one ahead going the same way, and round it; one coming the other way, both keep to
+    // the same hand and pass. Not while running someone down
+    if (!D.prey) for (const o of list) {
+      if (o === v) continue;
+      const dx = o.pos.x - px, dz = o.pos.z - pz, f = dx * fx + dz * fz, range = AVOID.ahead + Math.max(0, vf) * AVOID.k;
+      if (Math.abs(o.pos.y - v.pos.y) > 3 || Math.abs(dx) + Math.abs(dz) > AVOID.scan) continue;
+      // Paths that meet in the next moment (where each is going, at the speed it's going): the smaller, or else the one behind, or else the later in the
+      // list, gives way, braking, and the other carries on
+      const wx = o.vel.x - v.vel.x, wz = o.vel.z - v.vel.z, w2 = wx * wx + wz * wz;
+      if (w2 > 1 && o.owner && !o.dead) { // (one standing still is just something in the way: below)
+        const t = -(dx * wx + dz * wz) / w2;
+        if (t > 0 && t < AVOID.horizon && Math.hypot(dx + wx * t, dz + wz * t) < AVOID.miss) {
+          const [ofx, ofz] = fwdOfYaw(o.yaw), behind = f > 0 && -(dx * ofx + dz * ofz) < 0, ms = v.p.mass, mo = o.p.mass;
+          if (behind || ms < mo * 0.8 || (ms < mo * 1.25 && f > 0 && list.indexOf(o) < list.indexOf(v))) want = Math.min(want, Math.max(0, Math.min(vf, t * AVOID.yieldK)));
+        }
+      }
+      if (f <= 0 || f > range) continue;
+      const side = dx * fz - dz * fx; if (Math.abs(side) > AVOID.wide) continue;
+      const beta = wrapA(Math.atan2(dx, dz) - v.yaw), of = o.vel.x * fx + o.vel.z * fz, near = (1 - f / range) * (1 - Math.abs(side) / AVOID.wide);
+      dodge += (Math.abs(beta) < AVOID.head || of < -2 ? 1 : Math.sign(beta)) * near;
+      want = Math.min(want, Math.max(AVOID.creep, of - 1 + (f - AVOID.gap) * AVOID.closeK));
+    }
+    // Trees, rocks and walls just ahead either side (feelers along the ground, at bumper height): ease away from the nearer, and slow if both are close
+    if (Math.abs(vf) > 0.3 || want > 0) {
+      const reachF = FEEL.len + Math.max(0, vf) * FEEL.k, gy = v.pos.y; let close = 0;
+      for (const sd of [-1, 1]) {
+        const a = v.yaw + sd * FEEL.ang, ux = Math.sin(a), uz = Math.cos(a), ex = px + ux * reachF, ez = pz + uz * reachF;
+        const ge = groundAt(ex, ez, gy + 3), rise = ge === null ? 0 : Math.max(-1.5, Math.min(1.5, ge - gy)), len = Math.hypot(reachF, rise);
+        const hit = tgRay(px, gy + FEEL.h, pz, ux * reachF / len, rise / len, uz * reachF / len, len);
+        if (hit < len) { const k = 1 - hit / len; dodge += sd * k * FEEL.push; close = Math.max(close, k); }
+      }
+      if (close > 0.5) want = Math.min(want, Math.max(AVOID.creep, want * (1.5 - close)));
+    }
+    if (D.stop > 0) { D.stop -= dt; want = 0; } // asked to stop (a passenger getting out)
+    if (D.hold) want = 0; // waiting for its side's bots to climb in (index.html's botDrive)
+    // Steering: the wheel angle for the arc through the target (2 L sin α / ld), as a share of how far the wheel turns at this speed
+    const sMax = p.steer * Math.PI / 180 / (1 + Math.abs(vf) / (p.steerFall / 3.6));
+    let steer = Math.max(-1, Math.min(1, -Math.atan(2 * p.wheelbase * Math.sin(alpha) / ld) / sMax));
+    if (dodge) steer = Math.max(-1, Math.min(1, steer + dodge * AVOID.steer));
+    let thr = Math.max(-1, Math.min(1, (want - vf) * RING.gas));
+    if (want === 0) thr = vf > 0.4 ? -1 : 0;
+    // The target behind it: back round (reversing turns it the other way, so the wheel goes the other way), till it's facing it
+    if (!D.back && want > 0 && Math.abs(alpha) > DRIVE.behind && Math.abs(vf) < 3) D.turnT = DRIVE.backFor;
+    if (D.turnT > 0) { D.turnT -= dt; if (Math.abs(alpha) < DRIVE.turned) D.turnT = 0; else { thr = vf > 0.5 ? -1 : -0.7; steer = Math.sign(alpha); } }
+    // Stuck (pushing on the gas and going nowhere): back up for a moment, steering the other way, then try again
+    if (D.back > 0) { D.back -= dt; thr = -0.8; steer = -steer; }
+    else if (want > 1 && Math.abs(vf) < 0.8 && !(D.turnT > 0)) { if ((D.stuck += dt) > RING.stuckT) { D.stuck = 0; D.back = RING.backT; if ((D.stuckN = (D.stuckN || 0) + 1) > 4) { D.path = null; D.stuckN = 0; } } }
+    else { D.stuck = 0; if (Math.abs(vf) > 3) D.stuckN = 0; }
+    // Stuck in one spot for STUCK_RESET s (within 3 m of where it was, whatever it tried): put back on its route a little way ahead (2026-12-06)
+    if (!D.anchor || D.hold || Math.hypot(px - D.anchor[0], pz - D.anchor[1]) > 3) { D.anchor = [px, pz]; D.anchorT = 0; } // (not while it waits for its side to climb in)
+    else if ((D.anchorT += dt) > STUCK_RESET) { rescue(v, D); _bi.thr = _bi.steer = 0; _bi.hand = false; return _bi; }
+    _bi.thr = thr; _bi.steer = steer; _bi.hand = want === 0 && Math.abs(vf) < 0.4;
+    return _bi;
+  }
+  const STUCK_RESET = 20;
+  function rescue(v, D) {
+    const path = D.path; D.anchor = null; D.anchorT = 0; D.stuck = D.back = D.turnT = 0; D.stuckN = 0;
+    if (path) for (let k = Math.min(path.length - 2, D.pi + 3); k < path.length - 1; k++) { // a clear spot on the route, 6 m on or more, facing along it
+      const [x, z] = path[k], [x2, z2] = path[k + 1], yaw = Math.atan2(x2 - x, z2 - z), g = groundAt(x, z, v.pos.y + 8);
+      if (Math.hypot(x - v.pos.x, z - v.pos.z) < 6 || g === null || !clearAt(v, x, g, z, yaw)) continue;
+      place(v, x, z, yaw, g); D.pi = k; return;
+    }
+    unstick(v); D.path = null; // (no route, or nowhere clear on it: the nearest clear spot, and a fresh route from there)
   }
 
   // ---------------------------------------------------------------- hooks the game calls
@@ -1504,9 +1916,12 @@
     spawn: (key, pos, yaw) => { const v = make(key, pos.x, pos.z, yaw); return v; },
     remove: removeVehicles,
     // A vehicle is wrecked: nobody can drive it, and anyone in it bails out
+    intact(v) { const o = v.kind === 'motorcycle' ? buildMotorcycle(v) : buildTruck(v); o.g.traverse(x => { if (x.isMesh) x.castShadow = x.receiveShadow = true; }); return o; }, // a fresh, whole copy of its body (the kill cam's, for before it was wrecked)
     wreck(v) { if (!v || v.dead) return; v.dead = true; v.hp = 0; darken(v); wreckFx(v); },
-    damage: damageV, // (v, amount, who): a shot into its body; on a guest it's sent to the host
+    damage: (v, d, by) => { if (!aboard(v, by)) damageV(v, d, by); }, // (v, amount, who): a shot into its body; on a guest it's sent to the host. Not from anyone in it
     blast: blastV,   // (where, distance -> damage to a person there, who): a grenade, mine or F tube shell
+    // Bots driving (index.html's botDrive): a jeep that wants a driver (someone riding, nobody at the wheel), and a bot getting in and out of its driver's seat
+    wantsDriver, botIn, botOut, dropOff, canAssault, ringRoad, driveNet, botInput, // (driveNet: the network bots drive, for a look at it)
     carrying: id => list.find(v => !v.dead && (v.owner === id || v.occ.includes(id))) || null, // the vehicle someone's driving or riding in
     update(dt) {
       if (!list.length) return;
@@ -1522,13 +1937,14 @@
           }
           if (v.pos.y < KILL_Y || v.wet > 2) { console.warn('Vehicle fell out of the world; last on the ground at [x, y, z]:', v.lastGround, v.name); v.wet = 0; respawn(v); }
         }
-        if (simulated(v)) { drive(v, dt, v.dead ? parked : v === cur && locked ? Object.assign(input(), { reset: resetQ }) : v === cur ? idle : parked); hitWalls(v); tyreMarks(v); }
+        if (simulated(v)) { drive(v, dt, v.dead ? parked : v === cur && locked ? Object.assign(input(), { reset: resetQ }) : v === cur ? idle : v.botDrv ? botInput(v, dt) : parked); hitWalls(v); tyreMarks(v); }
         else follow(v, dt);
       }
       resetQ = false;
       bumpVehicles();
       for (const v of list) if (simulated(v) && v.owner && !v.dead && !matchOver) runOver(v);
       for (const v of list) { suspension(v, dt); pose(v, dt); bodyMatrix(v); antennaTick(v, dt); fireTick(v, dt); smokeTick(v, dt); wheelTick(v, dt); }
+      glowTick(dt);
       // Dying in a vehicle leaves it where it is (you come back at a spawn point, on foot)
       if (!P.alive) { if (cur) leave(true); if (ride) unride(true); }
       if (cur && cur.dead) { leave(true); note('Bail out! It\'s wrecked', 2); }
@@ -1536,6 +1952,14 @@
       if (cur) { // the game still sees you where you're sitting
         const p = seatWorld(cur, 0); P.pos.set(p.x, p.y - 0.5, p.z); P.vel.copy(cur.vel); P.onGround = true;
       }
+      if (holdE) {
+        const h = holdE, v = h.v;
+        if (!P.alive || cur || ride || v.dead || v.owner || v.occ[1] || nearest() !== v) holdE = null;
+        else if (!keys.KeyE) { holdE = null; use(v); }
+        else if ((h.t += dt) >= HOLD_E) { holdE = null; rideAlong(v, 1); note(NET.role === 'guest' || bots.length ? 'On the back of the motorcycle: a bot is coming to drive' : 'On the back of the motorcycle', 2.5); }
+      }
+      if (ride && wantOut && Math.hypot(ride.vel.x, ride.vel.z) < 8) unride(false);
+      if (!ride) wantOut = false;
       if (ride) {
         if (ride.occ[rideSeat] !== me()) { ride = null; note('You were let out', 1.5); }
         else { const p = seatWorld(ride, rideSeat); P.pos.set(p.x, p.y - 0.5, p.z); P.vel.copy(ride.vel); P.onGround = true; }
@@ -1548,11 +1972,13 @@
     armorRay,
     // Someone sits in the truck or the jeep (behind its armour): how far above their position their head is (a seated body's position is half a metre under
     // the seat), else 0. The jeep's seats are lower in a lower cabin, so their heads are too
+    // Someone at point o is behind the back of the jeep that id sits in (2026-12-06): from there nobody in it can be shot, not even through a rear side window
+    behindJeep: (id, o) => { const v = list.find(v => v.key === 'jeep' && v.armInv && (v.owner === id || v.occ.includes(id))); return !!v && _ao.copy(o).applyMatrix4(v.armInv).z < JEEP_ARMOR[0][4]; },
     inArmour: id => { const v = list.find(v => v.model && v.kind === 'truck' && armorOf(v) && (v.owner === id || v.occ.includes(id))); return v ? (v.key === 'jeep' ? 1.3 : 1.45) : 0; },
     setModel,
     lampBeams, // the headlights that are on (headlights.js lights them at dusk and night)
     // For bots riding along (index.html's botRide): where seat k is in the world, where to get out of it, and a free seat to take (the front passenger's, else the back's)
-    seatAt: seatWorld, seatFace, exitSpot: spotFor, passPose: PASS,
+    seatAt: seatWorld, seatFace, exitSpot: spotFor, passPose: PASS, fallOut,
     freeSeat: v => (v.seats.length > 1 && !v.occ[1] && !v.seats[1].blocked ? 1 : freeRear(v)),
     toggleLights: () => (cur ? (toggleLights(), true) : false), // L at the wheel (and the touch Light button)
     driving: () => cur,
@@ -1569,7 +1995,9 @@
       if (!list.length) return false;
       if (code === 'KeyE') { // in or out; with no vehicle in reach E does its usual job (in Test Drive, nothing)
         if (cur) { leave(false); return true; } if (ride) { unride(false); return true; }
-        const v = P.alive ? nearest() : null; if (v) { use(v); return true; } return false;
+        const v = P.alive ? nearest() : null; if (!v) return false;
+        if (v.kind === 'motorcycle' && !v.dead && !v.owner && !v.occ[1] && zoneOf(v) === 'driver') { holdE = { v, t: 0 }; return true; } // a tap rides it, a hold gets on the back (update)
+        use(v); return true;
       }
       if ((cur || ride) && code === 'KeyV') { view = view === 'chase' ? 'seat' : 'chase'; camYaw = 0; camPitch = view === 'chase' ? CAM_PITCH : seatPitch(); return true; } // (each view starts from its own default)
       if (cur && code === 'KeyR') { resetQ = true; return true; }
@@ -1582,7 +2010,7 @@
       if (!list.length) return;
       if (!cur && !ride) return; // on foot: your own eyes (the game's camera)
       const v = cur || ride, k0 = cur ? 0 : rideSeat; axes(v); // (the view stays where you leave it: it no longer settles back behind the vehicle)
-      const fov = 72 + Math.min(14, Math.abs(v.speed || 0) * 0.25); if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      const fov = 72 + Math.min(14, Math.abs(v.speed || 0) * 0.25); if (camera.fov !== fov && !(ride && view === 'seat')) { camera.fov = fov; camera.updateProjectionMatrix(); } // (a passenger's own view: the game's, aiming down the sights)
       if (view === 'seat') { // the driver's eyes: open chassis, nothing in the way
         if (!v.armM) bodyMatrix(v);
         camera.position.copy(v.seats[k0].eye).applyMatrix4(v.armM); // (the same eyes you shoot from)
@@ -1613,14 +2041,14 @@
         if (e.rig.ikBent) armsBack(e.rig);
       }
       // A passenger holds the gun they have out, in either view (on foot, first person hides your own; the game swaps it as you change weapons: updateSelfView)
-      if (ride && P.rig && P.rig.gunVis) P.rig.gunVis.visible = P.alive && !P.rig.hideHeld;
+      if (ride && P.rig && P.rig.gunVis) P.rig.gunVis.visible = P.alive && !P.rig.hideHeld && view === 'chase'; // (in the seat's view it's the game's own, sights up)
       if ((cur || ride) && P.rig && P.rig.gear) P.rig.gear.visible = view === 'chase'; // the guns you carry show on your body in the chase view (not in your seat's view)
       if (cur && P.rig) seat(P.rig, P.rig.wrap, cur, dt, 0, P);
       if (ride && P.rig) seat(P.rig, P.rig.wrap, ride, dt, rideSeat, P);
       // Everyone else sits in their seats
       for (const v of list) v.occ.forEach((id, k) => {
         const who = k === 0 ? v.owner : id; if (!who || who === me()) return;
-        const e = ents.find(x => x.id === who && x !== P); if (e && e.rig && e.mesh) seat(e.rig, e.mesh, v, dt, k, e);
+        const e = ents.find(x => x.id === who && x !== P); if (e && e.alive !== false && e.rig && e.mesh) seat(e.rig, e.mesh, v, dt, k, e); // (not the dead: their body's on the ground: fallOut)
       });
     },
     exit: () => (cur ? leave(true) : unride(true)),
@@ -1648,14 +2076,15 @@
     },
     remoteState(r, s) { if (!Array.isArray(s)) return; const v = list[s[0] | 0]; if (v && v.owner === r.id) setNet(v, s); },
     welcome(r) { sendTo(r, { t: 'vpall', ps: list.map(v => v.p) }); },
-    onLeave(r) { for (const v of list) v.occ.forEach((o, q) => { if (q && o === r.id) v.occ[q] = null; }); for (const v of list) if (v.owner === r.id) { v.owner = null; if (v.net) { v.pos.set(v.net.x, v.net.y, v.net.z); v.vel.set(v.net.vx, 0, v.net.vz); } v.net = null; } },
+    onLeave(r) { for (const v of list) v.occ.forEach((o, q) => { if (q && o === r.id) v.occ[q] = null; }); for (const v of list) if (v.owner === r.id) { v.owner = null; v.botDrv = null; if (v.net) { v.pos.set(v.net.x, v.net.y, v.net.z); v.vel.set(v.net.vx, 0, v.net.vz); } v.net = null; } },
     onGuestMsg(r, m) { // host side
       const v = list[m.i | 0];
       if (m.t === 'vreq' && v) { if ((!v.owner || v.owner === r.id) && !v.dead) { v.owner = r.id; v.net = null; } else sendTo(r, { t: 'vdeny', i: v.i }); }
       else if (m.t === 'vfree' && v && v.owner === r.id) { if (Array.isArray(m.s)) { setNet(v, m.s); v.pos.set(v.net.x, v.net.y, v.net.z); v.yaw = v.net.yaw; v.vel.set(v.net.vx, 0, v.net.vz); } v.owner = null; v.net = null; }
       else if (m.t === 'vp' && v && v.owner === r.id) { applyParams(v, m.p); broadcast({ t: 'vp', i: v.i, p: v.p }, r.conn); }
       else if (m.t === 'vride' && v) { const q = m.s | 0; if (q > 0 && q < v.seats.length && (!v.occ[q] || v.occ[q] === r.id) && !v.dead) v.occ[q] = r.id; else sendTo(r, { t: 'vdeny', i: v.i, ride: 1 }); }
-      else if (m.t === 'vdmg' && v) damageV(v, Math.min(500, +m.d || 0), r); // a guest's shot
+      else if (m.t === 'vdmg' && v && !aboard(v, r)) damageV(v, Math.min(500, +m.d || 0), r); // a guest's shot (not into the vehicle they're in)
+      else if (m.t === 'vstop' && v) pullOver(v); // a guest riding with a bot driver wants out
       else if (m.t === 'vunride' && v) { const q = m.s | 0; if (v.occ[q] === r.id) v.occ[q] = null; }
     },
     onHostMsg(m) { // guest side; true when handled
