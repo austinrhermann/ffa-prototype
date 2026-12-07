@@ -9361,6 +9361,7 @@ function loop(now) {
   if (BULB.n.value) vmLight.color.add(_bulbCol.setRGB(1, 0.8, 0.5).multiplyScalar(Math.min(1.2, bulbAtCPU(camera.position)))); // (or in the bulbs' light)
   if (MUZ.n.value) vmLight.color.add(_bulbCol.setRGB(1, 0.78, 0.45).multiplyScalar(Math.min(3, muzAtCPU(camera.position) * 4))); // (and your own shots' flash)
   if (VIC.on) victoryHide();
+  if (VEH.mirrors) VEH.mirrors(); // (the jeep's side mirrors, from where everything is now)
   ps1Begin();
   renderer.clear();
   renderWorld();
@@ -9372,7 +9373,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=125"></script>
+<script src="vehicles.js?v=126"></script>
 <script src="range.js?v=59"></script>
 <script src="art.js?v=14"></script>
 <script src="headlights.js?v=37"></script>

@@ -283,11 +283,55 @@
     v.heads = v.tails = v.lens = v.tailLens = v.tailAt = v.dome = v.cabDome = v.grips = v.ant = v.doors = null; // (a model's lenses, or none for one built from boxes)
     Object.assign(v, v.kind === 'motorcycle' ? buildMotorcycle(v) : buildTruck(v));
     v.lamps = lampsOf(v);
+    v.mirrors = mirrorsOf(v);
     if (!v.occ || v.occ.length !== v.seats.length) v.occ = v.seats.map((_, k) => (v.occ && v.occ[k]) || null); // occ[k]: who's in seat k (0 is the driver's, kept in owner)
     if (v.hit) v.g.add(v.hit); // a shootable box, if the game gave it one
     if (v.dead) darken(v);
     scene.add(v.g); pose(v, 0);
     if (v.dead) startFire(v); // (a wreck drawn again, as when its model comes: still burning)
+  }
+  // ---------------------------------------------------------------- the jeep's side mirrors (2026-12-07)
+  // From the seats you see what's behind in them: a small, low-res picture (MIRROR.w x MIRROR.h) drawn each frame from a camera at the glass, looking the way the
+  // glass throws your eye's line back (one mirror a frame, in turn), over the model's own glass. Only the jeep you're in, and not in the kill cam
+  const MIRROR = { w: 40, h: 104, fov: 26, far: 90, lift: 0.004 };
+  const mirrorRT = [], _mc = new V3(), _mn = new V3(), _md = new V3(), _mq = new THREE.Quaternion();
+  let mirrorCam = null, mirrorTurn = 0;
+  function mirrorsOf(v) { // a plane on the back face (the glass) of each of the model's mirrors, in the body's frame
+    if (!(v.model && v.key === 'jeep')) return null;
+    let src = null; v.g.traverse(o => { if (!src && o.isMesh && o.name === 'Body_mirror') src = o; }); if (!src) return null;
+    v.g.updateMatrixWorld(true);
+    const M = new THREE.Matrix4().copy(v.body.matrixWorld).invert().multiply(src.matrixWorld), pos = src.geometry.attributes.position, nor = src.geometry.attributes.normal;
+    const out = [];
+    for (const side of [-1, 1]) {
+      const pts = [], n = new V3();
+      for (let i = 0; i < pos.count; i++) {
+        const p = new V3().fromBufferAttribute(pos, i).applyMatrix4(M), d = new V3().fromBufferAttribute(nor, i).transformDirection(M);
+        if (Math.sign(p.x) === side && d.z < 0) { pts.push(p); n.add(d); }
+      }
+      if (pts.length < 3) continue;
+      n.normalize(); const c = pts.reduce((a, q) => a.add(q), new V3()).divideScalar(pts.length);
+      const x = new V3(0, 1, 0).cross(n).normalize(), y = n.clone().cross(x);
+      const w = Math.max(...pts.map(q => q.clone().sub(c).dot(x))) * 2, h = Math.max(...pts.map(q => q.clone().sub(c).dot(y))) * 2;
+      const k = out.length; if (!mirrorRT[k]) { mirrorRT[k] = new THREE.WebGLRenderTarget(MIRROR.w, MIRROR.h, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); mirrorRT[k].texture.encoding = renderer.outputEncoding; mirrorRT[k].texture.wrapS = THREE.RepeatWrapping; mirrorRT[k].texture.repeat.x = -1; } // (flipped: a mirror's left is your right)
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: mirrorRT[k].texture, fog: false }));
+      m.matrix.makeBasis(x, y, n).setPosition(c.clone().addScaledVector(n, MIRROR.lift)); m.matrix.decompose(m.position, m.quaternion, m.scale);
+      m.visible = false; v.body.add(m); out.push(m);
+    }
+    return out;
+  }
+  function mirrors() {
+    const v = cur || ride, own = v && v.mirrors && v.mirrors.length && !v.dead && !(typeof KC !== 'undefined' && KC.on);
+    for (const o of list) if (o.mirrors) for (const m of o.mirrors) m.visible = !!own && o === v;
+    if (!own) return;
+    if (!mirrorCam) mirrorCam = new THREE.PerspectiveCamera(MIRROR.fov, MIRROR.w / MIRROR.h, 0.05, MIRROR.far);
+    const k = mirrorTurn = (mirrorTurn + 1) % v.mirrors.length, m = v.mirrors[k];
+    m.updateWorldMatrix(true, false); m.getWorldPosition(_mc); _mn.set(0, 0, 1).applyQuaternion(m.getWorldQuaternion(_mq));
+    _md.copy(_mc).sub(camera.position).normalize(); _md.addScaledVector(_mn, -2 * _md.dot(_mn)); // (your line of sight to it, thrown back off the glass)
+    mirrorCam.position.copy(_mc); mirrorCam.up.set(0, 1, 0); mirrorCam.lookAt(_mc.add(_md)); mirrorCam.updateMatrixWorld();
+    const was = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate;
+    renderer.shadowMap.autoUpdate = false; m.visible = false; // (the shadows as they are; and not the mirror in itself)
+    renderer.setRenderTarget(mirrorRT[k]); renderer.clear(); renderer.render(scene, mirrorCam);
+    renderer.setRenderTarget(was); renderer.shadowMap.autoUpdate = auto; m.visible = true;
   }
   // ---------------------------------------------------------------- headlights and tail lights (headlights.js lights them)
   // Each lamp: where it sits in the part it's fixed to (the body; a motorcycle's on the fork, so it turns with the bars), the way it
@@ -1950,6 +1994,7 @@
       o.lamps = lampsOf(o); return o;
     },
     kcLights(v, lit, alive) { v.kcLit = lit; v.kcAlive = alive; if (v.kcGhost) { v.kcGhost.lightsOn = lit; lampGlow(v.kcGhost); } }, // (the kill cam: the headlights on then, and not wrecked yet)
+    mirrors, // (index.html, just before the frame's drawn: the side mirrors' pictures)
     kcGlow: () => glowTick(0), // (the fire's light again, once kcLights has said which were burning then)
     wreck(v) { if (!v || v.dead) return; v.dead = true; v.hp = 0; darken(v); wreckFx(v); },
     damage: (v, d, by) => { if (!aboard(v, by)) damageV(v, d, by); }, // (v, amount, who): a shot into its body; on a guest it's sent to the host. Not from anyone in it
