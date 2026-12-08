@@ -1395,7 +1395,41 @@ const TUNNEL_MINIMAL = {
   // whose far face is the fort room's
   dark: [[-12.5, -5.14, 28.0, 30.6, -5.9, 2.65], [-9.15, -5.14, 28.0, 37.0, -5.9, -0.12]],
 };
-const LEVEL_DEFS = { boot: levelBoot, fortress: levelFortress }; // (boot: only until the fort is in)
+// The new map (James's sculpt, 2026-12-08), a test: ?map=new. The same fort, with a new room and tunnel, on new ground: tools/newmap builds it. Files: Newmap (the ground, the
+// trees, the courtyard), Newmap_col (what's collided with: the ground's the same triangles as drawn) and Fort_set (Fortress_v5 without its landscape).
+// Everything that patched the old ground at load is off. The trees are only pictures for now
+function levelNewMap() {
+  const L = levelFortress();
+  for (const k of ['ridges', 'range', 'tracks', 'trackLevel', 'hideRoads', 'fence', 'botKeepOut', 'roads', 'bunker', 'cellar', 'trees', 'solidFoliage', 'clearHalls', 'foliageWalk', 'groundFromDrawn',
+    'flatten', 'smoothGround', 'paintOnly', 'clearTrees', 'wreck', 'botMain', 'botLink', 'botBunker', 'bunkerSlope', 'bunkerInside']) delete L[k];
+  return Object.assign(L, {
+    mesh: 'Newmap', collide: 'Newmap_col', cs: 2.2, ox: -70, oz: -22, killY: -5, seaDeath: -1.5, // (the sea's at 0; the shallows' floor is 0.17 under it)
+    seaCliffs: [[-70, -46, -20, 34, 4]], // [x0, x1, z0, z1, below y]: off the west coast's cliff is out of the map; the beach in the north-east is the one way into the water
+    sun: { file: 'Newmap_sun', lo: [-58, -1, -10], n: [227, 117, 233], cell: 0.5, cols: 11 },
+    spawns: [[-2.8, 34, 1.6], [0.2, 34, 1.8], [-3.0, 37.5, 4.4], [-1.0, 37.5, 4.3], [-2, 37.5, -5.3], [2, 37.5, -5.3], [5.3, 37.5, 2.6], [4.6, 44.5, 5.2],
+      [-15, 24.5, 37], [-10, 24, 47], [7, 34, 38], [30, 39, 50], [31, 2, 9], [-48, 23.5, 35], [8, 45.5, 77], [-6, 35, 98], [14, 24, 55], [-12, 29.5, 19],
+      // the Pirates, by the bunker in the south-west, and Midas, in the south-east
+      [-31.8, 31.5, 78], [-33, 31.5, 81], [-36, 31.6, 82.2], [-39, 31.9, 81], [-40.2, 31.8, 78], [-39, 31.6, 75], [-36, 31.3, 73.8], [-34, 31.4, 76],
+      [38.2, 27.3, 88], [37, 27.3, 91], [34, 27.2, 92.2], [31, 27.2, 91], [29.8, 27.2, 88], [31, 27.2, 85], [34, 27.3, 83.8], [37, 27.3, 85]],
+    teamSpawns: { pirates: [18, 19, 20, 21, 22, 23, 24, 25], midas: [26, 27, 28, 29, 30, 31, 32, 33] },
+    ammo: [[0.0, 34, 2.0], [1.1, 34, 2.0, 1], [0.35, 37.5, -5.9, 1], [1.5, 37.5, -5.9], [-2.9, 37.5, 3.4, 1], [-3.7, 37.5, 4.0], [6.25, 44.5, 2.5, 1], [5.85, 44.5, 3.45], [5.9, 47.9, 1.1],
+      [-7.6, 34, -1.9], [14.8, 24, 55, 1], [30, 2, 9.5], [8.8, 45.5, 77, 1], [-5.2, 35, 98], [30.8, 39, 50, 1], [-47.2, 23.5, 35]],
+    heals: [[1.9, 34, 1.9], [-4.3, 37.5, 4.4], [1.0, 37.5, -5.3], [6.1, 44.5, 2.6], [-13, 24.5, 37], [7, 34, 39], [32, 2, 9], [-38, 31.8, 83], [36, 27.3, 86]],
+    pickups: [['rifle', -1.85, 37.5, 3.55], ['rifle', 8, 45.5, 76], ['bazooka', 14, 24, 54], ['bazooka', -6, 35, 97], ['uzi', -0.95, 37.5, -5.9], ['uzi', -7.6, 34, -1], ['shotgun', 0.4, 34, 0.65],
+      ['shotgun', 30, 39, 51], ['shotgun', 31, 2, 10], ['uzi', -48, 23.5, 36]],
+    vehicles: [['motorcycle', 14, 57, Math.PI / 2], ['truck', -14, 41, 0], ['jeep', -40, 72, 2.4], ['jeep', 33, 80, 3.1]],
+    fortNav: { box: [-57, -8.5, 54, 105.5], cell: 0.5, top: 56, bottom: -0.1 },
+    fortRoutes: {
+      front: [[-1.9, 33, 8], [-1.5, 33.5, 1.5]],
+      tunnel: [[-23, 26.8, 7.3], [-19.5, 27.5, 7.3], [-16, 27.5, 7.3], [-11.1, 30.3, 7.3], [-11.1, 33.5, 1.2], [-11.1, 33.5, -1.8], [-8.6, 33.5, -1.8], [-7, 33.5, 1.35], [-4, 33.5, 1.4], [-1.5, 33.5, 1.5]],
+    },
+    navLinks: [[[-2, 33.5, -5.5], [-2, 33.5, -5], [-2, 33.5, -4.5], [-2, 33.5, -4]], [[-10.6, 33.5, -1.81], [-10.1, 33.5, -1.81], [-9.6, 33.5, -1.81], [-9.1, 33.5, -1.81]]], // (and the new room's inner door)
+    botVias: [[-15, 24.5, 37], [-10, 24, 47], [7, 34, 38], [14, 24, 55], [8, 45.5, 77], [-48, 23.5, 35], [31, 2, 9], [-6, 35, 98]],
+    explore: [[2, 37.5, -5.3], [-2, 37.5, -5.3], [5.3, 44.5, 2.6], [4.6, 44.5, 5.2], [-3, 37.5, 4.4], [0.9, 37.5, 4.4], [-2.8, 34, 1.6], [5.3, 37.5, 2.6], [-7.6, 34, 0], [-18, 27.5, 7.3], [-15, 24.5, 37], [7, 34, 38]],
+  });
+}
+const NEW_MAP = new URLSearchParams(location.search).get('map') === 'new';
+const LEVEL_DEFS = { boot: levelBoot, fortress: NEW_MAP ? levelNewMap : levelFortress }; // (boot: only until the fort is in)
 function buildGrid(id) {
   H.fill(SOLID); U.fill(0); STAIR.fill(0); UW.fill(0); OVER.fill(1e9); EDGE.fill(0);
   const L = LEVEL_DEFS[id](); curLevel = id; TOP = L.top; SNOW = L.snow || null; LV = L;
@@ -3005,7 +3039,7 @@ function hillAbove(x, y, z) {
 // Out of the map: below the level's floor, or down near the sea round the island (L.seaDeath metres over it: off a cliff, or down the slope into it. There's sea
 // bed in places, and the shore's last few metres are no way back). Bots' walking map and the island's edge for them (onLand) stop short of it
 const seaLine = (x, z) => waterAt(x, z) + SEA_DEATH;
-const fellOut = e => e.pos.y < KILL_Y || (TG && e.pos.y < seaLine(e.pos.x, e.pos.z));
+const fellOut = e => e.pos.y < KILL_Y || (TG && e.pos.y < seaLine(e.pos.x, e.pos.z)) || (TG && !!LV && !!LV.seaCliffs && LV.seaCliffs.some(q => e.pos.x > q[0] && e.pos.x < q[1] && e.pos.z > q[2] && e.pos.z < q[3] && e.pos.y < q[4])); // (seaCliffs: the foot of a cliff with no way back up)
 function waterAt(x, z) {
   const W2 = TG.water;
   for (let k = 0; k < W2.length; k += 9) { const y = triYAt(W2, k, x, z); if (y !== null) return y; }
@@ -3902,7 +3936,7 @@ function loadModels() {
 }
 // Level sets: the drawn version (textured) and the collision version (never drawn), fetched the first time a level needs them.
 // Water bounds the island but isn't solid.
-const SET_FILES = { Fortress_v5: ['Fortress_v5_col', 'Fortress_ext', 'Fortress_ext_col', 'Crashed_Truck'] }; // (Crashed_Truck: the wreck on the hill, tools/build_crashed_truck.py: placeWreck)
+const SET_FILES = { Newmap: ['Newmap_col', 'Fort_set'], Fortress_v5: ['Fortress_v5_col', 'Fortress_ext', 'Fortress_ext_col', 'Crashed_Truck'] }; // (Crashed_Truck: the wreck on the hill, tools/build_crashed_truck.py: placeWreck)
 const setLoads = {};
 const levelSet = id => { const m = LEVEL_DEFS[id] && LEVEL_DEFS[id]().mesh; return SET_FILES[m] ? m : null; };
 const levelReady = id => { const d = levelSet(id); return !d || !!LEVEL_SCENES[d]; };
@@ -3914,7 +3948,7 @@ function loadSet(d) {
     if (wreck) LEVEL_SCENES.Crashed_Truck = wreck;
     if (ext) { // the new ground south of the old island (tools/build_fortress_ext.py) and its roads, drawn and collided with like the rest of the set
       ext.traverse(o => { if (o.isMesh && o.name === 'Road_ext') { o.castShadow = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = o.material.polygonOffsetUnits = -2; } });
-      sc.add(ext); col.add(extCol);
+      sc.add(ext); if (extCol) col.add(extCol); // (the new map's is the old set's fort, with no collision of its own: that's in Newmap_col)
     }
     sc.traverse(o => {
       if (!o.isMesh) return;
@@ -8977,7 +9011,7 @@ addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 function inviteURL(id) {
   const url = new URL(location.pathname, location.origin);
   // Preserve intentional test games and Vercel share-link access, without leaking pose/debug flags or fragments.
-  for (const key of ['test', '_vercel_share']) {
+  for (const key of ['test', 'map', '_vercel_share']) {
     if (params.has(key)) url.searchParams.set(key, params.get(key));
   }
   url.searchParams.set('join', id);
