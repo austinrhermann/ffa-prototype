@@ -1,4 +1,13 @@
-How the new map (?map=new) is built from James's sculpt (Terrain_game_ready/Terrain_sculpt_v3.blend).
+How the new map (?map=new) is built from James's sculpt.
+
+Now (2026-12-10): build_set.py, from James's joined set (Terrain_game_ready/Terrain_sculpt_v4_light.blend, the object "Set - collision": the ground and the
+fort as one closed mesh with its vertex paint). Save that object into a .blend of its own, then:
+  Blender -b --factory-startup -P build_set.py -- SET.blend ffa-newmap/models OUT
+It writes Newmap.glb (the set as drawn, and the sea), Newmap_col.glb (the same set with its stairs as ramps, the sea, and the bounds, shallows floor and
+edge ledge, taken from the Newmap_col.glb already in models) and Newmap_sun.png (the sun grid). Copy the three into models.
+The ramps' places are in FLIGHTS at the top of the script: move them if the stairs move.
+
+The first test (2026-12-08, the sculpt's v3, with trees and the old fort) used the other scripts here, kept as a record:
 
 These are the working scripts from the 2026-12-08 test run, kept as a record. The folder paths are placeholders (/PATH/TO/...)
 (W in assemble.py, the path in terrain.py, keepset.py and go.sh): set those before running them again.
