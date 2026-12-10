@@ -814,15 +814,40 @@ function darkSync() {
 const darkNear = (p, r = 0) => DARK.live.some(b => p.x > b.lo.x - r && p.y > b.lo.y - r && p.z > b.lo.z - r && p.x < b.hi.x + r && p.y < b.hi.y + r && p.z < b.hi.z + r); // in a dark place, or within r of one
 const inDarkCPU = p => darkNear(p);
 const FLASH_UNIFORMS = () => ({ flN: FLASH.n, flPos: FLASH.pos, flDir: FLASH.dir, flFar: FLASH.far, flCol: FLASH.col, flCone: FLASH.cone, flBand: FLASH.band, flAsp: FLASH.asp, flSoft: FLASH.soft, flMat: FLASH.mat, flShad: FLASH.shad, dkN: DARK.n, dkLo: DARK.lo, dkHi: DARK.hi, dkBLo: DARK.bLo, dkBHi: DARK.bHi, flDepth: FLASH.depth, flTexel: FLASH.texel, flCell: FLASH.cell });
+// Speckle (materials with the SPECKLE define: the new map's set): soft patches and fine grains in world space, so plain paint in shade still reads as a surface.
+// The fort (the vertex attribute fort, 1) gets more than the ground; the grains fade out with distance, where they'd only shimmer
+const SPECKLE_GLSL = `
+#ifdef SPECKLE
+varying float vFort;
+float spHash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float spNoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(spHash(i), spHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(spHash(i + vec3(0.0, 1.0, 0.0)), spHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(spHash(i + vec3(0.0, 0.0, 1.0)), spHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(spHash(i + vec3(0.0, 1.0, 1.0)), spHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+float speckle(vec3 p, float fort) {
+  float blot = spNoise(p * 1.7) * 0.6 + spNoise(p * 4.3) * 0.4;   // soft patches, 20 to 60 cm
+  float grain = spNoise(p * 13.0) * 0.55 + spNoise(p * 37.0) * 0.45; // soft speckles of a few cm
+  float near = clamp(1.0 - distance(p, cameraPosition) / 35.0, 0.0, 1.0);
+  return 1.0 + mix(0.08, 0.22, fort) * (blot - 0.5) * 1.4 + mix(0.06, 0.26, fort) * near * (grain - 0.5) * 1.6;
+}
+#endif
+`;
 THREE.MeshToonMaterial.prototype.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, { sunOn: SUN.on, sunMap: SUN.map, sunLo: SUN.lo, sunSize: SUN.size, sunGrid: SUN.grid, blN: BULB.n, blPos: BULB.pos, glN: GLOW.n, glPos: GLOW.pos, glCol: GLOW.col, mzN: MUZ.n, mzPos: MUZ.pos, mzK: MUZ.k, dkN: DARK.n, dkLo: DARK.lo, dkHi: DARK.hi, dkBLo: DARK.bLo, dkBHi: DARK.bHi, ...FLASH_UNIFORMS() });
-  sh.vertexShader = 'varying vec3 vSunPos;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+  sh.vertexShader = 'varying vec3 vSunPos;\n#ifdef SPECKLE\nattribute float fort; varying float vFort;\n#endif\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+    #ifdef SPECKLE
+      vFort = fort;
+    #endif
     vec4 sunWp = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
       sunWp = instanceMatrix * sunWp;
     #endif
     vSunPos = (modelMatrix * sunWp).xyz;`);
-  sh.fragmentShader = SUN_GLSL + DARK_GLSL + FLASH_GLSL + BULB_GLSL + GLOW_GLSL + MUZ_GLSL + sh.fragmentShader.replace('#include <aomap_fragment>', `
+  sh.fragmentShader = SUN_GLSL + SPECKLE_GLSL + DARK_GLSL + FLASH_GLSL + BULB_GLSL + GLOW_GLSL + MUZ_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    #ifdef SPECKLE
+      diffuseColor.rgb *= speckle(vSunPos, vFort);
+    #endif`).replace('#include <aomap_fragment>', `
     #ifdef USE_AOMAP
       reflectedLight.directDiffuse *= texture2D(aoMap, vUv2).r;
     #else
@@ -1420,6 +1445,15 @@ function levelNewMap() {
     pickups: [['rifle', -1.85, 37.5, 3.55], ['rifle', 8, 44.4, 76], ['bazooka', 14, 24, 54], ['bazooka', -6, 35, 97], ['uzi', -0.95, 37.5, -5.9], ['uzi', -7.6, 34, -1], ['shotgun', 0.4, 34, 0.65],
       ['shotgun', 30, 39, 51], ['shotgun', 31, 2, 10], ['uzi', -48, 23.5, 36]],
     vehicles: [['motorcycle', 14, 57, Math.PI / 2], ['truck', -14, 41, 0], ['jeep', -40, 72, 2.4], ['jeep', 33, 80, 3.1]],
+    // The tower room's back window to the roof (2026-12-10): walk into the window (up the step stool under it) and you're carried out, along to the ladder on the
+    // window's west side and up it onto the roof; walk off the roof at the top of the ladder and you're carried back down and in. Nothing to steer, nowhere to fall.
+    // path: the way up, in [x, y, z] and seconds to each point; in: where you stand to start in the room; top: where you stand on the roof to go back down
+    roofClimb: {
+      stool: [4.99, 5.59, 43.94, 44.4, -1.25, -0.8], ladder: { box: [3.85, 4.41, -2.25, -1.6, 44.4, 48.6], dir: [0, 1] },
+      in: { x: 5.29, z: -0.6, y: 43.94, r: 0.6 }, top: { x: 4.13, z: -1.25, y: 47.64, r: 0.4 }, // (top: right at the roof's edge, by the ladder)
+      path: [[5.29, 44.42, -1.0, 0.3], [5.29, 45.0, -1.45, 0.35], [5.29, 45.0, -2.05, 0.3], [4.13, 45.0, -2.05, 0.45], [4.13, 47.9, -2.05, 1.0], [4.13, 47.66, -1.05, 0.45]],
+      down: [5.29, 43.96, -0.45],
+    },
     fortNav: { box: [-57, -8.5, 54, 105.5], cell: 0.5, top: 56, bottom: -0.1 },
     fortRoutes: {
       front: [[-1.9, 33, 8], [-1.5, 33.5, 1.5]],
@@ -2582,6 +2616,7 @@ function addSetExtras(L) {
     const o = new THREE.Mesh(new THREE.BoxGeometry(0.3, top - bot, len), cm); o.position.set((x0 + x1) / 2, (top + bot) / 2, (z0 + z1) / 2); o.rotation.y = Math.atan2(x1 - x0, z1 - z0); col.add(o); o.updateMatrixWorld();
     o.userData.noShot = true; o.userData.thru = true; o.userData.botOnly = true; // blocks bots walking only: people, vehicles, bullets, bullet holes and sight lines pass through
   }
+  if (L.roofClimb) both(...L.roofClimb.stool); // the step stool under the tower's back window
   if (L.dropCollision) for (const n of L.dropCollision) { const o = col.getObjectByName(n); if (o && o.parent) o.parent.remove(o); }
   if (L.carThru) for (const n of L.carThru) { const o = col.getObjectByName(n); if (o) o.traverse(m => { m.userData.carThru = true; }); }
   if (L.dropDrawn) for (const n of L.dropDrawn) for (const g of [draw, col]) { const o = g.getObjectByName(n); if (o && o.parent) o.parent.remove(o); }
@@ -2706,6 +2741,7 @@ function buildWorld(L) {
     col.traverse(o => { if (o.isMesh && !o.userData.water && !o.userData.noShot && o.name !== (L.gate && L.gate.mesh)) { o.userData.tgShot = true; W.meshes.push(o); } });
     sc.traverse(o => { if (o.isMesh && (o.userData.paintOnly || (L.paintOnly || []).includes(o.name))) W.extra.push(o); });
     for (const l of L.ladders || []) if (!l.drawn) levelGroup.add(makeLadder(l));
+    if (L.roofClimb) levelGroup.add(makeLadder(L.roofClimb.ladder)); // (drawn only: the climb is carried, see walkRoofClimb)
     if (L.gate && L.gate.doors) levelGroup.add(buildDoors(L.gate.doors));
     if (L.towerDoor) { levelGroup.add(buildTowerDoor(L.towerDoor)); W.meshes.push(TDOOR.shot); }
     return;
@@ -3145,7 +3181,14 @@ function startPass(e, side) {
   e.vel.set(0, 0, 0);
 }
 function stepPass(e, dt) {
-  const ps = e.pass; ps.t += dt; const u = Math.min(1, ps.t / ps.dur);
+  const ps = e.pass; ps.t += dt;
+  if (ps.pts) { // a path (the roof climb): point to point, each leg in its own time; no control, no falling, until it ends
+    let t = ps.t, i = 0; while (i < ps.durs.length && t > ps.durs[i]) { t -= ps.durs[i]; i++; }
+    e.vel.set(0, 0, 0); e.onGround = true;
+    if (i >= ps.durs.length) { e.pos.copy(ps.pts[ps.pts.length - 1]); e.pass = null; } else e.pos.lerpVectors(ps.pts[i], ps.pts[i + 1], t / ps.durs[i]);
+    return;
+  }
+  const u = Math.min(1, ps.t / ps.dur);
   if (u < 0.5) e.pos.lerpVectors(ps.a, ps.m, u * 2); else e.pos.lerpVectors(ps.m, ps.b, u * 2 - 1);
   e.pos.y += Math.sin(u * Math.PI) * 0.15; e.vel.set(0, 0, 0); e.onGround = true;
   if (u >= 1) { e.pos.copy(ps.b); e.pass = null; }
@@ -3401,11 +3444,13 @@ function prepScene(sc) {
     if (paint) {
       const a = o.geometry.attributes.color, rgb = new Float32Array(a.count * 3), c = new THREE.Color();
       const k = !a.normalized ? 1 : a.array instanceof Uint16Array ? 1 / 65535 : a.array instanceof Uint8Array ? 1 / 255 : 1; // (stored as whole numbers: 0 to 1 here)
-      for (let i = 0; i < a.count; i++) { c.setRGB(a.getX(i) * k, a.getY(i) * k, a.getZ(i) * k).convertLinearToSRGB(); rgb[i * 3] = c.r; rgb[i * 3 + 1] = c.g; rgb[i * 3 + 2] = c.b; }
-      o.geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+      const fort = new Float32Array(a.count); // (the paint's alpha: 1 on the fort, 0 on the ground, for the speckle)
+      for (let i = 0; i < a.count; i++) { c.setRGB(a.getX(i) * k, a.getY(i) * k, a.getZ(i) * k).convertLinearToSRGB(); rgb[i * 3] = c.r; rgb[i * 3 + 1] = c.g; rgb[i * 3 + 2] = c.b; fort[i] = a.itemSize > 3 ? a.getW(i) * k : 0; }
+      o.geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); o.geometry.setAttribute('fort', new THREE.BufferAttribute(fort, 1));
     }
     o.material = toonMat({ map: m.map || null, color, side: m.side, skinning: !!o.isSkinnedMesh, emissive, emissiveMap: m.emissiveMap || null, vertexColors: paint,
       transparent: m.transparent, alphaTest: m.alphaTest, depthWrite: m.depthWrite, aoMap: m.aoMap || null }); o.material.name = m.name;
+    if (paint) o.material.defines = { SPECKLE: '' };
     o.castShadow = true; o.receiveShadow = !o.isSkinnedMesh; // characters take shadows only with the look
   });
   sc.updateMatrixWorld(true);
@@ -7338,7 +7383,7 @@ function updatePlayer(dt) {
   const sn = Math.sin(P.yaw), cs = Math.cos(P.yaw);
   let wx = -sn * ff + cs * ss, wz = -cs * ff - sn * ss;
   const len = Math.hypot(wx, wz); if (len > 1) { wx /= len; wz /= len; }
-  if (TG && !monitorOpen) walkWindow(wx, wz);
+  if (TG && !monitorOpen) { walkWindow(wx, wz); walkRoofClimb(wx, wz); }
   const lad = TG ? ladderAt(P.pos) : null;
   P.climb = lad ? wx * lad.dir[0] + wz * lad.dir[1] : 0; P.climbUp = !!(lad && keys.Space);
   const running = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.9) && !crouched && adsK < 0.5;
@@ -8277,6 +8322,19 @@ function climbWindow(side) {
   if (P.pass) return;
   startPass(P, side);
   if (side === 'out') hint('roofladder', 'The ladder beside the window goes up to the roof: walk into it to climb', 4);
+}
+// The new map's roof climb (LV.roofClimb): walking into the window from the room (or the stool) carries you up to the roof; walking off the roof's edge at the top
+// of the ladder carries you back down and in. Both face -z
+function walkRoofClimb(wx, wz) {
+  const rc = LV && LV.roofClimb; if (!rc || P.pass || !P.alive || !P.onGround || wz > -0.6) return;
+  const at = (q, dy) => Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < q.r && P.pos.y > q.y - 0.2 && P.pos.y < q.y + dy;
+  const pts = rc.path.map(q => new V3(q[0], q[1], q[2])), durs = rc.path.map(q => q[3]);
+  if (at(rc.in, 0.7) && Math.abs(P.pos.x - rc.in.x) < 0.45) {
+    P.pass = { pts: [P.pos.clone(), ...pts], durs, t: 0 }; P.vel.set(0, 0, 0);
+  } else if (at(rc.top, 0.4)) {
+    const back = [...pts].reverse(), bd = [...durs].reverse(); back.shift(); bd.shift(); // (from the roof edge: the path backwards, then into the room)
+    P.pass = { pts: [P.pos.clone(), ...back, new V3(...rc.down)], durs: [0.45, ...bd.slice(0, back.length - 1), 0.3], t: 0 }; P.vel.set(0, 0, 0);
+  }
 }
 // Walking into the window (square on to it, not past it) takes you through: no E needed
 function walkWindow(wx, wz) {

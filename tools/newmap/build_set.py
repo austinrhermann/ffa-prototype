@@ -1,10 +1,12 @@
 # The new map's files from James's joined set: Newmap.glb (drawn: the set, with its vertex paint, and the sea),
 # Newmap_col.glb (collided with: the same set with its stairs as ramps, the sea, and the old bounds, shallows floor and edge ledge)
-# and Newmap_sun.png (the sun grid). Run: Blender -b --factory-startup -P build_set.py -- SRC.blend OLD_MODELS_DIR OUT_DIR
+# and Newmap_sun.png (the sun grid). Run: Blender -b --factory-startup -P build_set.py -- SRC.blend OLD_MODELS_DIR OUT_DIR [FORT.blend]
+# FORT.blend: James's fort pieces ("fort - courtyard", "Fort- Battery Room", "Fort- Tower", "Stairs"): the set's points on them are marked as fort (the paint's
+# alpha), which the game speckles more than the ground
 import bpy,bmesh,numpy as np,sys,math,os,time,struct,zlib
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-SRC,OLD,OUT=sys.argv[sys.argv.index('--')+1:][:3]; os.makedirs(OUT,exist_ok=True)
+_a=sys.argv[sys.argv.index('--')+1:]; SRC,OLD,OUT=_a[:3]; FORT=_a[3] if len(_a)>3 else None; os.makedirs(OUT,exist_ok=True)
 t0=time.time(); log=lambda *a:print('SET',*a,round(time.time()-t0),'s',flush=True)
 bpy.ops.wm.read_homefile(use_empty=True); D=bpy.data; C=bpy.context
 with D.libraries.load(SRC) as (a,b): b.objects=['Set - collision']
@@ -72,7 +74,21 @@ for _ in range(200):
     for a_,b_ in ((0,1),(1,0)):
         k_=_ok[_E[:,a_]]; np.add.at(s_,_E[k_,b_],_c[_E[k_,a_],:3]); np.add.at(n_,_E[k_,b_],1)
     nw=(~_ok)&(n_>0); _c[nw,:3]=s_[nw]/n_[nw,None]; _c[nw,3]=1; _ok|=nw
-_c[~_ok]=(.5,.5,.5,1); R.color_attributes['Paint'].data.foreach_set('color',_c.ravel())
+_c[~_ok]=(.5,.5,.5,1)
+# the fort's points: alpha 1 (on one of the fort pieces, within 5 cm), the ground's 0
+_c[:,3]=0
+if FORT:
+    with D.libraries.load(FORT) as (a_,b_): b_.objects=[n for n in a_.objects if n in ('fort - courtyard','Fort- Battery Room','Fort- Tower','Stairs')]
+    _dg=C.evaluated_depsgraph_get(); _V=np.empty(len(R.vertices)*3); R.vertices.foreach_get('co',_V); _V=_V.reshape(-1,3); _f=np.zeros(len(_V),bool)
+    for _o in b_.objects:
+        C.scene.collection.objects.link(_o); _dg=C.evaluated_depsgraph_get(); _m=D.meshes.new_from_object(_o.evaluated_get(_dg)); _m.transform(_o.matrix_world)
+        _B=BVHTree.FromPolygons([v.co[:] for v in _m.vertices],[p.vertices[:] for p in _m.polygons]); lo_,hi_=np.min([v.co[:] for v in _m.vertices],0)-.1,np.max([v.co[:] for v in _m.vertices],0)+.1
+        for i in np.where(np.all((_V>lo_)&(_V<hi_),1))[0]:
+            h=_B.find_nearest(Vector(_V[i]),.05)
+            if h[0] is not None: _f[i]=True
+        C.scene.collection.objects.unlink(_o)
+    _c[_f,3]=1; log('fort points',int(_f.sum()),'of',len(_f))
+R.color_attributes['Paint'].data.foreach_set('color',_c.ravel())
 for a in [a.name for a in R.color_attributes if a.name!='Paint']: R.color_attributes.remove(R.color_attributes[a])
 _so=D.objects.new('Set',R); _so['vertexPaint']=1; draw.collection.objects.link(_so) # (the game keeps the colours of a mesh marked so)
 cm=D.materials.new('Col'); CM.materials.clear(); CM.materials.append(cm)
