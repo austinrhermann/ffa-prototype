@@ -850,6 +850,10 @@ THREE.MeshToonMaterial.prototype.onBeforeCompile = sh => {
     #endif`).replace('#include <aomap_fragment>', `
     #ifdef USE_AOMAP
       reflectedLight.directDiffuse *= texture2D(aoMap, vUv2).r;
+    #elif defined(SPECKLE)
+      // the new map's set casts and takes real-time shadows: near the camera they're all it gets; the sun grid only takes over past ~30 m, toward the
+      // edge of the shadow map (it follows the camera, 45 m each way), where it would otherwise have none
+      reflectedLight.directDiffuse *= mix(1.0, sunAt(vSunPos), smoothstep(28.0, 40.0, length(vSunPos.xz - cameraPosition.xz)));
     #else
       reflectedLight.directDiffuse *= sunAt(vSunPos);
     #endif`).replace('#include <tonemapping_fragment>', `
@@ -4010,7 +4014,10 @@ function loadSet(d) {
     sc.traverse(o => {
       if (!o.isMesh) return;
       if (o.material.map) o.material.map.anisotropy = 8;
-      if (o.material.aoMap || o.userData.vertexPaint) o.castShadow = false; // its shadows are baked in (the sun mask, or for the new map's set the sun grid); real-time ones are for what moves
+      if (o.material.aoMap) o.castShadow = false; // its shadows are baked in (the sun mask); real-time ones are for what moves
+      // the new map's set (vertexPaint) casts real-time shadows from its back faces only, so a lit face never shadows itself (no stripes); the set is closed, so
+      // every wall still has a back to cast from
+      if (o.userData.vertexPaint) { o.castShadow = true; o.receiveShadow = true; o.material.shadowSide = THREE.BackSide; }
       if (isWater(o)) { o.userData.water = true; o.castShadow = false; o.receiveShadow = false; }
       if (SMALL_TEX) for (const t of [o.material.map, o.material.emissiveMap, o.material.aoMap]) if (t) t.onUpdate = dropImage; // (only the game's own renderer draws the set)
     });
