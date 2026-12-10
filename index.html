@@ -851,9 +851,9 @@ THREE.MeshToonMaterial.prototype.onBeforeCompile = sh => {
     #ifdef USE_AOMAP
       reflectedLight.directDiffuse *= texture2D(aoMap, vUv2).r;
     #elif defined(SPECKLE)
-      // the new map's set casts and takes real-time shadows: near the camera they're all it gets; the sun grid only takes over past ~30 m, toward the
-      // edge of the shadow map (it follows the camera, 45 m each way), where it would otherwise have none
-      reflectedLight.directDiffuse *= mix(1.0, sunAt(vSunPos), smoothstep(28.0, 40.0, length(vSunPos.xz - cameraPosition.xz)));
+      // the new map's set casts and takes real-time shadows: out to ~50 m they're all it gets; the sun grid only takes over past that, toward the
+      // edge of the far shadow map (sunFar: it follows the camera, 60 m each way), where it would otherwise have none
+      reflectedLight.directDiffuse *= mix(1.0, sunAt(vSunPos), smoothstep(48.0, 58.0, length(vSunPos.xz - cameraPosition.xz)));
     #else
       reflectedLight.directDiffuse *= sunAt(vSunPos);
     #endif`).replace('#include <tonemapping_fragment>', `
@@ -973,6 +973,37 @@ const sunMap = () => GFX.lv <= GFX_LOW_LAMPS ? 1024 : 2048;
 sun.shadow.mapSize.set(sunMap(), sunMap());
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 150 });
 scene.add(sun);
+// Two shadow maps on levels that ask for them (LV.shadows, the new map): the sun's own, small and sharp round the camera (near), and sunFar's, wide and coarse.
+// sunFar gives no light (black): it's only there for its map. In the lighting, the sun's shadow is the near map's, fading to the far map's toward the near one's edge.
+// sunFar is in the scene only on such levels (so elsewhere every material has the one light, as before)
+const sunFar = new THREE.DirectionalLight(0x000000, 0); sunFar.castShadow = true;
+{
+  const c = THREE.ShaderChunk.lights_fragment_begin, a = c.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = c.indexOf('#endif', c.indexOf('#pragma unroll_loop_end', a)) + 6;
+  if (a < 0 || b < 6) console.warn('Shadow cascade: lights chunk not as expected');
+  else THREE.ShaderChunk.lights_fragment_begin = c.slice(0, a) + `#if ( NUM_DIR_LIGHTS > 1 ) && defined( RE_Direct ) && defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 1 )
+	DirectionalLight directionalLight;
+	directionalLight = directionalLights[ 0 ];
+	getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );
+	if ( all( bvec2( directLight.visible, receiveShadow ) ) ) {
+		vec3 csN = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w;
+		vec2 csE = min( csN.xy, 1.0 - csN.xy );
+		float csK = smoothstep( 0.0, 0.1, min( csE.x, csE.y ) ), csS = 1.0, csF = 1.0;
+		if ( csK > 0.0 ) csS = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
+		if ( csK < 1.0 ) csF = getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] );
+		directLight.color *= mix( csF, csS, csK );
+	}
+	RE_Direct( directLight, geometry, material, reflectedLight );
+#else
+` + c.slice(a, b) + `
+#endif` + c.slice(b);
+}
+// Each map follows the camera in whole steps of its own texels (in the light's view), so its grid stays fixed to the world as you move: no crawling edges
+function snapSunTo(l, half, res) {
+  const t = half * 2 / res, z = _snZ.copy(SUN_DIR).normalize(), x = _snX.set(0, 1, 0).cross(z).normalize(), y = _snY.copy(z).cross(x), c = camera.position;
+  l.target.position.copy(x).multiplyScalar(Math.round(c.dot(x) / t) * t).addScaledVector(y, Math.round(c.dot(y) / t) * t).addScaledVector(z, c.dot(z));
+  l.position.copy(l.target.position).addScaledVector(z, 60); l.target.updateMatrixWorld();
+}
+const _snX = new THREE.Vector3(), _snY = new THREE.Vector3(), _snZ = new THREE.Vector3();
 const boomLight = new THREE.PointLight(0xffaa55, 0, 18); scene.add(boomLight);
 
 const vmScene = new THREE.Scene();
@@ -1460,6 +1491,7 @@ function levelNewMap() {
       path: [[5.29, 44.42, -1.0, 0.3], [5.29, 45.0, -1.45, 0.35], [5.29, 45.0, -2.05, 0.3], [4.13, 45.0, -2.05, 0.45], [4.13, 47.9, -2.05, 1.0], [4.13, 47.66, -1.05, 0.45]],
       down: [5.29, 43.96, -0.45],
     },
+    shadows: { near: [20, -0.0002, 0.025], far: [60, -0.0004, 0.08] }, // (two maps, see sunFar: 2 cm texels near you, 6 cm out to ~55 m)
     fortNav: { box: [-57, -8.5, 54, 105.5], cell: 0.5, top: 56, bottom: -0.1 },
     fortRoutes: {
       front: [[-1.9, 33, 8], [-1.5, 33.5, 1.5]],
@@ -2741,6 +2773,15 @@ function buildWorld(L) {
   camera.far = L.far || (L.mesh ? 400 : 300); camera.updateProjectionMatrix();
   if (!L.mesh) { sun.position.copy(SUN_DIR).multiplyScalar(60); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); }
   sun.shadow.bias = L.mesh ? -0.0008 : 0; sun.shadow.normalBias = L.mesh ? 0.07 : 0; // enough to keep walls side-on to the sun free of stripes
+  // two maps (see sunFar): near [half width, bias, normal bias], far the same; with front faces casting and small biases, so light doesn't slip through seams
+  const SH = L.shadows, nearHalf = SH ? SH.near[0] : 45;
+  Object.assign(sun.shadow.camera, { left: -nearHalf, right: nearHalf, top: nearHalf, bottom: -nearHalf }); sun.shadow.camera.updateProjectionMatrix();
+  if (SH) {
+    [, sun.shadow.bias, sun.shadow.normalBias] = SH.near; [, sunFar.shadow.bias, sunFar.shadow.normalBias] = SH.far;
+    Object.assign(sunFar.shadow.camera, { left: -SH.far[0], right: SH.far[0], top: SH.far[0], bottom: -SH.far[0], near: 0.5, far: 200 }); sunFar.shadow.camera.updateProjectionMatrix();
+    sunFar.shadow.mapSize.set(sunMap(), sunMap()); if (sunFar.shadow.map) { sunFar.shadow.map.dispose(); sunFar.shadow.map = null; }
+    if (!sunFar.parent) scene.add(sunFar, sunFar.target);
+  } else if (sunFar.parent) scene.remove(sunFar, sunFar.target);
   if (L.mesh) {
     const sc = LEVEL_SCENES[L.mesh], col = LEVEL_SCENES[L.collide || L.mesh]; levelGroup.add(sc);
     col.updateMatrixWorld(true); // never drawn, but bullets and sight lines still test against it
@@ -4015,9 +4056,9 @@ function loadSet(d) {
       if (!o.isMesh) return;
       if (o.material.map) o.material.map.anisotropy = 8;
       if (o.material.aoMap) o.castShadow = false; // its shadows are baked in (the sun mask); real-time ones are for what moves
-      // the new map's set (vertexPaint) casts real-time shadows from its back faces only, so a lit face never shadows itself (no stripes); the set is closed, so
-      // every wall still has a back to cast from
-      if (o.userData.vertexPaint) { o.castShadow = true; o.receiveShadow = true; o.material.shadowSide = THREE.BackSide; }
+      // the new map's set (vertexPaint) casts and takes real-time shadows, from its front faces (back faces left gaps at the seams, where light got through);
+      // the level's small biases (LV.shadows) keep lit faces from shadowing themselves
+      if (o.userData.vertexPaint) { o.castShadow = true; o.receiveShadow = true; o.material.shadowSide = THREE.FrontSide; }
       if (isWater(o)) { o.userData.water = true; o.castShadow = false; o.receiveShadow = false; }
       if (SMALL_TEX) for (const t of [o.material.map, o.material.emissiveMap, o.material.aoMap]) if (t) t.onUpdate = dropImage; // (only the game's own renderer draws the set)
     });
@@ -7302,7 +7343,7 @@ function setGfx(lv) {
   $('sgfx').value = lv; $('ogfx').textContent = GFX_NAMES[lv - 1];
   renderer.domElement.style.imageRendering = gfxLines() ? 'pixelated' : '';
   LAMP_Q.mode = LAMP_Q.fixed || (lv <= GFX_LOW_LAMPS ? 'own' : 'full'); LAMP_Q.beams = lampGlow(lv);
-  const m = sunMap(); if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
+  const m = sunMap(); for (const l of [sun, sunFar]) if (l.shadow.mapSize.x !== m) { l.shadow.mapSize.set(m, m); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   DYN.i = 0; setPixelRatio();
 }
 $('sgfx').value = GFX.lv; $('ogfx').textContent = GFX_NAMES[GFX.lv - 1];
@@ -9461,7 +9502,8 @@ function loop(now) {
   if (isTouch) touchTick(dt);
   kcTick(dt); kcApply(); // (the kill cam: the world as it was, seen from behind you)
   if (KC.on) LAMPS.after(dt); // (and its lamps again, from where everyone was then: your flashlight too)
-  if (TG) { sun.position.copy(camera.position).addScaledVector(SUN_DIR, 60); sun.target.position.copy(camera.position); sun.target.updateMatrixWorld(); }
+  if (TG && LV.shadows) { snapSunTo(sun, LV.shadows.near[0], sun.shadow.mapSize.x); snapSunTo(sunFar, LV.shadows.far[0], sunFar.shadow.mapSize.x); }
+  else if (TG) { sun.position.copy(camera.position).addScaledVector(SUN_DIR, 60); sun.target.position.copy(camera.position); sun.target.updateMatrixWorld(); }
   updateSkyDiscs();
   const dk = inDarkCPU(camera.position) ? DARK_VM : 1; // and in the dark with you
   if (LITE) renderer.shadowMap.autoUpdate = dk === 1; // (in a dark place the sun's shadows can't be seen: its map isn't drawn again till you're out)
