@@ -35,3 +35,8 @@ twelve models), saved in a .blend, then:
   Blender -b --factory-startup -P build_trees.py -- TREES.blend OUT
 writes Newmap_trees.glb (each model's mesh once, every copy where he put it: the game draws each model as one instanced mesh) and Newmap_trees_col.glb
 (the trees' own meshes as collision, which stops walking, bullets and sight alike; the palms have none for now).
+
+Baked shadows (2026-12-11): the set's and the trees' shadows from the game's one sun, baked onto the set's UV map, and the sun grid made again with the trees:
+  Blender -b -P bake_shadows.py -- SRC.blend OUT          (SRC: "Set - collision" and the "Game Trees" objects; Cycles on the GPU, ~1 minute at 4096)
+then build_set.py with --shadow OUT/Set_shadow.png as well as --tex (it takes OUT/Newmap_sun.png too). The game multiplies the set's sunlight by it; the one
+real-time shadow map is for characters and pickups only. If the sun's angle changes (LOOK_DEFAULT az/el), bake again.

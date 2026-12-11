@@ -850,8 +850,8 @@ THREE.MeshToonMaterial.prototype.onBeforeCompile = sh => {
     #endif`).replace('#include <aomap_fragment>', `
     #ifdef USE_AOMAP
       reflectedLight.directDiffuse *= texture2D(aoMap, vUv2).r;
-    #elif defined(SPECKLE) || defined(REALSUN)
-      // the new map's set (and its trees, REALSUN) casts and takes real-time shadows: out to ~50 m they're all it gets; the sun grid only takes over past that, toward the
+    #elif defined(SPECKLE)
+      // the new map's set, without its baked shadows (aoMap, above), casts and takes real-time shadows: out to ~50 m they're all it gets; the sun grid only takes over past that, toward the
       // edge of the far shadow map (sunFar: it follows the camera, 60 m each way), where it would otherwise have none
       reflectedLight.directDiffuse *= mix(1.0, sunAt(vSunPos), smoothstep(48.0, 58.0, length(vSunPos.xz - cameraPosition.xz)));
     #else
@@ -1493,7 +1493,8 @@ function levelNewMap() {
       path: [[5.29, 44.42, -1.0, 0.3], [5.29, 45.0, -1.45, 0.35], [5.29, 45.0, -2.05, 0.3], [4.13, 45.0, -2.05, 0.45], [4.13, 47.9, -2.05, 1.0], [4.13, 47.66, -1.05, 0.45]],
       down: [5.29, 43.96, -0.45],
     },
-    shadows: { near: [20, -0.0002, 0.025], far: [60, -0.0004, 0.08] }, // (two maps, see sunFar: 2 cm texels near you, 6 cm out to ~55 m)
+    // (2026-12-11: the set's and the trees' shadows are baked, tools/newmap/bake_shadows.py; the one real-time shadow map is for characters and pickups. The two
+    // maps it had (shadows: near and far, see sunFar) are no longer used)
     fortNav: { box: [-57, -8.5, 54, 105.5], cell: 0.5, top: 56, bottom: -0.1 },
     fortRoutes: {
       front: [[-1.9, 33, 8], [-1.5, 33.5, 1.5]],
@@ -3489,8 +3490,8 @@ function prepScene(sc) {
     const emissive = m.emissive ? m.emissive.clone() : new THREE.Color(0); if (!m.emissiveMap) emissive.convertLinearToSRGB();
     // Glowing parts (LEDs, the computer screen) keep their glow; the poster keeps its see-through edges
     // Painted with vertex colours (the new map's set: its node says vertexPaint): kept, as RGB in the game's colour space, like the colours above
-    // The new map's trees (their node says tree, or their parent's does for a tree of more than one material): drawn instanced (instanceTrees), with real-time
-    // shadows like the set; those painted with vertex colours (vertexColor: the palms, the flame tree) keep them, without the set's speckle
+    // The new map's trees (their node says tree, or their parent's does for a tree of more than one material): drawn instanced (instanceTrees), shaded by the
+    // sun grid like characters; those painted with vertex colours (vertexColor: the palms, the flame tree) keep them, without the set's speckle
     const ud = k => o.userData[k] !== undefined ? o.userData[k] : o.parent ? o.parent.userData[k] : undefined, tree = ud('tree') !== undefined;
     const paint = !!(o.userData.vertexPaint || (tree && ud('vertexColor'))) && !!o.geometry.attributes.color;
     if (paint && !o.geometry.userData.painted) { // (once per geometry: copies of a tree share theirs)
@@ -3504,7 +3505,7 @@ function prepScene(sc) {
     }
     o.material = toonMat({ map: m.map || null, color, side: m.side, skinning: !!o.isSkinnedMesh, emissive, emissiveMap: m.emissiveMap || null, vertexColors: paint,
       transparent: m.transparent, alphaTest: m.alphaTest, depthWrite: m.depthWrite, aoMap: m.aoMap || null }); o.material.name = m.name;
-    if (o.userData.vertexPaint && paint) o.material.defines = { SPECKLE: '' }; else if (tree) o.material.defines = { REALSUN: '' };
+    if (o.userData.vertexPaint && paint) o.material.defines = { SPECKLE: '' }; 
     o.castShadow = true; o.receiveShadow = !o.isSkinnedMesh; // characters take shadows only with the look
   });
   sc.updateMatrixWorld(true);
@@ -4059,7 +4060,7 @@ function instanceTrees(root) {
   for (const { o, list } of groups.values()) {
     const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.name = 'Tree_' + o.name;
     list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true;
-    im.castShadow = im.receiveShadow = true; im.frustumCulled = false; // (three.js would cull every copy by the first one's bounds)
+    im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; // (their shadows are baked into the set and the sun grid) // (three.js would cull every copy by the first one's bounds)
     out.add(im);
   }
   return out;
@@ -4080,7 +4081,7 @@ function loadSet(d) {
       if (o.material.aoMap) o.castShadow = false; // its shadows are baked in (the sun mask); real-time ones are for what moves
       // the new map's set (vertexPaint) casts and takes real-time shadows, from its front faces (back faces left gaps at the seams, where light got through);
       // the level's small biases (LV.shadows) keep lit faces from shadowing themselves
-      if (o.userData.vertexPaint) { o.castShadow = true; o.receiveShadow = true; o.material.shadowSide = THREE.FrontSide; }
+      if (o.userData.vertexPaint) { o.castShadow = !o.material.aoMap; o.receiveShadow = true; o.material.shadowSide = THREE.FrontSide; } // (aoMap: its shadows baked, it only takes characters')
       if (isWater(o)) { o.userData.water = true; o.castShadow = false; o.receiveShadow = false; }
       if (SMALL_TEX) for (const t of [o.material.map, o.material.emissiveMap, o.material.aoMap]) if (t) t.onUpdate = dropImage; // (only the game's own renderer draws the set)
     });

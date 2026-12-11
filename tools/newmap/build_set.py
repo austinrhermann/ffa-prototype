@@ -9,6 +9,8 @@ from mathutils.bvhtree import BVHTree
 _a=sys.argv[sys.argv.index('--')+1:]
 TEX=None
 if '--tex' in _a: i_=_a.index('--tex'); TEX=_a[i_+1]; del _a[i_:i_+2] # (--tex IMAGE: the set's painted texture, on its UV map "Bake": drawn with it, 4096 JPEG, instead of the vertex paint)
+SHADOW=None
+if '--shadow' in _a: i_=_a.index('--shadow'); SHADOW=_a[i_+1]; del _a[i_:i_+2] # (--shadow IMAGE: bake_shadows.py's Set_shadow.png, the sun's shadows on the same UV map: the game multiplies its sunlight by it; and its Newmap_sun.png, with the trees in, is used)
 SRC,OLD,OUT=_a[:3]; FORT=_a[3] if len(_a)>3 else None; os.makedirs(OUT,exist_ok=True)
 t0=time.time(); log=lambda *a:print('SET',*a,round(time.time()-t0),'s',flush=True)
 bpy.ops.wm.read_homefile(use_empty=True); D=bpy.data; C=bpy.context
@@ -71,13 +73,18 @@ for o in keep_c.values():
 for o in list(D.objects):
     if o.name not in draw.objects and o.name not in col.objects: D.objects.remove(o)
 # ---- the set's look: one plain material, its colour from the vertex paint
-m=D.materials.new('Set'); m.use_nodes=True; nt=m.node_tree; bs=nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value=1; bs.inputs['Metallic'].default_value=0
+m=D.materials.new('Set'); m.use_backface_culling=True; m.use_nodes=True; nt=m.node_tree; bs=nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value=1; bs.inputs['Metallic'].default_value=0
 ca=nt.nodes.new('ShaderNodeVertexColor'); ca.layer_name='Paint'; nt.links.new(ca.outputs['Color'],bs.inputs['Base Color'])
 if TEX and 'Bake' in R.uv_layers:
     im=D.images.load(TEX); im.scale(4096,4096); im.file_format='JPEG'; im.name='Set_baked'
     tx=nt.nodes.new('ShaderNodeTexImage'); tx.image=im; nt.links.new(tx.outputs['Color'],bs.inputs['Base Color'])
     for u in [u.name for u in R.uv_layers if u.name!='Bake']: R.uv_layers.remove(R.uv_layers[u])
     log('texture',TEX,'at 4096')
+    if SHADOW: # (the glTF exporter's occlusion: a node group of this name, its Occlusion input)
+        g=D.node_groups.new('glTF Material Output','ShaderNodeTree'); g.interface.new_socket('Occlusion',in_out='INPUT',socket_type='NodeSocketFloat')
+        gn=nt.nodes.new('ShaderNodeGroup'); gn.node_tree=g; si=D.images.load(SHADOW); si.colorspace_settings.name='Non-Color'; si.file_format='JPEG'; si.name='Set_shadow'
+        st_=nt.nodes.new('ShaderNodeTexImage'); st_.image=si; sp_=nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(st_.outputs['Color'],sp_.inputs[0]); nt.links.new(sp_.outputs[0],gn.inputs['Occlusion'])
+        log('shadow',SHADOW,list(si.size))
 else: TEX=None
 R.materials.clear(); R.materials.append(m); R.color_attributes.active_color=R.color_attributes['Paint']
 # points the join left unpainted (all zero, see-through): the average of their painted neighbours
@@ -110,11 +117,13 @@ _so=D.objects.new('Set',R); _so['vertexPaint']=1; draw.collection.objects.link(_
 cm=D.materials.new('Col'); CM.materials.clear(); CM.materials.append(cm)
 for a in [a.name for a in CM.color_attributes]: CM.color_attributes.remove(CM.color_attributes[a])
 col.collection.objects.link(D.objects.new('Set',CM))
-# ---- the sun grid (as tools/newmap/assemble.py made it, from what's drawn now: the set)
+# ---- the sun grid (as tools/newmap/assemble.py made it, from what's drawn now: the set); with --shadow, bake_shadows.py's (the set and the trees) instead
+import shutil
+if SHADOW: shutil.copy(os.path.join(os.path.dirname(SHADOW),'Newmap_sun.png'),os.path.join(OUT,'Newmap_sun.png')); log('sun grid from',os.path.dirname(SHADOW))
 V=np.empty(len(R.vertices)*3); R.vertices.foreach_get('co',V); T=BVHTree.FromPolygons(V.reshape(-1,3).tolist(),[p.vertices[:] for p in R.polygons])
 az,el=math.radians(69),math.radians(39); S=Vector((math.cos(el)*math.sin(az),-math.cos(el)*math.cos(az),math.sin(el)))
 lo=(-58.,-1.,-10.); n=(227,117,233); cell=.5; cols=11; lit=np.zeros((n[1],n[2],n[0]),np.uint8); un=np.zeros(lit.shape,bool); rc=T.ray_cast
-for j in range(n[1]):
+for j in range(n[1] if not SHADOW else 0):
     for k in range(n[2]):
         for i in range(n[0]):
             p=Vector((lo[0]+i*cell,-(lo[2]+k*cell),lo[1]+j*cell))+S*.02; h=rc(p,S,400)[0]
@@ -126,10 +135,11 @@ for _ in range(2):
     for ax in range(3):
         for sh in(1,-1): nb=np.maximum(nb,np.where(np.roll(un,sh,ax),0,np.roll(lit,sh,ax)))
     lit=np.where(un,nb,lit); un[:]=False
-rows=math.ceil(n[1]/cols); at=np.zeros((rows*n[2],cols*n[0]),np.uint8)
-for j in range(n[1]): r_,c_=divmod(j,cols); at[r_*n[2]:(r_+1)*n[2],c_*n[0]:(c_+1)*n[0]]=lit[j]
-hh,ww=at.shape; raw=b''.join(b'\x00'+at[y].tobytes() for y in range(hh)); ch=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
-open(os.path.join(OUT,'Newmap_sun.png'),'wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',ww,hh,8,0,0,0,0))+ch(b'IDAT',zlib.compress(raw,9))+ch(b'IEND',b'')); log('sun grid',at.shape,'lit',round((lit>127).mean(),2))
+if not SHADOW:
+  rows=math.ceil(n[1]/cols); at=np.zeros((rows*n[2],cols*n[0]),np.uint8)
+  for j in range(n[1]): r_,c_=divmod(j,cols); at[r_*n[2]:(r_+1)*n[2],c_*n[0]:(c_+1)*n[0]]=lit[j]
+  hh,ww=at.shape; raw=b''.join(b'\x00'+at[y].tobytes() for y in range(hh)); ch=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+  open(os.path.join(OUT,'Newmap_sun.png'),'wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',ww,hh,8,0,0,0,0))+ch(b'IDAT',zlib.compress(raw,9))+ch(b'IEND',b'')); log('sun grid',at.shape,'lit',round((lit>127).mean(),2))
 # ---- export
 def exp(sc,path,**k):
     C.window.scene=sc
