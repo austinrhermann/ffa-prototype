@@ -11,8 +11,10 @@ t0=time.time(); log=lambda *a:print('SET',*a,round(time.time()-t0),'s',flush=Tru
 bpy.ops.wm.read_homefile(use_empty=True); D=bpy.data; C=bpy.context
 with D.libraries.load(SRC) as (a,b): b.objects=['Set - collision']
 R=b.objects[0].data.copy(); R.name='Set'
-_b=bmesh.new(); _b.from_mesh(R); bmesh.ops.remove_doubles(_b,verts=_b.verts[:],dist=.001); bmesh.ops.dissolve_degenerate(_b,edges=_b.edges[:],dist=1e-4)
-for _ in range(3):
+_b=bmesh.new(); _b.from_mesh(R)
+_closed=not any(e.is_boundary or len(e.link_faces)>2 for e in _b.edges) and all(v.is_manifold for v in _b.verts)
+if not _closed: bmesh.ops.remove_doubles(_b,verts=_b.verts[:],dist=.001); bmesh.ops.dissolve_degenerate(_b,edges=_b.edges[:],dist=1e-4) # (only for a set that isn't closed: welding a closed one can pinch it)
+for _ in range(3 if not _closed else 0):
     _s=[f for f in _b.faces if all(e.is_boundary for e in f.edges)]
     if _s: bmesh.ops.delete(_b,geom=_s,context='FACES')
 bmesh.ops.delete(_b,geom=[v for v in _b.verts if not v.link_faces],context='VERTS')
@@ -43,6 +45,10 @@ sc=C.scene; host=D.objects.new('_h',R.copy()); sc.collection.objects.link(host)
 for i,f in enumerate(FLIGHTS):
     r=D.objects.new('_r%d'%i,ramp(f)); sc.collection.objects.link(r); md=host.modifiers.new('u%d'%i,'BOOLEAN'); md.solver='MANIFOLD'; md.operation='UNION'; md.object=r
 dg=C.evaluated_depsgraph_get(); CM=D.meshes.new_from_object(host.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg); CM.name='Set_col'
+if len(CM.polygons)<len(R.polygons)*0.5: # (the manifold solver gives back only the ramps when the set isn't quite closed: the exact one copes)
+    log('manifold union failed, using exact'); D.meshes.remove(CM)
+    for m_ in host.modifiers: m_.solver='EXACT'
+    dg=C.evaluated_depsgraph_get(); CM=D.meshes.new_from_object(host.evaluated_get(dg),preserve_all_data_layers=True,depsgraph=dg); CM.name='Set_col'
 for o in list(D.objects): D.objects.remove(o)
 log('collision',st(CM))
 # ---- old parts kept: the sea (drawn and collided), bounds, shallows floor, edge ledge
@@ -89,6 +95,7 @@ if FORT:
         C.scene.collection.objects.unlink(_o)
     _c[_f,3]=1; log('fort points',int(_f.sum()),'of',len(_f))
 R.color_attributes['Paint'].data.foreach_set('color',_c.ravel())
+_pa=R.color_attributes['Paint']; R.color_attributes.active_color=_pa; R.color_attributes.render_color_index=[x.name for x in R.color_attributes].index('Paint') # (the export takes the active layer: make it Paint, whatever the source had)
 for a in [a.name for a in R.color_attributes if a.name!='Paint']: R.color_attributes.remove(R.color_attributes[a])
 _so=D.objects.new('Set',R); _so['vertexPaint']=1; draw.collection.objects.link(_so) # (the game keeps the colours of a mesh marked so)
 cm=D.materials.new('Col'); CM.materials.clear(); CM.materials.append(cm)

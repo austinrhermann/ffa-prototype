@@ -22,3 +22,8 @@ Order, run on a copy of the sculpt file saved as work.blend:
 6. assemble.py: the courtyard, tunnel, trees, bounds, shadows and the final files. go.sh runs this one and copies the results in
 
 fuzz.js (random walkers) and drive.js (vehicle trips, ramming the edges) are pasted into the running game's page to test it.
+
+Reworked sculpt (2026-12-11): James's single sculpt mesh ("Set - render", ~105k tris) was decimated to ~60k first (flat areas merged at 1 degree,
+then collapse with sharp edges and paint borders protected), a few cracks repaired by cutting out and refilling the faces round them, and the
+result fed to build_set.py as "Set - collision". build_set.py now skips its welding pass for a closed set (it could pinch one), falls back to the
+exact boolean if the manifold one fails, and always exports the Paint layer.
