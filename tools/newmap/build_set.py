@@ -6,7 +6,10 @@
 import bpy,bmesh,numpy as np,sys,math,os,time,struct,zlib
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-_a=sys.argv[sys.argv.index('--')+1:]; SRC,OLD,OUT=_a[:3]; FORT=_a[3] if len(_a)>3 else None; os.makedirs(OUT,exist_ok=True)
+_a=sys.argv[sys.argv.index('--')+1:]
+TEX=None
+if '--tex' in _a: i_=_a.index('--tex'); TEX=_a[i_+1]; del _a[i_:i_+2] # (--tex IMAGE: the set's painted texture, on its UV map "Bake": drawn with it, 4096 JPEG, instead of the vertex paint)
+SRC,OLD,OUT=_a[:3]; FORT=_a[3] if len(_a)>3 else None; os.makedirs(OUT,exist_ok=True)
 t0=time.time(); log=lambda *a:print('SET',*a,round(time.time()-t0),'s',flush=True)
 bpy.ops.wm.read_homefile(use_empty=True); D=bpy.data; C=bpy.context
 with D.libraries.load(SRC) as (a,b): b.objects=['Set - collision']
@@ -70,6 +73,12 @@ for o in list(D.objects):
 # ---- the set's look: one plain material, its colour from the vertex paint
 m=D.materials.new('Set'); m.use_nodes=True; nt=m.node_tree; bs=nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value=1; bs.inputs['Metallic'].default_value=0
 ca=nt.nodes.new('ShaderNodeVertexColor'); ca.layer_name='Paint'; nt.links.new(ca.outputs['Color'],bs.inputs['Base Color'])
+if TEX and 'Bake' in R.uv_layers:
+    im=D.images.load(TEX); im.scale(4096,4096); im.file_format='JPEG'; im.name='Set_baked'
+    tx=nt.nodes.new('ShaderNodeTexImage'); tx.image=im; nt.links.new(tx.outputs['Color'],bs.inputs['Base Color'])
+    for u in [u.name for u in R.uv_layers if u.name!='Bake']: R.uv_layers.remove(R.uv_layers[u])
+    log('texture',TEX,'at 4096')
+else: TEX=None
 R.materials.clear(); R.materials.append(m); R.color_attributes.active_color=R.color_attributes['Paint']
 # points the join left unpainted (all zero, see-through): the average of their painted neighbours
 _c=np.empty(len(R.vertices)*4,np.float32); R.color_attributes['Paint'].data.foreach_get('color',_c); _c=_c.reshape(-1,4)
@@ -126,7 +135,7 @@ def exp(sc,path,**k):
     C.window.scene=sc
     bpy.ops.export_scene.gltf(filepath=path,export_format='GLB',use_active_scene=True,export_apply=False,export_cameras=False,export_lights=False,export_animations=False,export_skins=False,export_morph=False,**k)
     log('wrote',os.path.basename(path),round(os.path.getsize(path)/1e6,2),'MB',[o.name for o in sc.objects])
-exp(draw,os.path.join(OUT,'Newmap.glb'),export_extras=True,export_texcoords=False,export_vertex_color='ACTIVE',export_all_vertex_colors=False) # (no Draco: it spoilt the colours)
+exp(draw,os.path.join(OUT,'Newmap.glb'),export_extras=True,export_texcoords=bool(TEX),export_image_format='JPEG',export_jpeg_quality=88,export_vertex_color='ACTIVE',export_all_vertex_colors=False) # (no Draco: it spoilt the colours)
 for o in list(draw.objects): o.name='_d_'+o.name
 for o in list(col.objects): o.name=o.name.split('.')[0]
 exp(col,os.path.join(OUT,'Newmap_col.glb'),export_extras=True,export_texcoords=False,export_normals=False,export_vertex_color='NONE',export_materials='EXPORT')

@@ -27,3 +27,11 @@ Reworked sculpt (2026-12-11): James's single sculpt mesh ("Set - render", ~105k 
 then collapse with sharp edges and paint borders protected), a few cracks repaired by cutting out and refilling the faces round them, and the
 result fed to build_set.py as "Set - collision". build_set.py now skips its welding pass for a closed set (it could pinch one), falls back to the
 exact boolean if the manifold one fails, and always exports the Paint layer.
+
+Painted texture and trees (2026-12-11): James's game set ("Set - game render", UV map "Bake") is now drawn with his painted bake instead of its vertex paint:
+  Blender -b --factory-startup -P build_set.py -- SET.blend ffa-newmap/models OUT FORT.blend --tex Terrain_game_ready/Set_game_baked_8192.png
+(the texture goes in at 4096, JPEG; the paint's alpha still marks the fort for the speckle). His trees, the "Game Trees" collection (linked duplicates of
+twelve models), saved in a .blend, then:
+  Blender -b --factory-startup -P build_trees.py -- TREES.blend OUT
+writes Newmap_trees.glb (each model's mesh once, every copy where he put it: the game draws each model as one instanced mesh) and Newmap_trees_col.glb
+(the trees' own meshes as collision, which stops walking, bullets and sight alike; the palms have none for now).
