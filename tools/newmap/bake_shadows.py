@@ -1,5 +1,6 @@
 # The new map's sun, baked (2026-12-11): the shadows of the set and James's trees, from the game's one sun (az 69, el 39: LOOK_DEFAULT), onto the set's UV map
 # "Bake" as Set_shadow.png (white lit, black shaded), and the sun grid (Newmap_sun.png: what lights characters, pickups and the trees) made again with the trees in it.
+# (2026-12-11, later: baked as direct light, lit over unshadowed, in place of Blender's SHADOW bake, which was noisy and wrong in places.)
 # Run (Cycles, on the GPU if Blender has one set up: so no --factory-startup):
 #   Blender -b -P bake_shadows.py -- SRC.blend OUT_DIR [SIZE]   (SRC: "Set - collision", the set with its UV map "Bake", and the "Game Trees" objects)
 # then build_set.py with --shadow OUT_DIR/Set_shadow.png puts it on the set, which the game multiplies its sunlight by.
@@ -15,9 +16,9 @@ objs=[o for o in b.objects if o and o.type=='MESH']
 for o in objs: sc.collection.objects.link(o)
 S_=objs[[o.name for o in objs].index('Set - collision')]; trees=[o for o in objs if o is not S_]
 az,el=math.radians(69),math.radians(39); S=Vector((math.cos(el)*math.sin(az),-math.cos(el)*math.cos(az),math.sin(el))) # (toward the sun, Blender's axes)
-sun=D.objects.new('Sun',D.lights.new('Sun','SUN')); sun.data.energy=1; sun.data.angle=math.radians(1.2); sc.collection.objects.link(sun)
+sun=D.objects.new('Sun',D.lights.new('Sun','SUN')); sun.data.energy=1; sun.data.angle=0; sc.collection.objects.link(sun) # a hard sun: no noise, edges smoothed by the samples
 sun.rotation_euler=(-S).to_track_quat('-Z','Y').to_euler()
-sc.render.engine='CYCLES'; cy=sc.cycles; cy.samples=24; cy.use_denoising=False
+sc.render.engine='CYCLES'; cy=sc.cycles; cy.samples=16; cy.use_denoising=False
 try:
     cp=prefs.addons['cycles'].preferences; cp.compute_device_type='METAL'; cp.get_devices(); [setattr(d,'use',True) for d in cp.devices]; cy.device='GPU'; log('GPU',[d.name for d in cp.devices if d.use])
 except Exception as e: log('CPU',e)
@@ -28,9 +29,18 @@ S_.data.materials.clear(); S_.data.materials.append(m)
 for o in objs: o.select_set(False)
 S_.select_set(True); C.view_layer.objects.active=S_
 sc.render.bake.margin=max(4,SIZE//512); sc.render.bake.target='IMAGE_TEXTURES'
-bpy.ops.object.bake(type='SHADOW'); log('baked',SIZE)
+# Blender's own SHADOW bake came out wrong here (2026-12-11: the courtyard floor, in the walls' shadow in any render, baked as lit grain). So: direct sunlight is baked
+# twice, once as it is and once with nothing casting shadows, and the first divided by the second leaves only the shadow (the game does its own facing the sun).
+def bake():
+    bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT'}); px=np.empty(SIZE*SIZE*4,np.float32); img.pixels.foreach_get(px); return px[0::4].copy()
+lit=bake(); log('baked lit',SIZE)
+for o in objs: o.visible_shadow=False
+full=bake(); log('baked unshadowed')
+for o in objs: o.visible_shadow=True
+sh=np.where(full>full.max()*.02,np.clip(lit/np.maximum(full,1e-6),0,1),0.).astype(np.float32)
+px=np.ones(SIZE*SIZE*4,np.float32); px[0::4]=px[1::4]=px[2::4]=sh; img.pixels.foreach_set(px)
 img.filepath_raw=os.path.join(OUT,'Set_shadow.png'); img.file_format='PNG'; sc.render.image_settings.color_mode='BW'; img.save(); log('saved Set_shadow.png')
-px=np.empty(SIZE*SIZE*4,np.float32); img.pixels.foreach_get(px); log('lit share of texels',round(float((px[0::4]>.5).mean()),2))
+log('lit share of texels',round(float((sh>.5).mean()),2))
 # ---- the sun grid, with the trees: as build_set.py makes it
 dg=C.evaluated_depsgraph_get(); V=[];F=[]
 for o in objs:

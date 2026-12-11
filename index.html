@@ -3505,7 +3505,7 @@ function prepScene(sc) {
     }
     o.material = toonMat({ map: m.map || null, color, side: m.side, skinning: !!o.isSkinnedMesh, emissive, emissiveMap: m.emissiveMap || null, vertexColors: paint,
       transparent: m.transparent, alphaTest: m.alphaTest, depthWrite: m.depthWrite, aoMap: m.aoMap || null }); o.material.name = m.name;
-    if (o.userData.vertexPaint && paint) o.material.defines = { SPECKLE: '' }; 
+    if (o.userData.vertexPaint && paint && !m.map) o.material.defines = { SPECKLE: '' }; // (not on a painted texture: James's paint is its surface now)
     o.castShadow = true; o.receiveShadow = !o.isSkinnedMesh; // characters take shadows only with the look
   });
   sc.updateMatrixWorld(true);
