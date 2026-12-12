@@ -76,8 +76,6 @@ body.touch #chatin{left:50%;transform:translateX(-50%);bottom:auto;top:calc(54px
 #mic:empty{display:none}
 #tmic{left:calc(72px + var(--tl))}
 #tmic.on{background:var(--hud);color:#0d1216}
-#tlight{left:calc(134px + var(--tl))}
-#tlight.on{background:var(--hud);color:#0d1216}
 body.touch #mic{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
 #camgrid{position:absolute;top:14px;left:14px;display:flex;flex-wrap:wrap;gap:6px;max-width:50vw}
 .camtile{position:relative;width:120px;height:90px;border-radius:6px;overflow:hidden;background:#000;border:2px solid rgba(238,243,234,.35);transition:border-color .15s,box-shadow .15s}
@@ -206,12 +204,9 @@ body.touch #touch{display:block}
 .tt{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));height:34px;padding:0 12px;border-radius:17px;background:var(--panel);border:1px solid rgba(238,243,234,.25);color:var(--hud);font-size:13px;display:flex;align-items:center}
 #tpause{left:var(--tl)}
 /* At the wheel: the gun buttons give way to Brake (handbrake, where Fire is), Reset (back on its wheels) and View; Use gets you out */
-#tbrake{width:86px;height:86px;right:calc(26px + var(--rx));bottom:calc(90px + env(safe-area-inset-bottom,0px));font-size:14px}
 #treset{width:52px;height:52px;right:calc(124px + var(--rx));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 #tview{width:56px;height:56px;right:calc(34px + var(--rx));bottom:calc(196px + env(safe-area-inset-bottom,0px))}
 #touch .drv{display:none}
-body.driving #touch .drv{display:flex}
-body.driving #touch .gun,body.riding.noguns #touch .gun{display:none}
 #joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(238,243,234,.35);background:rgba(14,18,22,.3);display:none}
 #knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(238,243,234,.55)}
 #touch .tb,#touch .tt,#joy{opacity:.56} /* (.8 till 2026-11-26) */
@@ -371,12 +366,8 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
   <div class="tb gun" id="tnade" data-act="nade">Frag</div>
   <div class="tb" id="tuse" data-act="use">Use</div>
   <div class="tb gun" id="tswap" data-act="swap">Swap</div>
-  <div class="tb drv" id="tbrake" data-act="brake">Brake</div>
-  <div class="tb drv" id="treset" data-act="vreset">Reset</div>
-  <div class="tb drv" id="tview" data-act="view">View</div>
   <div class="tt" id="tpause" data-act="pause">Pause</div>
   <div class="tt" id="tmic" data-act="mic">Mic</div>
-  <div class="tt" id="tlight" data-act="light">Light</div>
 </div>
 <div id="curtain"></div>
 <div id="fshint" role="note"><span>Full screen: Share › <b>Add to Home Screen</b>, then play from the icon</span><button type="button" id="fshintx" aria-label="Dismiss">×</button></div>
@@ -389,7 +380,6 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
 </div>
 <div id="overlay"><div class="menu"><div class="card" id="hostcard">
   <h2>Host Options</h2>
-  <div class="hopt"><h3>Time of Day</h3><div class="hseg" id="htime"><button type="button" data-v="day">Day</button><button type="button" data-v="dusk">Dusk</button><button type="button" data-v="night">Night</button></div></div>
   <div class="hopt"><h3>Game Type</h3><div class="hseg" id="hgame"><button type="button" data-v="teams">Team battle</button><button type="button" data-v="ffa">Free for all</button></div></div>
   <div class="hopt"><h3>Bots</h3><div class="hseg" id="hbots"><button type="button" data-v="0">No</button><button type="button" data-v="2">Easy</button><button type="button" data-v="3">Medium</button><button type="button" data-v="4">Hard</button></div><small id="hbotnote"></small></div>
   <button type="button" id="hinvite" class="invite">Copy invite link</button>
@@ -430,11 +420,9 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
       <dt>1–3, wheel</dt><dd>Pick one of your three weapons</dd>
       <dt>X</dt><dd>Knife: a quick stab without putting your gun away</dd>
       <dt>F</dt><dd>Grenade: hold to cook, let go to throw. Right click while it's out turns it into a mine, stuck to the floor, wall or ceiling you're looking at when you let go (each takes an F battery). Shoot a mine to set it off</dd>
-      <dt>V</dt><dd>First or third person (in a vehicle: chase or seat view)</dd>
-      <dt>L</dt><dd>Flashlight on or off, day or night (it comes on by itself at dusk and night); at the wheel, the headlights</dd>
+      <dt>V</dt><dd>First or third person</dd>
       <dt>Q</dt><dd>Drop what's in your hands (you carry three, plus the knife)</dd>
-      <dt>E</dt><dd>Use whatever is in front of you (the computer, a door, a vehicle)</dd>
-      <dt>P</dt><dd>Draw: a pen and a spray can instead of your weapons. 1–6 pick the colour, Q or the wheel switches tool, P again for your weapons. While drawing nothing hurts you and bots leave you alone</dd>
+      <dt>E</dt><dd>Use whatever is in front of you (the computer, a door)</dd>
       <dt>M</dt><dd>Mute or unmute your mic</dd>
       <dt>N</dt><dd>Turn your camera on or off</dd>
       <dt>Enter</dt><dd>Chat with everyone in the game</dd>
@@ -446,11 +434,9 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
       <dt>Right side</dt><dd>Drag to look</dd>
       <dt>Fire</dt><dd>Hold to shoot, drag to aim</dd>
       <dt>Aim</dt><dd>Tap to toggle</dd>
-      <dt>Use</dt><dd>Doors, vehicles, the computer (hold for 4 seconds inside the bunker door to lock it)</dd>
-      <dt>Swap</dt><dd>Next weapon (drawing: pen or spray can)</dd>
-      <dt>Draw</dt><dd>On the pause screen: a pen and a spray can instead of your weapons. Tap a colour on the right; Fire paints</dd>
+      <dt>Use</dt><dd>Doors, the computer (hold for 4 seconds inside the bunker door to lock it)</dd>
+      <dt>Swap</dt><dd>Next weapon</dd>
       <dt>Frag</dt><dd>Hold to cook a grenade, let go to throw</dd>
-      <dt>Driving</dt><dd>Left stick: up for gas, down to brake and reverse, sideways to steer. Brake is the handbrake, Reset puts it back on its wheels, View swaps chase and seat, Use gets out</dd>
     </dl>
   </div></div>
   <div class="mbtns"><button type="button" class="wide" data-go="main">‹ Back</button></div>
@@ -495,7 +481,7 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
   <div id="setchar"><label for="schar">Character</label><select id="schar"></select></div>
   <canvas id="cprev" width="240" height="280"></canvas>
   <div class="cfoot"><button type="button" id="joingo" disabled>Go!</button><button type="button" id="startover" class="hostonly">Start over</button></div>
-  <div class="clinks"><button type="button" id="howgo" class="clink" data-go="howto">How to play</button><button type="button" class="clink" data-go="settings">Settings</button><button type="button" id="pdraw" class="clink" hidden>Draw</button><button type="button" id="leavego" class="clink">Leave game</button></div>
+  <div class="clinks"><button type="button" id="howgo" class="clink" data-go="howto">How to play</button><button type="button" class="clink" data-go="settings">Settings</button><button type="button" id="leavego" class="clink">Leave game</button></div>
 </div>
 </div></div>
 <div id="results"><div id="vtop"><h1 id="rtitle">You win</h1><p id="rsub"></p></div><div id="vtags"></div><div class="card">
@@ -646,30 +632,26 @@ function hazeAt() {
   const k = Math.max(0.05, LOOK.haze ?? 1), c = v => Math.min(1, v * k);
   return { k, match: HAZE_AT.match, fade: c(HAZE_AT.fade), glow: HAZE_AT.glow * k, low: c(HAZE_AT.low), fall: HAZE_AT.fall * k, black: c(HAZE_AT.black), blackD: HAZE_AT.blackD / k };
 }
-let LOOK = { ...LOOK_DEFAULT }; // every load starts from these (the host's Time of Day and the Lighting settings change them for this game; a guest takes the host's)
+let LOOK = { ...LOOK_DEFAULT }; // every load starts from these (the host's Lighting settings change them for this game; a guest takes the host's)
 try { localStorage.removeItem('fortressLook3'); } catch (e) {} // (the look used to be saved, and an old one could leave the fort nearly black)
-// Time of day (the host's Host Options; everyone gets the host's look): the same sun, other colours. Dusk and night light the
-// vehicles' headlights (headlights.js)
-const TIMES = {
-  day: { ...LOOK_DEFAULT },
-  // (dusk and night keep the day's haze and its blue, only dimmer, so the fog reads the same at every time)
-  dusk: { ...LOOK_DEFAULT, lit: '#c48f72', shadow: '#3b2d40', sky: '#56647c', top: '#1f2f5e' },
-  night: { ...LOOK_DEFAULT, az: 55, el: 18, lit: '#323548', shadow: '#162027', edge: 0.46, soft: 0, sky: '#111318', top: '#0f1f43', haze: 1.55 }, // (Austin's, 2026-11-25: a brighter blue moonlight, hard shadows, thicker haze; 2026-11-23's was lit #090a11, shadow #15232d, haze 1.05)
-};
-const nightOn = () => { const c = new THREE.Color(LOOK.lit); return c.r * 0.3 + c.g * 0.59 + c.b * 0.11 < 0.65; };
+const nightOn = () => { const c = new THREE.Color(LOOK.lit); return c.r * 0.3 + c.g * 0.59 + c.b * 0.11 < 0.65; }; // (no times of day since 2026-12-11: only the Lighting settings can darken it)
 const RAMP = new THREE.DataTexture(new Uint8Array(256 * 4), 256, 1, THREE.RGBAFormat);
 RAMP.magFilter = RAMP.minFilter = THREE.LinearFilter; RAMP.generateMipmaps = false;
 const toonMat = params => new THREE.MeshToonMaterial({ gradientMap: RAMP, ...params });
 // Where the sun reaches, on levels that have it baked (the fort): the set's own surfaces carry the renders' lit-or-shadow mask
 // as their occlusion map, and everything else (characters, trucks, props, doors) is lit by a grid of where the sun reaches
 // (models/<level>_sun.png: slices by height, laid out in rows). Every toon material takes its sunlight through one or the other.
-const SUN = { on: { value: 0 }, map: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, grid: { value: new THREE.Vector4() }, data: null };
+const SUN = { on: { value: 0 }, map: { value: null }, mapT: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, grid: { value: new THREE.Vector4() }, data: null };
 const SUN_GLSL = `
-uniform float sunOn; uniform sampler2D sunMap; uniform vec3 sunLo, sunSize; uniform vec4 sunGrid; // grid: cells along x, y, z; slices per row
+uniform float sunOn; uniform sampler2D sunMap, sunMapT; uniform vec3 sunLo, sunSize; uniform vec4 sunGrid; // grid: cells along x, y, z; slices per row
 varying vec3 vSunPos;
 float sunSlice(vec2 c, float s) {
   vec2 tile = vec2(mod(s, sunGrid.w), floor(s / sunGrid.w)), atlas = vec2(sunGrid.w, ceil(sunGrid.y / sunGrid.w)) * sunGrid.xz;
+  #ifdef TREESUN
+  return texture2D(sunMapT, (tile * sunGrid.xz + c) / atlas).r; // (trees: the grid without them, so they don't shade themselves in blotches)
+  #else
   return texture2D(sunMap, (tile * sunGrid.xz + c) / atlas).r;
+  #endif
 }
 float sunAt(vec3 p) {
   vec3 t = (p - sunLo) / sunSize;
@@ -814,17 +796,46 @@ function darkSync() {
 const darkNear = (p, r = 0) => DARK.live.some(b => p.x > b.lo.x - r && p.y > b.lo.y - r && p.z > b.lo.z - r && p.x < b.hi.x + r && p.y < b.hi.y + r && p.z < b.hi.z + r); // in a dark place, or within r of one
 const inDarkCPU = p => darkNear(p);
 const FLASH_UNIFORMS = () => ({ flN: FLASH.n, flPos: FLASH.pos, flDir: FLASH.dir, flFar: FLASH.far, flCol: FLASH.col, flCone: FLASH.cone, flBand: FLASH.band, flAsp: FLASH.asp, flSoft: FLASH.soft, flMat: FLASH.mat, flShad: FLASH.shad, dkN: DARK.n, dkLo: DARK.lo, dkHi: DARK.hi, dkBLo: DARK.bLo, dkBHi: DARK.bHi, flDepth: FLASH.depth, flTexel: FLASH.texel, flCell: FLASH.cell });
+// Speckle (materials with the SPECKLE define: the new map's set): soft patches and fine grains in world space, so plain paint in shade still reads as a surface.
+// The fort (the vertex attribute fort, 1) gets more than the ground; the grains fade out with distance, where they'd only shimmer
+const SPECKLE_GLSL = `
+#ifdef SPECKLE
+varying float vFort;
+float spHash(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float spNoise(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(spHash(i), spHash(i + vec3(1.0, 0.0, 0.0)), f.x), mix(spHash(i + vec3(0.0, 1.0, 0.0)), spHash(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+             mix(mix(spHash(i + vec3(0.0, 0.0, 1.0)), spHash(i + vec3(1.0, 0.0, 1.0)), f.x), mix(spHash(i + vec3(0.0, 1.0, 1.0)), spHash(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+float speckle(vec3 p, float fort) {
+  float blot = spNoise(p * 1.7) * 0.6 + spNoise(p * 4.3) * 0.4;   // soft patches, 20 to 60 cm
+  float grain = spNoise(p * 13.0) * 0.55 + spNoise(p * 37.0) * 0.45; // soft speckles of a few cm
+  float near = clamp(1.0 - distance(p, cameraPosition) / 35.0, 0.0, 1.0);
+  return 1.0 + mix(0.08, 0.22, fort) * (blot - 0.5) * 1.4 + mix(0.06, 0.26, fort) * near * (grain - 0.5) * 1.6;
+}
+#endif
+`;
 THREE.MeshToonMaterial.prototype.onBeforeCompile = sh => {
-  Object.assign(sh.uniforms, { sunOn: SUN.on, sunMap: SUN.map, sunLo: SUN.lo, sunSize: SUN.size, sunGrid: SUN.grid, blN: BULB.n, blPos: BULB.pos, glN: GLOW.n, glPos: GLOW.pos, glCol: GLOW.col, mzN: MUZ.n, mzPos: MUZ.pos, mzK: MUZ.k, dkN: DARK.n, dkLo: DARK.lo, dkHi: DARK.hi, dkBLo: DARK.bLo, dkBHi: DARK.bHi, ...FLASH_UNIFORMS() });
-  sh.vertexShader = 'varying vec3 vSunPos;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+  Object.assign(sh.uniforms, { sunOn: SUN.on, sunMap: SUN.map, sunMapT: SUN.mapT, sunLo: SUN.lo, sunSize: SUN.size, sunGrid: SUN.grid, blN: BULB.n, blPos: BULB.pos, glN: GLOW.n, glPos: GLOW.pos, glCol: GLOW.col, mzN: MUZ.n, mzPos: MUZ.pos, mzK: MUZ.k, dkN: DARK.n, dkLo: DARK.lo, dkHi: DARK.hi, dkBLo: DARK.bLo, dkBHi: DARK.bHi, ...FLASH_UNIFORMS() });
+  sh.vertexShader = 'varying vec3 vSunPos;\n#ifdef SPECKLE\nattribute float fort; varying float vFort;\n#endif\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+    #ifdef SPECKLE
+      vFort = fort;
+    #endif
     vec4 sunWp = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
       sunWp = instanceMatrix * sunWp;
     #endif
     vSunPos = (modelMatrix * sunWp).xyz;`);
-  sh.fragmentShader = SUN_GLSL + DARK_GLSL + FLASH_GLSL + BULB_GLSL + GLOW_GLSL + MUZ_GLSL + sh.fragmentShader.replace('#include <aomap_fragment>', `
+  sh.fragmentShader = SUN_GLSL + SPECKLE_GLSL + DARK_GLSL + FLASH_GLSL + BULB_GLSL + GLOW_GLSL + MUZ_GLSL + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    #ifdef SPECKLE
+      diffuseColor.rgb *= speckle(vSunPos, vFort);
+    #endif`).replace('#include <aomap_fragment>', `
     #ifdef USE_AOMAP
       reflectedLight.directDiffuse *= texture2D(aoMap, vUv2).r;
+    #elif defined(SPECKLE)
+      // the new map's set, without its baked shadows (aoMap, above), casts and takes real-time shadows: out to ~50 m they're all it gets; the sun grid only takes over past that, toward the
+      // edge of the far shadow map (sunFar: it follows the camera, 60 m each way), where it would otherwise have none
+      reflectedLight.directDiffuse *= mix(1.0, sunAt(vSunPos), smoothstep(48.0, 58.0, length(vSunPos.xz - cameraPosition.xz)));
     #else
       reflectedLight.directDiffuse *= sunAt(vSunPos);
     #endif`).replace('#include <tonemapping_fragment>', `
@@ -944,6 +955,37 @@ const sunMap = () => GFX.lv <= GFX_LOW_LAMPS ? 1024 : 2048;
 sun.shadow.mapSize.set(sunMap(), sunMap());
 Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 150 });
 scene.add(sun);
+// Two shadow maps on levels that ask for them (LV.shadows, the new map): the sun's own, small and sharp round the camera (near), and sunFar's, wide and coarse.
+// sunFar gives no light (black): it's only there for its map. In the lighting, the sun's shadow is the near map's, fading to the far map's toward the near one's edge.
+// sunFar is in the scene only on such levels (so elsewhere every material has the one light, as before)
+const sunFar = new THREE.DirectionalLight(0x000000, 0); sunFar.castShadow = true;
+{
+  const c = THREE.ShaderChunk.lights_fragment_begin, a = c.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = c.indexOf('#endif', c.indexOf('#pragma unroll_loop_end', a)) + 6;
+  if (a < 0 || b < 6) console.warn('Shadow cascade: lights chunk not as expected');
+  else THREE.ShaderChunk.lights_fragment_begin = c.slice(0, a) + `#if ( NUM_DIR_LIGHTS > 1 ) && defined( RE_Direct ) && defined( USE_SHADOWMAP ) && ( NUM_DIR_LIGHT_SHADOWS > 1 )
+	DirectionalLight directionalLight;
+	directionalLight = directionalLights[ 0 ];
+	getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );
+	if ( all( bvec2( directLight.visible, receiveShadow ) ) ) {
+		vec3 csN = vDirectionalShadowCoord[ 0 ].xyz / vDirectionalShadowCoord[ 0 ].w;
+		vec2 csE = min( csN.xy, 1.0 - csN.xy );
+		float csK = smoothstep( 0.0, 0.1, min( csE.x, csE.y ) ), csS = 1.0, csF = 1.0;
+		if ( csK > 0.0 ) csS = getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, vDirectionalShadowCoord[ 0 ] );
+		if ( csK < 1.0 ) csF = getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, vDirectionalShadowCoord[ 1 ] );
+		directLight.color *= mix( csF, csS, csK );
+	}
+	RE_Direct( directLight, geometry, material, reflectedLight );
+#else
+` + c.slice(a, b) + `
+#endif` + c.slice(b);
+}
+// Each map follows the camera in whole steps of its own texels (in the light's view), so its grid stays fixed to the world as you move: no crawling edges
+function snapSunTo(l, half, res) {
+  const t = half * 2 / res, z = _snZ.copy(SUN_DIR).normalize(), x = _snX.set(0, 1, 0).cross(z).normalize(), y = _snY.copy(z).cross(x), c = camera.position;
+  l.target.position.copy(x).multiplyScalar(Math.round(c.dot(x) / t) * t).addScaledVector(y, Math.round(c.dot(y) / t) * t).addScaledVector(z, c.dot(z));
+  l.position.copy(l.target.position).addScaledVector(z, 60); l.target.updateMatrixWorld();
+}
+const _snX = new THREE.Vector3(), _snY = new THREE.Vector3(), _snZ = new THREE.Vector3();
 const boomLight = new THREE.PointLight(0xffaa55, 0, 18); scene.add(boomLight);
 
 const vmScene = new THREE.Scene();
@@ -981,7 +1023,7 @@ function applyLook() {
   // The level's sun grid (the fort): lights what moves
   const g = on && LV.sun && SUN_GRIDS[LV.sun.file];
   SUN.on.value = g ? 1 : 0; SUN.data = g || null;
-  if (g) { SUN.map.value = g.tex; SUN.lo.value.fromArray(g.lo); SUN.size.value.set((g.n[0] - 1) * g.cell, (g.n[1] - 1) * g.cell, (g.n[2] - 1) * g.cell); SUN.grid.value.set(g.n[0], g.n[1], g.n[2], g.cols); }
+  if (g) { const gt = g.treeFile && SUN_GRIDS[g.treeFile]; SUN.mapT.value = gt ? gt.tex : g.tex; SUN.map.value = g.tex; SUN.lo.value.fromArray(g.lo); SUN.size.value.set((g.n[0] - 1) * g.cell, (g.n[1] - 1) * g.cell, (g.n[2] - 1) * g.cell); SUN.grid.value.set(g.n[0], g.n[1], g.n[2], g.cols); }
   // With the look, characters take shadows like the set does
   const recv = o => { if (o.isSkinnedMesh) o.receiveShadow = on; };
   MODELS.forEach(m => m.scene.traverse(recv)); scene.traverse(recv);
@@ -1220,17 +1262,14 @@ function levelFortress() {
       [-37.3, 27.6, 66.75], [-34.9, 26.4, 69.0, 1],                         // west of the valley road, by the Battery Gun (the D pack drawn in on its uphill side: pileUp)
       [46.25, 25.1, 80.9], [44.1, 24.9, 83.5, 1],                           // east, by the Battery Gun
       [-3.5, 46.4, 99.25], [-1.0, 45.2, 98.75, 1],                          // on the mountain between the clearings, with the F tube, the Master Rifle and the Izu
-      // Master Rifle rounds about the island (2026-12-06): by both rifles, the courtyard, the roof, the crashed truck, the valley floor, the hills either side of
-      // the valley, west and east of the valley road, and both clearings
-      [-0.8, 37.5, 3.6, 'R'], [-0.2, 45.0, 104.0, 'R'], [-0.6, 34, 2.0, 'R'], [5.6, 47.9, 0.4, 'R'], [-19.4, 26.7, 21.1, 'R'], [13.8, 23.4, 52.0, 'R'],
-      [28.8, 34.3, 50.6, 'R'], [12.7, 31.6, 40.6, 'R'], [-36.2, 27.6, 66.3, 'R'], [45.3, 25.1, 81.6, 'R'], [-41.0, 26.9, 101.3, 'R'], [43.6, 25.1, 102.1, 'R']],
+      // (the Master Rifle and its rounds went on 2026-12-11)
+    ],
     heals: [[1.9, 34, 1.9], [-4.3, 37.5, 4.4], [1.0, 37.5, -5.3], [6.1, 44.5, 2.6], [-10, 30.5, 18], [16, 33, 41.4], [-14, 26.5, 52], [-41.5, 26.9, 100.5], [43, 25.1, 101.5]],
     // Everyone starts with the Pistol and the Carbine, so the rest are the prizes (and a spot doesn't fill again while its weapon is still about: PICKUP_LIMIT). Where
     // Austin drew them (2026-11-26): Master Rifles on the bridge over the gate and on the mountain between the clearings; F tubes on the valley floor and the mountain;
     // Izus in the cellar, on the north wall walk and on the mountain; Battery Guns in the courtyard, in the crashed truck, and west and east of the valley road (and three more of each since 2026-12-06).
     // No Pistols or Carbines lie about: you scavenge the dead's
-    pickups: [['rifle', -1.85, 37.5, 3.55], ['rifle', 0.6, 45.0, 104.6],
-      ['bazooka', 10.75, 24.3, 50.9], ['bazooka', -1.6, 46.1, 103.2],
+    pickups: [['bazooka', 10.75, 24.3, 50.9], ['bazooka', -1.6, 46.1, 103.2],
       ['uzi', -9.6, 28.3, -2.8], ['uzi', -0.95, 37.5, -5.9], ['uzi', -2.0, 45.4, 106.9],
       ['shotgun', 0.4, 34, 0.65], ['shotgun', -19.18, 26.8, 21.77], ['shotgun', -36.8, 27.6, 65.9], ['shotgun', 42.7, 25.4, 80.25],
       // (2026-12-06: three more of each, out on the island: Izus on the hill east of the valley, beside road A and in clearing B; Battery Guns on the hill below the fort,
@@ -1243,7 +1282,6 @@ function levelFortress() {
     // And an Officer Jeep at each side's spawn (2026-12-04): beside the ring of spawn points in each clearing, on the side toward the fort, nose to the road there
     // (the Pirates' in clearing A, Midas's in clearing B). The truck that stood on the road behind the hill went on 2026-12-05 (Austin): just the jeeps now, and the
     // burnt-out truck on the hill (wreck)
-    vehicles: [['motorcycle', -3, 102, 0], ['jeep', -44, 87.5, 2.0], ['jeep', 44.2, 87.4, -1.35], ['motorcycle', -48.5, 89.6, 2.0], ['motorcycle', 43.4, 84.0, -1.35]], // (Midas' jeep: a car length further out of the clearing, 2026-12-06)
     // The computer room's LEDs blink, and the light on top of the tower pulses (blinkLights)
     blink: { leds: ['M_Red_LED', 'M_Red_LED001', 'M_Green_LED'], beacon: 50 },
     wreck: { at: [-17.6, 19.05], yaw: 2.47, sink: 0.5, flat: 0.2, door: [0.8, 3.2], doorYaw: 0.7 },
@@ -1395,29 +1433,45 @@ const TUNNEL_MINIMAL = {
   // whose far face is the fort room's
   dark: [[-12.5, -5.14, 28.0, 30.6, -5.9, 2.65], [-9.15, -5.14, 28.0, 37.0, -5.9, -0.12]],
 };
-// The new map (James's sculpt, 2026-12-08), a test: ?map=new. The same fort, with a new room and tunnel, on new ground: tools/newmap builds it. Files: Newmap (the ground, the
-// trees, the courtyard), Newmap_col (what's collided with: the ground's the same triangles as drawn) and Fort_set (Fortress_v5 without its landscape).
-// Everything that patched the old ground at load is off. The trees are only pictures for now
+// The new map (James's sculpt), a test: ?map=new. James's set: the ground and the fort (courtyard, new room and tunnel, battery room, tower, stairs) as one closed mesh,
+// drawn with James's painted texture (2026-12-11; its vertex paint's alpha still marks the fort for the speckle), and his trees (Newmap_trees, tools/newmap/build_trees.py). tools/newmap/build_set.py makes the files: Newmap (drawn: the set
+// and the sea) and Newmap_col (collided with: the same set with its stairs as ramps, the sea, the bounds, the shallows' floor and the edge ledge).
+// Everything that patched the old ground at load is off, and so is the old fort's furniture (its gate, ladder, tower door, computer and lights)
 function levelNewMap() {
   const L = levelFortress();
   for (const k of ['ridges', 'range', 'tracks', 'trackLevel', 'hideRoads', 'fence', 'botKeepOut', 'roads', 'bunker', 'cellar', 'trees', 'solidFoliage', 'clearHalls', 'foliageWalk', 'groundFromDrawn',
-    'flatten', 'smoothGround', 'paintOnly', 'clearTrees', 'wreck', 'botMain', 'botLink', 'botBunker', 'bunkerSlope', 'bunkerInside']) delete L[k];
+    'flatten', 'smoothGround', 'paintOnly', 'clearTrees', 'wreck', 'botMain', 'botLink', 'botBunker', 'bunkerSlope', 'bunkerInside',
+    'gate', 'core', 'blink', 'ladders', 'window', 'hops', 'balcony', 'towerDoor', 'dock', 'dropDrawn', 'dropCollision', 'carThru']) delete L[k];
   return Object.assign(L, {
     mesh: 'Newmap', collide: 'Newmap_col', cs: 2.2, ox: -70, oz: -22, killY: -5, seaDeath: -1.5, // (the sea's at 0; the shallows' floor is 0.17 under it)
     seaCliffs: [[-70, -46, -20, 34, 4]], // [x0, x1, z0, z1, below y]: off the west coast's cliff is out of the map; the beach in the north-east is the one way into the water
-    sun: { file: 'Newmap_sun', lo: [-58, -1, -10], n: [227, 117, 233], cell: 0.5, cols: 11 },
-    spawns: [[-2.8, 34, 1.6], [0.2, 34, 1.8], [-3.0, 37.5, 4.4], [-1.0, 37.5, 4.3], [-2, 37.5, -5.3], [2, 37.5, -5.3], [5.3, 37.5, 2.6], [4.6, 44.5, 5.2],
-      [-15, 24.5, 37], [-10, 24, 47], [7, 34, 38], [30, 39, 50], [31, 2, 9], [-48, 23.5, 35], [8, 45.5, 77], [-6, 35, 98], [14, 24, 55], [-12, 29.5, 19],
+    sun: { file: 'Newmap_sun', treeFile: 'Newmap_sun_set', lo: [-58, -1, -10], n: [227, 117, 233], cell: 0.5, cols: 11 }, // (treeFile: the grid without the trees, for the trees)
+    // (2026-12-11, James's trees: a health pack, a rifle and the truck moved out of them)
+    // (2026-12-11, James's reworked sculpt: the west spawn moved inland off the new sea inlet, the south one up onto the raised hill)
+    // (2026-12-10, for James's joined set: every spawn has ground under it and no drop of 3 m or more within 2 m. One in the south-east was past a cliff edge, the
+    // farthest spawn from everyone, so whoever died kept respawning there and falling again)
+    spawns: [[-2.3, 34, 1.6], [-0.2, 34, 1.4], [-7, 37.6, -1], [4, 37.6, 4.3], [-0.6, 37.6, -6.7], [1.4, 37.6, -6.7], [5.8, 37.6, 2.6], [4.4, 44.4, 4.7],
+      [-15, 23.7, 37], [-10, 24, 47], [7, 34, 38], [30, 38.2, 50], [31, 2, 9], [-38.9, 28.5, 41.1], [8.9, 45, 77.4], [-6, 53.2, 98], [14, 24, 55], [-12, 28.7, 19],
       // the Pirates, by the bunker in the south-west, and Midas, in the south-east
       [-31.8, 31.5, 78], [-33, 31.5, 81], [-36, 31.6, 82.2], [-39, 31.9, 81], [-40.2, 31.8, 78], [-39, 31.6, 75], [-36, 31.3, 73.8], [-34, 31.4, 76],
-      [38.2, 27.3, 88], [37, 27.3, 91], [34, 27.2, 92.2], [31, 27.2, 91], [29.8, 27.2, 88], [31, 27.2, 85], [34, 27.3, 83.8], [37, 27.3, 85]],
+      [36.8, 27.3, 88.6], [36.5, 27.3, 91.2], [34, 27.2, 92.2], [31, 27.2, 91], [29.8, 27.2, 88], [31, 27.2, 85], [34, 27.3, 83.8], [37, 27.3, 85]],
     teamSpawns: { pirates: [18, 19, 20, 21, 22, 23, 24, 25], midas: [26, 27, 28, 29, 30, 31, 32, 33] },
     ammo: [[0.0, 34, 2.0], [1.1, 34, 2.0, 1], [0.35, 37.5, -5.9, 1], [1.5, 37.5, -5.9], [-2.9, 37.5, 3.4, 1], [-3.7, 37.5, 4.0], [6.25, 44.5, 2.5, 1], [5.85, 44.5, 3.45], [5.9, 47.9, 1.1],
-      [-7.6, 34, -1.9], [14.8, 24, 55, 1], [30, 2, 9.5], [8.8, 45.5, 77, 1], [-5.2, 35, 98], [30.8, 39, 50, 1], [-47.2, 23.5, 35]],
-    heals: [[1.9, 34, 1.9], [-4.3, 37.5, 4.4], [1.0, 37.5, -5.3], [6.1, 44.5, 2.6], [-13, 24.5, 37], [7, 34, 39], [32, 2, 9], [-38, 31.8, 83], [36, 27.3, 86]],
-    pickups: [['rifle', -1.85, 37.5, 3.55], ['rifle', 8, 45.5, 76], ['bazooka', 14, 24, 54], ['bazooka', -6, 35, 97], ['uzi', -0.95, 37.5, -5.9], ['uzi', -7.6, 34, -1], ['shotgun', 0.4, 34, 0.65],
-      ['shotgun', 30, 39, 51], ['shotgun', 31, 2, 10], ['uzi', -48, 23.5, 36]],
-    vehicles: [['motorcycle', 14, 57, Math.PI / 2], ['truck', -14, 41, 0], ['jeep', -40, 72, 2.4], ['jeep', 33, 80, 3.1]],
+      [-7.6, 34, -1.9], [14.8, 24, 55, 1], [30, 2, 9.5], [8.8, 45.5, 77, 1], [-5.2, 53.7, 98.8], [30.8, 38.3, 50, 1], [-37.7, 28.7, 41.1]],
+    heals: [[1.9, 34, 1.9], [-4.3, 37.5, 4.4], [1.0, 37.5, -5.3], [6.1, 44.5, 2.6], [-13, 24.5, 37], [6.1, 33, 38.6], [32, 2, 9], [-38, 31.8, 83], [36, 27.3, 86]],
+    pickups: [['bazooka', 14, 24, 54], ['bazooka', -6.8, 53.5, 98.8], ['uzi', -0.95, 37.5, -5.9], ['uzi', -7.6, 34, -1], ['shotgun', 0.4, 34, 0.65],
+      ['shotgun', 30, 39, 51], ['shotgun', 31, 2, 10], ['uzi', -38.1, 28.4, 41.9]],
+    // The tower room's back window to the roof (2026-12-10): walk into the window (up the step stool under it) and you're carried out, along to the ladder on the
+    // window's west side and up it onto the roof; walk off the roof at the top of the ladder and you're carried back down and in. Nothing to steer, nowhere to fall.
+    // path: the way up, in [x, y, z] and seconds to each point; in: where you stand to start in the room; top: where you stand on the roof to go back down
+    roofClimb: {
+      stool: [4.99, 5.59, 43.94, 44.4, -1.25, -0.8], ladder: { box: [3.85, 4.41, -2.25, -1.6, 44.4, 48.6], dir: [0, 1] },
+      in: { x: 5.29, z: -0.6, y: 43.94, r: 0.6 }, top: { x: 4.13, z: -1.25, y: 47.64, r: 0.4 }, // (top: right at the roof's edge, by the ladder)
+      path: [[5.29, 44.42, -1.0, 0.3], [5.29, 45.0, -1.45, 0.35], [5.29, 45.0, -2.05, 0.3], [4.13, 45.0, -2.05, 0.45], [4.13, 47.9, -2.05, 1.0], [4.13, 47.66, -1.05, 0.45]],
+      down: [5.29, 43.96, -0.45],
+    },
+    // (2026-12-11: the set's and the trees' shadows are baked, tools/newmap/bake_shadows.py; the one real-time shadow map is for characters and pickups. The two
+    // maps it had (shadows: near and far, see sunFar) are no longer used)
     fortNav: { box: [-57, -8.5, 54, 105.5], cell: 0.5, top: 56, bottom: -0.1 },
     fortRoutes: {
       front: [[-1.9, 33, 8], [-1.5, 33.5, 1.5]],
@@ -2580,6 +2634,7 @@ function addSetExtras(L) {
     const o = new THREE.Mesh(new THREE.BoxGeometry(0.3, top - bot, len), cm); o.position.set((x0 + x1) / 2, (top + bot) / 2, (z0 + z1) / 2); o.rotation.y = Math.atan2(x1 - x0, z1 - z0); col.add(o); o.updateMatrixWorld();
     o.userData.noShot = true; o.userData.thru = true; o.userData.botOnly = true; // blocks bots walking only: people, vehicles, bullets, bullet holes and sight lines pass through
   }
+  if (L.roofClimb) both(...L.roofClimb.stool); // the step stool under the tower's back window
   if (L.dropCollision) for (const n of L.dropCollision) { const o = col.getObjectByName(n); if (o && o.parent) o.parent.remove(o); }
   if (L.carThru) for (const n of L.carThru) { const o = col.getObjectByName(n); if (o) o.traverse(m => { m.userData.carThru = true; }); }
   if (L.dropDrawn) for (const n of L.dropDrawn) for (const g of [draw, col]) { const o = g.getObjectByName(n); if (o && o.parent) o.parent.remove(o); }
@@ -2698,12 +2753,22 @@ function buildWorld(L) {
   camera.far = L.far || (L.mesh ? 400 : 300); camera.updateProjectionMatrix();
   if (!L.mesh) { sun.position.copy(SUN_DIR).multiplyScalar(60); sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld(); }
   sun.shadow.bias = L.mesh ? -0.0008 : 0; sun.shadow.normalBias = L.mesh ? 0.07 : 0; // enough to keep walls side-on to the sun free of stripes
+  // two maps (see sunFar): near [half width, bias, normal bias], far the same; with front faces casting and small biases, so light doesn't slip through seams
+  const SH = L.shadows, nearHalf = SH ? SH.near[0] : 45;
+  Object.assign(sun.shadow.camera, { left: -nearHalf, right: nearHalf, top: nearHalf, bottom: -nearHalf }); sun.shadow.camera.updateProjectionMatrix();
+  if (SH) {
+    [, sun.shadow.bias, sun.shadow.normalBias] = SH.near; [, sunFar.shadow.bias, sunFar.shadow.normalBias] = SH.far;
+    Object.assign(sunFar.shadow.camera, { left: -SH.far[0], right: SH.far[0], top: SH.far[0], bottom: -SH.far[0], near: 0.5, far: 200 }); sunFar.shadow.camera.updateProjectionMatrix();
+    sunFar.shadow.mapSize.set(sunMap(), sunMap()); if (sunFar.shadow.map) { sunFar.shadow.map.dispose(); sunFar.shadow.map = null; }
+    if (!sunFar.parent) scene.add(sunFar, sunFar.target);
+  } else if (sunFar.parent) scene.remove(sunFar, sunFar.target);
   if (L.mesh) {
     const sc = LEVEL_SCENES[L.mesh], col = LEVEL_SCENES[L.collide || L.mesh]; levelGroup.add(sc);
     col.updateMatrixWorld(true); // never drawn, but bullets and sight lines still test against it
     col.traverse(o => { if (o.isMesh && !o.userData.water && !o.userData.noShot && o.name !== (L.gate && L.gate.mesh)) { o.userData.tgShot = true; W.meshes.push(o); } });
     sc.traverse(o => { if (o.isMesh && (o.userData.paintOnly || (L.paintOnly || []).includes(o.name))) W.extra.push(o); });
     for (const l of L.ladders || []) if (!l.drawn) levelGroup.add(makeLadder(l));
+    if (L.roofClimb) levelGroup.add(makeLadder(L.roofClimb.ladder)); // (drawn only: the climb is carried, see walkRoofClimb)
     if (L.gate && L.gate.doors) levelGroup.add(buildDoors(L.gate.doors));
     if (L.towerDoor) { levelGroup.add(buildTowerDoor(L.towerDoor)); W.meshes.push(TDOOR.shot); }
     return;
@@ -2821,8 +2886,8 @@ function loadLevel(id) {
   SPAWNS.length = 0; SPAWN_SETS.pirates.length = SPAWN_SETS.midas.length = 0; AMMO_SPOTS.length = 0; STATIC_PICKUPS.length = 0;
   FN.nodes = []; FN.cells = null; FN.comp = null; FN.spots = null; // the fine walking map belongs to the level it was built for
   if (L.mesh) {
-    // A spawn inside a wall or under a hill would trap whoever lands there
-    L.spawns.forEach((p, i) => { const s = settle(p); if (meshBlocked(s.x, s.y, s.z, STAND_H) || hillAbove(s.x, s.y, s.z)) console.warn('Bad spawn', p); else { SPAWNS.push(s); for (const t in SPAWN_SETS) if (L.teamSpawns && L.teamSpawns[t].includes(i)) SPAWN_SETS[t].push(s); } });
+    // A spawn inside a wall or under a hill would trap whoever lands there; one with no ground just under it (off an edge) would drop them to their death
+    L.spawns.forEach((p, i) => { const s = settle(p); if (meshBlocked(s.x, s.y, s.z, STAND_H) || hillAbove(s.x, s.y, s.z) || p[1] - s.y > 2 || s.y < KILL_Y) console.warn('Bad spawn', p); else { SPAWNS.push(s); for (const t in SPAWN_SETS) if (L.teamSpawns && L.teamSpawns[t].includes(i)) SPAWN_SETS[t].push(s); } });
     L.ammo.forEach(([x, y, z, f]) => AMMO_SPOTS.push({ pos: settle([x, y, z]), nade: f === 1, kind: f === 'R' ? 'R' : undefined }));
     L.pickups.forEach(([wid, x, y, z]) => STATIC_PICKUPS.push([wid, settle([x, y, z])]));
     pileUp();
@@ -3143,7 +3208,14 @@ function startPass(e, side) {
   e.vel.set(0, 0, 0);
 }
 function stepPass(e, dt) {
-  const ps = e.pass; ps.t += dt; const u = Math.min(1, ps.t / ps.dur);
+  const ps = e.pass; ps.t += dt;
+  if (ps.pts) { // a path (the roof climb): point to point, each leg in its own time; no control, no falling, until it ends
+    let t = ps.t, i = 0; while (i < ps.durs.length && t > ps.durs[i]) { t -= ps.durs[i]; i++; }
+    e.vel.set(0, 0, 0); e.onGround = true;
+    if (i >= ps.durs.length) { e.pos.copy(ps.pts[ps.pts.length - 1]); e.pass = null; } else e.pos.lerpVectors(ps.pts[i], ps.pts[i + 1], t / ps.durs[i]);
+    return;
+  }
+  const u = Math.min(1, ps.t / ps.dur);
   if (u < 0.5) e.pos.lerpVectors(ps.a, ps.m, u * 2); else e.pos.lerpVectors(ps.m, ps.b, u * 2 - 1);
   e.pos.y += Math.sin(u * Math.PI) * 0.15; e.vel.set(0, 0, 0); e.onGround = true;
   if (u >= 1) { e.pos.copy(ps.b); e.pass = null; }
@@ -3394,8 +3466,23 @@ function prepScene(sc) {
     const color = m.color.clone(); if (!m.map) color.convertLinearToSRGB();
     const emissive = m.emissive ? m.emissive.clone() : new THREE.Color(0); if (!m.emissiveMap) emissive.convertLinearToSRGB();
     // Glowing parts (LEDs, the computer screen) keep their glow; the poster keeps its see-through edges
-    o.material = toonMat({ map: m.map || null, color, side: m.side, skinning: !!o.isSkinnedMesh, emissive, emissiveMap: m.emissiveMap || null,
+    // Painted with vertex colours (the new map's set: its node says vertexPaint): kept, as RGB in the game's colour space, like the colours above
+    // The new map's trees (their node says tree, or their parent's does for a tree of more than one material): drawn instanced (instanceTrees), shaded by the
+    // sun grid like characters; those painted with vertex colours (vertexColor: the palms, the flame tree) keep them, without the set's speckle
+    const ud = k => o.userData[k] !== undefined ? o.userData[k] : o.parent ? o.parent.userData[k] : undefined, tree = ud('tree') !== undefined;
+    const paint = !!(o.userData.vertexPaint || (tree && ud('vertexColor'))) && !!o.geometry.attributes.color;
+    if (paint && !o.geometry.userData.painted) { // (once per geometry: copies of a tree share theirs)
+      o.geometry.userData.painted = true;
+      const a = o.geometry.attributes.color, rgb = new Float32Array(a.count * 3), c = new THREE.Color();
+      const k = !a.normalized ? 1 : a.array instanceof Uint16Array ? 1 / 65535 : a.array instanceof Uint8Array ? 1 / 255 : 1; // (stored as whole numbers: 0 to 1 here)
+      const fort = new Float32Array(a.count); // (the paint's alpha: 1 on the fort, 0 on the ground, for the speckle)
+      const white = !!m.map; // (the set drawn with its painted texture: the paint is kept only for its alpha, the fort mark)
+      for (let i = 0; i < a.count; i++) { if (white) c.setRGB(1, 1, 1); else c.setRGB(a.getX(i) * k, a.getY(i) * k, a.getZ(i) * k).convertLinearToSRGB(); rgb[i * 3] = c.r; rgb[i * 3 + 1] = c.g; rgb[i * 3 + 2] = c.b; fort[i] = a.itemSize > 3 ? a.getW(i) * k : 0; }
+      o.geometry.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); o.geometry.setAttribute('fort', new THREE.BufferAttribute(fort, 1));
+    }
+    o.material = toonMat({ map: m.map || null, color, side: m.side, skinning: !!o.isSkinnedMesh, emissive, emissiveMap: m.emissiveMap || null, vertexColors: paint,
       transparent: m.transparent, alphaTest: m.alphaTest, depthWrite: m.depthWrite, aoMap: m.aoMap || null }); o.material.name = m.name;
+    if (o.userData.vertexPaint && paint && !m.map) o.material.defines = { SPECKLE: '' }; // (not on a painted texture: James's paint is its surface now)
     o.castShadow = true; o.receiveShadow = !o.isSkinnedMesh; // characters take shadows only with the look
   });
   sc.updateMatrixWorld(true);
@@ -3902,7 +3989,7 @@ function loadModels() {
     }).catch(() => {})]); // (no crab: the white boxes stay)
 
   // Sun grids (the fort): the texture for the shaders, the pixels for sunAtCPU
-  const sunGrids = Promise.all(Object.values(LEVEL_DEFS).map(f => f().sun).filter(Boolean).map(d => new Promise(res => {
+  const sunGrids = Promise.all(Object.values(LEVEL_DEFS).map(f => f().sun).filter(Boolean).flatMap(d => d.treeFile ? [d, { ...d, file: d.treeFile, treeFile: undefined }] : [d]).map(d => new Promise(res => {
     const img = new Image(); img.onload = () => {
       const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
       const tex = new THREE.Texture(img); tex.flipY = false; tex.generateMipmaps = false; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
@@ -3923,30 +4010,40 @@ function loadModels() {
     }
     for (const m of MODELS) if (m.poses) computeModelGuns(m);
   });
-  // The Cargo Truck, the Officer Jeep and the Motorcycle (vehicles.js draws the vehicles with them).
-  // Without one, that vehicle is built from boxes, so a download or decode that fails tries again in the background (a few
-  // times, further apart each time) and the vehicles already out are rebuilt from the model when it comes (VEH.setModel)
-  const vehModel = (file, key, n = 0) => parseGLB(file).then(sc => { if (key === 'truck') skinTunnels(sc); VEH.setModel(key, sc); }).catch(e => {
-    console.warn(file + ' model:', e);
-    if (n < 4) setTimeout(() => vehModel(file, key, n + 1), 3000 * (n + 1));
-  });
-  const truck = vehModel('Cargo_Truck', 'truck'), jeep = vehModel('Officer_Jeep', 'jeep'), motorcycle = vehModel('Motorcycle', 'motorcycle');
+  // The fort's tunnels wear the Cargo Truck's grey paint (skinTunnels); the vehicles themselves went on 2026-12-11 (James: no vehicles in the game)
+  const truck = parseGLB('Cargo_Truck').then(skinTunnels).catch(e => console.warn('Cargo_Truck model:', e));
   const font = document.fonts.load("52px 'VT323'").catch(() => {}); // (before anything is drawn in it on a canvas: name tags are drawn once)
-  return Promise.all([soldiers, weps, sets, guns, truck, jeep, motorcycle, sunGrids, extras, font]);
+  return Promise.all([soldiers, weps, sets, guns, truck, sunGrids, extras, font]);
 }
 // Level sets: the drawn version (textured) and the collision version (never drawn), fetched the first time a level needs them.
 // Water bounds the island but isn't solid.
-const SET_FILES = { Newmap: ['Newmap_col', 'Fort_set'], Fortress_v5: ['Fortress_v5_col', 'Fortress_ext', 'Fortress_ext_col', 'Crashed_Truck'] }; // (Crashed_Truck: the wreck on the hill, tools/build_crashed_truck.py: placeWreck)
+const SET_FILES = { Newmap: ['Newmap_col', 'Newmap_trees', 'Newmap_trees_col'], Fortress_v5: ['Fortress_v5_col', 'Fortress_ext', 'Fortress_ext_col', 'Crashed_Truck'] }; // (Crashed_Truck: the wreck on the hill, tools/build_crashed_truck.py: placeWreck)
 const setLoads = {};
 const levelSet = id => { const m = LEVEL_DEFS[id] && LEVEL_DEFS[id]().mesh; return SET_FILES[m] ? m : null; };
 const levelReady = id => { const d = levelSet(id); return !d || !!LEVEL_SCENES[d]; };
 const ensureLevel = id => { const d = levelSet(id); return d ? loadSet(d) : Promise.resolve(); };
+// The new map's trees: every copy of a model (James's linked duplicates in Blender, which share one mesh) becomes one instance of one InstancedMesh, where he put it,
+// so the whole forest is a draw call per model and material. Their collision (Newmap_trees_col) is the trees' own meshes, merged; the palms have none.
+function instanceTrees(root) {
+  root.updateMatrixWorld(true);
+  const groups = new Map(), out = new THREE.Group(); out.name = 'Trees';
+  root.traverse(o => { if (!o.isMesh) return; const k = o.geometry.uuid; if (!groups.has(k)) groups.set(k, { o, list: [] }); groups.get(k).list.push(o.matrixWorld.clone()); });
+  for (const { o, list } of groups.values()) {
+    o.material.defines = { ...(o.material.defines || {}), TREESUN: '' }; // (lit by the sun grid without the trees)
+    const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.name = 'Tree_' + o.name;
+    list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true;
+    im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; // (their shadows are baked into the set and the sun grid) // (three.js would cull every copy by the first one's bounds)
+    out.add(im);
+  }
+  return out;
+}
 function loadSet(d) {
   if (setLoads[d]) return setLoads[d];
   const isWater = o => o.name === 'Water' || (o.parent && o.parent.name === 'Water'), [c] = SET_FILES[d];
   return setLoads[d] = Promise.all([d, ...SET_FILES[d]].map(parseGLB)).then(([sc, col, ext, extCol, wreck]) => {
     if (wreck) LEVEL_SCENES.Crashed_Truck = wreck;
-    if (ext) { // the new ground south of the old island (tools/build_fortress_ext.py) and its roads, drawn and collided with like the rest of the set
+    if (ext && d === 'Newmap') ext = instanceTrees(ext); // (the new map's trees, tools/newmap/build_trees.py: each model drawn once for all its copies)
+    if (ext) { // the new ground (Fortress_v5) or the trees (Newmap) south of the old island (tools/build_fortress_ext.py) and its roads, drawn and collided with like the rest of the set
       ext.traverse(o => { if (o.isMesh && o.name === 'Road_ext') { o.castShadow = false; o.material.polygonOffset = true; o.material.polygonOffsetFactor = o.material.polygonOffsetUnits = -2; } });
       sc.add(ext); if (extCol) col.add(extCol); // (the new map's is the old set's fort, with no collision of its own: that's in Newmap_col)
     }
@@ -3954,6 +4051,9 @@ function loadSet(d) {
       if (!o.isMesh) return;
       if (o.material.map) o.material.map.anisotropy = 8;
       if (o.material.aoMap) o.castShadow = false; // its shadows are baked in (the sun mask); real-time ones are for what moves
+      // the new map's set (vertexPaint) casts and takes real-time shadows, from its front faces (back faces left gaps at the seams, where light got through);
+      // the level's small biases (LV.shadows) keep lit faces from shadowing themselves
+      if (o.userData.vertexPaint) { o.castShadow = !o.material.aoMap; o.receiveShadow = true; o.material.shadowSide = THREE.FrontSide; } // (aoMap: its shadows baked, it only takes characters')
       if (isWater(o)) { o.userData.water = true; o.castShadow = false; o.receiveShadow = false; }
       if (SMALL_TEX) for (const t of [o.material.map, o.material.emissiveMap, o.material.aoMap]) if (t) t.onUpdate = dropImage; // (only the game's own renderer draws the set)
     });
@@ -5191,7 +5291,6 @@ function damage(t, amt, attacker, weapon, head) {
   if (t.isPlayer) hurtFx(felt);
   if (t.health <= 0) {
     t.health = 0; t.alive = false; t.deaths++; t.respawnT = t.bot ? BOT_RESPAWN : KC_RESPAWN; // (bots wait longer: BOT_RESPAWN; players see the kill cam first, KC)
-    if (!t.isPlayer && !t.isRemote && VEH.fallOut && VEH.fallOut(t) && t.bot && t.ai && t.ai.seatV) leaveSeat(t); // (killed in a seat: down on the ground beside it, their guns with them, and the seat free)
     dropWeapons(t);
     const tk = sameTeam(attacker, t); // a teamkill (team battle): a point off the killer, so off their side's total too (teamKills adds up its players'), for either side; it can go below 0
     if (attacker === t) t.kills = Math.max(0, t.kills - 1); else if (tk) { attacker.kills--; attacker.streak = 0; } else { attacker.kills++; attacker.streak = (attacker.streak || 0) + 1; attacker.best = Math.max(attacker.best || 0, attacker.streak); if (head) attacker.hk = (attacker.hk || 0) + 1; if (weapon === 'knife') attacker.kk = (attacker.kk || 0) + 1; }
@@ -5215,7 +5314,7 @@ function resetMatch() {
   clearCorpses(); clearHoles(); clearBags();
   matchOver = false; endVictory();
   // The bots start the round afresh: out of any vehicle, off any post, minds wiped (freshBrain); nobody holds the fort, and who follows whom is worked out again
-  for (const b of bots) { const ai = b.ai; if (!ai) continue; if (ai.seatV) leaveSeat(b); if (ai.driveV) leaveWheel(b); if (ai.post && ai.post.by === b) ai.post.by = null; b.ai = freshBrain(ai.style); }
+  for (const b of bots) { const ai = b.ai; if (!ai) continue; if (ai.post && ai.post.by === b) ai.post.by = null; b.ai = freshBrain(ai.style); }
   fortHolder = null; followT = -1e9;
   ents.forEach(respawn); VEH.onLevel(); RANGE.onLevel(); if (LV && LV.gate) { GATE.hp = 100; gateLock = 0; setGate(true); } if (LV && LV.towerDoor) resetTowerDoor(); for (const sh of SHEDS) if (sh.lock) { sh.locked = false; sh.lockHp = 0; } // the vehicles go back to the lot; the fort's gate starts whole (and open in the new weapon system)
   if (NET.role === 'host') broadcast({ t: 'reset', tg: GAME_TEAMS });
@@ -5658,7 +5757,7 @@ function centeredClone(sc, yaw) {
 }
 // The power weapons: a spot fills again only once fewer of its weapon are about (carried, or dropped and not yet gone) than the level has spots for it,
 // so when one lying where its carrier died runs out its time, it's back on its spot
-const PICKUP_LIMIT = new Set(['rifle', 'bazooka', 'uzi', 'shotgun']);
+const PICKUP_LIMIT = new Set(['bazooka', 'uzi', 'shotgun']);
 const pickupSpots = id => (PICKUP_LIMIT.has(id) ? PICKUPS.filter(p => !p.dropped && p.id === id).length : Infinity);
 const pickupOut = id => ents.filter(e => e.alive && e.inv && e.inv.includes(id)).length + PICKUPS.filter(p => p.id === id && p.active).length;
 function buildPickups() { for (const [id, p] of STATIC_PICKUPS) addPickup(id, p); }
@@ -5865,7 +5964,7 @@ function botChooseWeapon(b, dist) {
   const left = id => { if (!b.inv.includes(id)) return 0; if (id === b.wpn) return b.ammo + b.reserve; return b.ammoBy[id].mag + b.ammoBy[id].res; };
   // The power weapons first, whenever it has them (2026-12-06; the Carbine came first in the middle distances before): the Battery Gun and the Izu up close, the Izu
   // then the Master Rifle in between, the Rifle far off. The Carbine and the Pistol only once the others are empty
-  const pref = dist < 8 ? ['shotgun', 'uzi', 'rifle', 'carbine', 'pistol'] : dist > 18 ? ['rifle', 'uzi', 'carbine', 'shotgun', 'pistol'] : ['uzi', 'rifle', 'shotgun', 'carbine', 'pistol'];
+  const pref = dist < 8 ? ['shotgun', 'uzi', 'carbine', 'pistol'] : dist > 18 ? ['uzi', 'carbine', 'shotgun', 'pistol'] : ['uzi', 'shotgun', 'carbine', 'pistol'];
   const pick = pref.find(id => left(id) > 0) || 'pistol';
   if (pick !== b.wpn) botSelect(b, pick);
 }
@@ -6612,23 +6711,6 @@ function avoidBots(b, wish) {
   }
   wish.x += sx; wish.z += sz;
 }
-// Bots don't see vehicles, so a truck parked (or left) in a narrow way stops a whole line of them. Every half second the walking map's nodes under each truck or motorcycle (and a
-// bot's width round it) are shut off for a couple of seconds, wherever it is, so paths go round it; with no way round, a bot waits and then the jam rule moves it on.
-let vehBlockT = 0;
-function markVehicles(dt) {
-  if (!FN.cells || !VEH.list || (vehBlockT -= dt) > 0) return; vehBlockT = 0.4;
-  const now = performance.now();
-  for (const v of VEH.list) {
-    if (!v.pos) continue;
-    const half = (v.kind === 'motorcycle' ? 0.4 : v.model ? v.model.half : v.p.track / 2) + 0.55, len = VEH.lenOf(v) / 2 + 0.55, sn = Math.sin(v.yaw), cs = Math.cos(v.yaw), R = Math.max(half, len) + 0.5;
-    const c0 = Math.floor((v.pos.x - R - FN.x0) / FN.S), c1 = Math.ceil((v.pos.x + R - FN.x0) / FN.S), r0 = Math.floor((v.pos.z - R - FN.z0) / FN.S), r1 = Math.ceil((v.pos.z + R - FN.z0) / FN.S);
-    for (let j = Math.max(0, r0); j <= Math.min(FN.nz - 1, r1); j++) for (let i = Math.max(0, c0); i <= Math.min(FN.nx - 1, c1); i++) for (const k of FN.cells[j * FN.nx + i]) {
-      const n = FN.nodes[k]; if (Math.abs(n.y - v.pos.y) > 3) continue;
-      const dx = n.x - v.pos.x, dz = n.z - v.pos.z;
-      if (Math.abs(dx * sn + dz * cs) < len && Math.abs(dx * cs - dz * sn) < half) n.blockT = Math.max(n.blockT || 0, now + 2200);
-    }
-  }
-}
 const RUN_BOT = 6.2;
 // On its way to the fort in a team game (a team way, not there yet): it keeps to it, and leaves it only for a fight close by (EN_ROUTE_REACH): one in sight that
 // far or nearer, a call or a shot from that close; farther off it shoots as it goes and walks on
@@ -6684,104 +6766,6 @@ function findCover(b, t) {
   }
   return best;
 }
-// Riding along: a vehicle a human on a bot's team is driving (the host's own, or a guest's) draws that team's bots within 35 m that aren't riding already, as many
-// as it has free seats; each runs to it (updateBot: ai.boardV) and gets in once beside it and it's going slowly (under 4 m/s), into the front passenger's seat or
-// the back. Aboard, a bot sits in its seat (the vehicle shows it there: VEH.after), shoots at whoever it can see, and stays till its driver gets out or dies (or
-// the vehicle is wrecked), then gets out beside its seat. Host only (bots run there; the seats go to everyone in the vehicles' snapshot)
-function rideDriver(v) { if (!v || v.dead || !v.owner) return null; const d = ents.find(e => e.id === v.owner); return d && (!d.bot || v.botDrv) && d.alive ? d : null; } // (or a bot driving someone round: botDrive)
-function leaveSeat(b) {
-  const ai = b.ai, v = ai.seatV; if (!v) return;
-  if (v.occ[ai.seatK] === b.id) v.occ[ai.seatK] = null;
-  if (b.alive) { b.pos.copy(VEH.exitSpot(v, ai.seatK)); b.vel.set(0, 0, 0); }
-  b.mesh.rotation.set(0, b.yaw, 0); ai.seatV = null; ai.hpath = null; ai.path = null;
-}
-// Driving (2026-12-06): someone riding in the jeep with nobody at the wheel draws the nearest bot within DRIVE_R (on their side, on a team level) that isn't
-// riding or holding a post, which runs to it, gets in the driver's seat and takes them round the ring road (vehicles.js botInput) till nobody's riding any more,
-// then gets out beside the driver's door and gets on with its life. Host only, like the rest of the bots
-// Bots taking vehicles they come across for an assault on the fort: GRAB_P of the time when one comes within GRAB_R of an empty jeep or motorcycle (each one
-// weighed once a GRAB_AGAIN seconds), unless its side holds the fort, or it's in there; it waits GATHER seconds at the least for its side's bots to climb in
-const DRIVE_R = 40, DRIVE_WAIT = 20, GRAB_P = 0.15, GRAB_R = 25, GRAB_AGAIN = 60, GATHER = 4;
-function leaveWheel(b) {
-  const ai = b.ai, v = ai.driveV; if (!v) return;
-  if (v.claim === b.id) v.claim = null;
-  if (v.owner === b.id) { VEH.botOut(v, b); if (b.alive) { b.pos.copy(VEH.exitSpot(v, 0)); b.vel.set(0, 0, 0); } b.mesh.rotation.set(0, b.yaw, 0); }
-  if (ai.boardV === v) ai.boardV = null;
-  ai.driveV = null; ai.hpath = null; ai.path = null;
-}
-function botDrive(b, dt) {
-  const ai = b.ai, v = ai.driveV;
-  if (v) {
-    if (!VEH.list.includes(v) || !VEH.wantsDriver(v, b)) { leaveWheel(b); return false; }
-    if (v.owner === b.id) { // at the wheel: sits there, eyes on the road
-      // Before it sets off it waits a moment for its side's bots nearby to climb in (botRide sends them), and while any are still on their way, till the seats are
-      // full (or DRIVE_WAIT seconds, so nobody sits there for ever)
-      const D = v.botDrv; if (D) { D.held = (performance.now() - (D.t0 || (D.t0 = performance.now()))) / 1000; D.hold = !D.go && D.held < DRIVE_WAIT && VEH.freeSeat(v) > 0 && (D.held < (D.assault ? GATHER : 1.5) || bots.some(o => o.alive && o.ai && o.ai.boardV === v)); if (!D.hold && D.held > 0.2) D.go = true; }
-      if (D && D.done) { // at the fort: everyone out, to fight (the people riding along stay, and it won't come back for them till they've got out)
-        for (const o of bots) if (o.ai && o.ai.seatV === v) leaveSeat(o);
-        VEH.dropOff(v); leaveWheel(b); return false;
-      }
-      const p = VEH.seatAt(v, 0); b.pos.set(p.x, p.y - 0.5, p.z); b.vel.copy(v.vel); b.onGround = true; b.h = STAND_H; ai.crouchHold = 0; ai.boardV = null;
-      b.yaw = VEH.seatFace(v, 0); b.pitch = 0; crouchHit(b); updateNameTag(b);
-      return true;
-    }
-    ai.boardV = v; // (running to it: updateBot takes it there)
-    if (Math.hypot(v.pos.x - b.pos.x, v.pos.z - b.pos.z) < 3.4 && Math.abs(v.pos.y - b.pos.y) < 2.5) { VEH.botIn(v, b); ai.boardV = null; ai.hpath = null; ai.cov = null; return true; }
-    return false;
-  }
-  if (ai.seatV || ai.post || ai.boardV || (ai.driveT = (ai.driveT || 0) - dt) > 0) return false;
-  ai.driveT = 0.5;
-  for (const w of VEH.list || []) {
-    if (!VEH.wantsDriver(w) || bots.some(o => o.ai && o.ai.driveV === w)) continue;
-    const who = w.occ.map(id => ents.find(e => e.id === id)).filter(e => e && !e.bot);
-    if (teamsOn() && !who.some(e => sameTeam(b, e))) continue;
-    const d = Math.hypot(w.pos.x - b.pos.x, w.pos.z - b.pos.z); if (d > DRIVE_R) continue;
-    // the nearest of the bots that could go
-    if (bots.some(o => o !== b && o.alive && o.ai && !o.ai.seatV && !o.ai.post && !o.ai.driveV && !o.ai.boardV && (!teamsOn() || o.team === b.team) && Math.hypot(w.pos.x - o.pos.x, w.pos.z - o.pos.z) < d)) continue;
-    ai.driveV = w; ai.boardV = w; ai.hpath = null; ai.repathT = 0; return false;
-  }
-  if (inFortZone(b.pos) || teamHolds(b.team)) return false;
-  const now = performance.now() / 1000, seen = ai.vehSeen || (ai.vehSeen = {});
-  for (const w of VEH.list || []) {
-    if (w.dead || w.owner || w.claim || w.occ.some(Boolean) || !(w.key === 'jeep' || w.kind === 'motorcycle') || inFortZone(w.pos)) continue;
-    if (Math.hypot(w.pos.x - b.pos.x, w.pos.z - b.pos.z) > GRAB_R || Math.abs(w.pos.y - b.pos.y) > 4 || now - (seen[w.i] || -1e9) < GRAB_AGAIN) continue;
-    seen[w.i] = now;
-    if (Math.random() >= GRAB_P || !VEH.canAssault()) continue;
-    w.claim = b.id; ai.driveV = w; ai.boardV = w; ai.hpath = null; ai.repathT = 0; return false;
-  }
-  return false;
-}
-function botRide(b, dt) {
-  const ai = b.ai;
-  if (ai.driveV) return false; // (on its way to drive, or driving: botDrive)
-  if (ai.seatV) {
-    const v = ai.seatV, d = rideDriver(v);
-    if (!d || d.id !== ai.rideWith || v.occ[ai.seatK] !== b.id) { leaveSeat(b); return false; }
-    const p = VEH.seatAt(v, ai.seatK); b.pos.set(p.x, p.y - 0.5, p.z); b.vel.copy(v.vel); b.onGround = true; b.h = STAND_H; ai.crouchHold = 0;
-    if (ai.target) botEngage(b, ai.target, dt, BOT_STYLES[ai.style], false); // (it turns at the waist and aims from the seat: vehicles.js seat)
-    else if (VEH.seatFace) { b.yaw = turn(b.yaw, VEH.seatFace(v, ai.seatK), 2.5 * dt); b.pitch *= 1 - Math.min(1, dt * 3); } // nobody to shoot: settles back facing the way it sits
-    crouchHit(b); updateNameTag(b);
-    return true;
-  }
-  if (ai.post) { ai.boardV = null; return false; } // (defending the fort: it stays at its post, whoever drives by)
-  if ((ai.boardT -= dt) > 0) return false;
-  ai.boardT = 0.5;
-  if (!teamsOn() || !VEH.list || !VEH.list.length) { ai.boardV = null; return false; }
-  if (ai.boardV) {
-    const v = ai.boardV, d = rideDriver(v), dist = Math.hypot(v.pos.x - b.pos.x, v.pos.z - b.pos.z);
-    if (!d || !sameTeam(b, d) || dist > 50 || VEH.freeSeat(v) < 1) { ai.boardV = null; ai.hpath = null; return false; }
-    if (dist < 3.4 && Math.abs(v.pos.y - b.pos.y) < 2.5 && Math.hypot(v.vel.x, v.vel.z) < 4) {
-      const k = VEH.freeSeat(v); v.occ[k] = b.id; Object.assign(ai, { seatV: v, seatK: k, rideWith: d.id, boardV: null, hpath: null, cov: null });
-    }
-    return false;
-  }
-  for (const v of VEH.list) {
-    const d = rideDriver(v); if (!d || !sameTeam(b, d) || Math.hypot(v.pos.x - b.pos.x, v.pos.z - b.pos.z) > 35) continue;
-    let free = 0; for (let k = 1; k < v.seats.length; k++) if (!v.occ[k] && !v.seats[k].blocked) free++;
-    free -= bots.filter(o => o.ai && o.ai.boardV === v).length;
-    if (free > 0) { ai.boardV = v; ai.hpath = null; ai.repathT = 0; break; }
-  }
-  return false;
-}
 // Holding the fort: once two or more of a side are inside it (LV.fortZone), its bots there stop exploring and chasing and each takes a post (LV.fortPosts: the bridge over the
 // gate, the tower's windows, the roof), the nearest free one, and holds it: shooting at whoever it sees from there (out to DEF_SEE), crouching to reload, looking out
 // when there's nobody. Someone close by inside (DEF_CLOSE) it fights as it would anyway. Once it has a post it defends it till it dies, whatever happens to the hold, and
@@ -6806,7 +6790,7 @@ function fortPostList() { // the level's posts on the walking map, each with the
 }
 // Following a person: on a team level, about half its side's bots (up to FOLLOW_N per person) stick with each person on their side, the nearest ones (picked again
 // every couple of seconds). A follower keeps a few metres behind and to one side of them (its own slot), runs to catch up, shoots at whoever it sees as it goes and fights
-// someone close by (FOLLOW_FIGHT), then falls back in; it rides along when they drive (botRide). Only while its side doesn't hold the fort: holding it, they all hold it
+// someone close by (FOLLOW_FIGHT), then falls back in. Only while its side doesn't hold the fort: holding it, they all hold it
 // Only bots within a sphere round the person take them up (FOLLOW_R), and a follower lets them go once they're further off than FOLLOW_KEEP: so when you die
 // at the fort and come back at your spawn, the bots in the assault keep at it instead of all turning back to you (they took up whoever was nearest, however
 // far, until 2026-11-24)
@@ -7020,7 +7004,7 @@ const atLadderTop = b => (LV && LV.ladders || []).some(l => b.pos.y > l.box[5] -
 const huntClose = (b, a) => !b.pass && b.climb === undefined && !ladderAt(b.pos) && !atLadderTop(b) && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < REV_CLOSE && Math.abs(a.pos.y - b.pos.y) < 2 && !!seenAt(b, a);
 function updateBot(b, dt) {
   if (!b.alive) {
-    if (b.ai.seatV) leaveSeat(b); if (b.ai.driveV) leaveWheel(b); b.ai.boardV = null; if (b.ai.post) { if (b.ai.post.by === b) b.ai.post.by = null; b.ai.post = null; }
+    if (b.ai.post) { if (b.ai.post.by === b) b.ai.post.by = null; b.ai.post = null; }
     b.respawnT -= dt; if (b.respawnT <= 0) respawn(b);
     return;
   }
@@ -7041,7 +7025,6 @@ function updateBot(b, dt) {
     if (t) { ai.lastSeen = t.pos.clone(); ai.lastSeenT = 9; ai.path = null; ai.flank = null; }
   }
   if (ai.target && !ai.target.alive) { ai.target = null; ai.lastSeenT = 0; ai.searchN = 0; }
-  if (botDrive(b, dt) || botRide(b, dt)) return; // driving someone round, or riding along in a teammate's vehicle: that's all it does
   const fwd = new V3(Math.sin(b.yaw), 0, Math.cos(b.yaw)), right = new V3(Math.cos(b.yaw), 0, -Math.sin(b.yaw));
   const wish = new V3(); let speed = 4.2;
   const t = ai.target;
@@ -7076,11 +7059,6 @@ function updateBot(b, dt) {
     ai.cov = null; ai.rev = null; speed = followMove(b, lead, wish, dt, t, style);
   } else if (rv && !(t && t !== rv.who && b.pos.distanceTo(t.pos) < 12) && !huntClose(b, rv.who) && !(b.ammo === 0 && b.reserve === 0)) { // after whoever shot it
     ai.cov = null; hunt(b, rv, wish, dt, t, style); speed = RUN_BOT;
-  } else if (ai.boardV && FN.cells) { // a teammate's vehicle to get into: run to it (shooting on the way if there's someone to shoot)
-    if (!ai.hpath || (ai.repathT -= dt) <= 0) { ai.hpath = fortPath(b.pos, ai.boardV.pos, b); ai.hi = 0; ai.repathT = 0.8; }
-    if (!walkFine(b, wish, dt, !t)) { const dx = ai.boardV.pos.x - b.pos.x, dz = ai.boardV.pos.z - b.pos.z; wish.set(dx, 0, dz); if (!t) b.yaw = turn(b.yaw, Math.atan2(dx, dz), 6 * dt); }
-    speed = RUN_BOT;
-    if (t) botEngage(b, t, dt, style, false);
   } else if (t) {
     const dx = t.pos.x - b.pos.x, dz = t.pos.z - b.pos.z, dist = Math.hypot(dx, dz), want = Math.atan2(dx, dz);
     b.yaw = turn(b.yaw, want, D.turn * dt);
@@ -7238,7 +7216,7 @@ function setGfx(lv) {
   $('sgfx').value = lv; $('ogfx').textContent = GFX_NAMES[lv - 1];
   renderer.domElement.style.imageRendering = gfxLines() ? 'pixelated' : '';
   LAMP_Q.mode = LAMP_Q.fixed || (lv <= GFX_LOW_LAMPS ? 'own' : 'full'); LAMP_Q.beams = lampGlow(lv);
-  const m = sunMap(); if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
+  const m = sunMap(); for (const l of [sun, sunFar]) if (l.shadow.mapSize.x !== m) { l.shadow.mapSize.set(m, m); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } renderer.shadowMap.needsUpdate = true; }
   DYN.i = 0; setPixelRatio();
 }
 $('sgfx').value = GFX.lv; $('ogfx').textContent = GFX_NAMES[GFX.lv - 1];
@@ -7328,7 +7306,7 @@ function updatePlayer(dt) {
   const sn = Math.sin(P.yaw), cs = Math.cos(P.yaw);
   let wx = -sn * ff + cs * ss, wz = -cs * ff - sn * ss;
   const len = Math.hypot(wx, wz); if (len > 1) { wx /= len; wz /= len; }
-  if (TG && !monitorOpen) walkWindow(wx, wz);
+  if (TG && !monitorOpen) { walkWindow(wx, wz); walkRoofClimb(wx, wz); }
   const lad = TG ? ladderAt(P.pos) : null;
   P.climb = lad ? wx * lad.dir[0] + wz * lad.dir[1] : 0; P.climbUp = !!(lad && keys.Space);
   const running = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.9) && !crouched && adsK < 0.5;
@@ -7527,7 +7505,6 @@ function updateHUD(dt) {
 
 // ---------- Touch ----------
 const isTouch = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-const TLIGHT = document.getElementById('tlight');
 if (isTouch) document.body.classList.add('touch');
 // iOS (Safari, Chrome and Firefox there are all WebKit) has no full screen for pages; from the home screen it opens without browser bars
 {
@@ -7539,7 +7516,7 @@ if (isTouch) document.body.classList.add('touch');
 }
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
 const look = { id: null, x: 0, y: 0 };
-let fireId = null, useId = null, brakeId = null, jumpT = 0, swapId = null, swapT = 0, tapFire = 0;
+let fireId = null, useId = null, jumpT = 0, swapId = null, swapT = 0, tapFire = 0;
 const SWAP_HOLD = 0.5; // Swap: a tap switches weapon, holding it this long (seconds) drops the one in your hands
 const TOUCH_SENS = 0.006, JOY_R = 55, TAP_MS = 220, TAP_PX = 12; // a quick touch on the left side that hardly moves is a jump
 
@@ -7579,7 +7556,7 @@ function setPlaying(on) {
   if (!on) {
     closeChat(); setAway(false); setMonitor(false); showScreen('main');
     mouseDown = mouseRight = false; for (const k in keys) keys[k] = false; boardOpen = false;
-    joy.x = joy.y = 0; joy.id = look.id = fireId = useId = brakeId = swapId = null; jumpT = 0; tapFire = 0; $('tswap').classList.remove('on');
+    joy.x = joy.y = 0; joy.id = look.id = fireId = useId = swapId = null; jumpT = 0; tapFire = 0; $('tswap').classList.remove('on');
     $('joy').style.display = 'none';
     syncPause();
   }
@@ -7605,9 +7582,7 @@ tl.addEventListener('touchstart', e => {
     if (act === 'fire') {
       mouseDown = true; clickQ = true; fireId = t.identifier;
       if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; look.tap = false; }
-    } else if (act === 'brake') { keys.Space = true; brakeId = t.identifier; el.classList.add('on'); } // the handbrake, while held
-    else if (act === 'vreset' || act === 'view') { const code = act === 'view' ? 'KeyV' : 'KeyR'; dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); } // a key press, for the vehicle
-    else if (act === 'use') { useId = t.identifier; el.classList.add('on'); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); } // E, held for as long as the finger is down (doors lock on a 4 s hold)
+    } else if (act === 'use') { useId = t.identifier; el.classList.add('on'); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); } // E, held for as long as the finger is down (doors lock on a 4 s hold)
     else if (act === 'reload') RANGE.key('KeyR'); // (as R does)
     else if (act === 'swap') { swapId = t.identifier; swapT = 0; el.classList.add('on'); } // (switches on release, or drops once held long enough: touchTick)
     else if (act === 'nade') playerNade();
@@ -7658,31 +7633,21 @@ function touchEnd(e) {
       if (e.type === 'touchend' && swapT < SWAP_HOLD) nextWeapon(1);
     }
     if (t.identifier === fireId) { fireId = null; mouseDown = false; }
-    if (t.identifier === brakeId) { brakeId = null; keys.Space = false; $('tbrake').classList.remove('on'); }
     if (t.identifier === useId) { useId = null; $('tuse').classList.remove('on'); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); }
     const el = t.target.closest('[data-act]');
     const act = el ? el.dataset.act : null;
     if (e.type === 'touchend' && act === 'pause') setPlaying(false);
     if (e.type === 'touchend' && act === 'mic') { if (VOICE.stream) setMute(!VOICE.muted); else getMic(); }
-    if (e.type === 'touchend' && act === 'light' && !VEH.toggleLights()) RANGE.toggleLight(); // the flashlight (L); at the wheel, the headlights
     if (act === 'nade') releaseCook();
   }
 }
 tl.addEventListener('touchend', touchEnd);
 tl.addEventListener('touchcancel', touchEnd);
-// Each frame: let go of a tap's jump, and swap the buttons for the driving ones at the wheel
-let touchSeat = '';
+// Each frame: let go of a tap's jump
 function touchTick(dt) {
-  if (jumpT > 0 && (jumpT -= dt) <= 0) { jumpT = 0; if (brakeId === null) keys.Space = false; }
+  if (jumpT > 0 && (jumpT -= dt) <= 0) { jumpT = 0; keys.Space = false; }
   if (tapFire > 0 && (tapFire -= dt) <= 0) { tapFire = 0; if (fireId === null) mouseDown = false; }
-  if (swapId !== null && (swapT += dt) >= SWAP_HOLD && swapT < 1e3) { swapT = 1e3; if (!ART.on) RANGE.key('KeyQ'); $('tswap').classList.remove('on'); } // held: drop what you hold (Q)
-  const seat = VEH.driving() ? 'drive' : VEH.riding ? 'ride' : '';
-  const ng = !!VEH.noGuns; if (ng !== document.body.classList.contains('noguns')) document.body.classList.toggle('noguns', ng); // (a passenger's view decides it)
-  if (seat === touchSeat) return; touchSeat = seat;
-  document.body.classList.toggle('driving', seat === 'drive'); document.body.classList.toggle('riding', !!seat);
-  $('tuse').textContent = seat ? 'Exit' : 'Use';
-  if (seat) { mouseDown = false; fireId = null; tAim = false; $('taim').classList.remove('on'); } // no trigger held or sights up on the way in
-  if (brakeId !== null && seat !== 'drive') { brakeId = null; keys.Space = false; $('tbrake').classList.remove('on'); }
+  if (swapId !== null && (swapT += dt) >= SWAP_HOLD && swapT < 1e3) { swapT = 1e3; RANGE.key('KeyQ'); $('tswap').classList.remove('on'); } // held: drop what you hold (Q)
 }
 
 // ---------- Character preview ----------
@@ -7872,9 +7837,8 @@ function titleTick() {
 }
 let READY_T = 0;
 $('hostgo').onclick = () => { if (!$('hostgo').classList.contains('on')) return; showTitle(false); chooseMode('level'); renderHost(); };
-// Host Options: Time of Day, Game Type, Bots
+// Host Options: Game Type, Bots
 {
-  $('htime').querySelectorAll('button').forEach(b => b.onclick = () => setTimeOfDay(b.dataset.v));
   $('hgame').querySelectorAll('button').forEach(b => b.onclick = () => { GAME_TEAMS = b.dataset.v === 'teams'; updateGoal(); refreshPreview(); renderHost(); sendPicks(); });
   $('hbots').querySelectorAll('button').forEach(b => b.onclick = () => { BOT_LEVEL = +b.dataset.v; if (BOT_LEVEL) { $('sdiff').value = BOT_LEVEL; setDiff(BOT_LEVEL); } renderHost(); });
   $('hinvite').onclick = () => $('copyinv').onclick();
@@ -7885,7 +7849,6 @@ $('hostgo').onclick = () => { if (!$('hostgo').classList.contains('on')) return;
   $('pname').addEventListener('input', () => { try { localStorage.setItem('tse.name', $('pname').value.trim()); } catch (e) {} pickerChanged(); });
   $('joingo').onclick = () => { if (canGo()) $('play').onclick(); };
   $('startover').onclick = () => { $('slimit').value = $('sglimit').value; $('next').onclick(); }; // a new round with the settings as they are now
-  $('pdraw').onclick = () => { const b = $('drawbtn'); if (b) b.onclick(); };
   $('leavego').onclick = () => $('tomenu').onclick();
   new MutationObserver(syncGo).observe($('play'), { attributes: true, childList: true, characterData: true, subtree: true });
 }
@@ -7893,10 +7856,8 @@ $('hostgo').onclick = () => { if (!$('hostgo').classList.contains('on')) return;
 // effect then (a new level, game type or bots start a new round, as Start over does)
 function syncPause() {
   renderHost(); renderPicker();
-  const d = $('drawbtn'); $('pdraw').hidden = !d || d.style.display === 'none'; if (d) $('pdraw').textContent = d.textContent;
 }
 function renderHost() {
-  $('htime').querySelectorAll('button').forEach(b => b.classList.toggle('on', TIMES[b.dataset.v].lit === LOOK.lit));
   $('hgame').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'teams') === GAME_TEAMS));
   $('hbots').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === BOT_LEVEL));
   $('hbotnote').textContent = BOT_LEVEL ? `Bots fill the empty places, up to ${BOT_FILL} players${GAME_TEAMS ? ` (${TEAM_BOTS} a side)` : ''}.` : 'Only people, no bots.';
@@ -7972,7 +7933,7 @@ function renderPicker() {
 function sendPicks() {
   if (NET.role !== 'host') return;
   PICKS = hostPicks(); renderPicker();
-  const m = { t: 'picks', l: PICKS, lv: selLevel, tg: GAME_TEAMS, look: LOOK }; // (the look: guests on the start page see the host's time of day)
+  const m = { t: 'picks', l: PICKS, lv: selLevel, tg: GAME_TEAMS, look: LOOK }; // (the look: guests on the start page see the host's)
   for (const c of [...remotes.map(r => r.conn), ...LOBBY.keys()]) if (c && c.open) try { c.send(m); } catch (e) {}
 }
 function onLobby(conn, m) { // a guest on the start page: its name and the character it wants (refused if someone has it)
@@ -8061,10 +8022,6 @@ for (const [id, [k, fmt]] of Object.entries(LOOK_FIELDS)) $(id).oninput = e => {
 $('looklink').onclick = () => { showLook(); $('overlay').classList.add('looking'); };
 $('lkback').onclick = () => $('overlay').classList.remove('looking');
 let lookT = 0; const lookSend = () => { if (NET.role === 'host') { sendPicks(); clearTimeout(lookT); lookT = setTimeout(() => netFx({ t: 'look', l: LOOK }), 120); } };
-function setTimeOfDay(k) {
-  if (NET.role === 'guest' || !TIMES[k]) return;
-  LOOK = { ...TIMES[k] }; applyLook(); showLook(); lookSend(); renderHost(); sendPicks();
-}
 $('lkreset').onclick = () => { if (NET.role === 'guest') { note('The host sets the look for everyone', 2); return; } LOOK = { ...LOOK_DEFAULT }; applyLook(); showLook(); lookSend(); };
 $('lkcopy').onclick = () => copyText(JSON.stringify(LOOK), 'Look settings');
 $('next').onclick = () => {
@@ -8267,6 +8224,19 @@ function climbWindow(side) {
   if (P.pass) return;
   startPass(P, side);
   if (side === 'out') hint('roofladder', 'The ladder beside the window goes up to the roof: walk into it to climb', 4);
+}
+// The new map's roof climb (LV.roofClimb): walking into the window from the room (or the stool) carries you up to the roof; walking off the roof's edge at the top
+// of the ladder carries you back down and in. Both face -z
+function walkRoofClimb(wx, wz) {
+  const rc = LV && LV.roofClimb; if (!rc || P.pass || !P.alive || !P.onGround || wz > -0.6) return;
+  const at = (q, dy) => Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < q.r && P.pos.y > q.y - 0.2 && P.pos.y < q.y + dy;
+  const pts = rc.path.map(q => new V3(q[0], q[1], q[2])), durs = rc.path.map(q => q[3]);
+  if (at(rc.in, 0.7) && Math.abs(P.pos.x - rc.in.x) < 0.45) {
+    P.pass = { pts: [P.pos.clone(), ...pts], durs, t: 0 }; P.vel.set(0, 0, 0);
+  } else if (at(rc.top, 0.4)) {
+    const back = [...pts].reverse(), bd = [...durs].reverse(); back.shift(); bd.shift(); // (from the roof edge: the path backwards, then into the room)
+    P.pass = { pts: [P.pos.clone(), ...back, new V3(...rc.down)], durs: [0.45, ...bd.slice(0, back.length - 1), 0.3], t: 0 }; P.vel.set(0, 0, 0);
+  }
 }
 // Walking into the window (square on to it, not past it) takes you through: no E needed
 function walkWindow(wx, wz) {
@@ -9350,7 +9320,6 @@ function loop(now) {
     updateGun(dt);
     RANGE.update(dt);
     bots.forEach(b => updateBot(b, dt));
-    markVehicles(dt);
     updateTowerDoor(dt);
     updateRemotes(dt);
     updateNades(dt);
@@ -9384,12 +9353,11 @@ function loop(now) {
   if (isTouch) touchTick(dt);
   kcTick(dt); kcApply(); // (the kill cam: the world as it was, seen from behind you)
   if (KC.on) LAMPS.after(dt); // (and its lamps again, from where everyone was then: your flashlight too)
-  if (TG) { sun.position.copy(camera.position).addScaledVector(SUN_DIR, 60); sun.target.position.copy(camera.position); sun.target.updateMatrixWorld(); }
+  if (TG && LV.shadows) { snapSunTo(sun, LV.shadows.near[0], sun.shadow.mapSize.x); snapSunTo(sunFar, LV.shadows.far[0], sunFar.shadow.mapSize.x); }
+  else if (TG) { sun.position.copy(camera.position).addScaledVector(SUN_DIR, 60); sun.target.position.copy(camera.position); sun.target.updateMatrixWorld(); }
   updateSkyDiscs();
   const dk = inDarkCPU(camera.position) ? DARK_VM : 1; // and in the dark with you
   if (LITE) renderer.shadowMap.autoUpdate = dk === 1; // (in a dark place the sun's shadows can't be seen: its map isn't drawn again till you're out)
-  if (isTouch) TLIGHT.classList.toggle('on', RANGE.lightOn()); // (the touch Light button shows it's on)
-  if (dk < 1 && P.alive && !RANGE.lightOn()) hint('dark', isTouch ? 'It\'s pitch black in here: Light (top left) turns your flashlight on' : 'It\'s pitch black in here: L turns your flashlight on', 4);
   vmLight.color.copy(vmLight.userData.lit || vmLight.color).multiplyScalar(sunAtCPU(camera.position) * dk); // your gun is in the shade with you
   vmFill.intensity = (vmFill.userData.k ?? 1) * dk; vmSky.intensity = (vmSky.userData.k ?? 0.9) * dk;
   if (BULB.n.value) vmLight.color.add(_bulbCol.setRGB(1, 0.8, 0.5).multiplyScalar(Math.min(1.2, bulbAtCPU(camera.position)))); // (or in the bulbs' light)
@@ -9407,9 +9375,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=127"></script>
 <script src="range.js?v=59"></script>
-<script src="art.js?v=14"></script>
-<script src="headlights.js?v=37"></script>
 </body>
 </html>

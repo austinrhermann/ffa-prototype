@@ -28,7 +28,6 @@
     { id: 'carbine', name: 'Carbine', kind: 'gun', model: 'carbine', sound: ['gun', 'laser'], ammo: 'D' },
     { id: 'izu', name: 'Izu', kind: 'gun', model: 'uzi', ammo: 'D' },
     { id: 'battery', name: 'Battery Gun', kind: 'gun', model: 'shotgun', ammo: 'D' },
-    { id: 'rifle', name: 'Master Rifle', kind: 'gun', model: 'rifle', ammo: 'R' },
     { id: 'throw', name: 'Grenade', kind: 'throw', ammo: 'F' },
     { id: 'mine', name: 'Mine', kind: 'mine', ammo: 'F' },
     { id: 'tube', name: 'F Tube', kind: 'tube', model: 'bazooka', ammo: 'F' },
@@ -109,7 +108,7 @@
   const K = () => (live() ? 1 : maxHp(P) / LIFE); // our damage in the game's health (1 when everyone has LIFE, as in every game but Test Drive)
   let cur = HANDS, heat = 0, cooking = -1, beepT = 0, shotN = 0, panelOpen = false, built = false;
   const held = [null, null, null], heldU = [null, null, null], bats = { A: 0, D: 0, F: 0, R: 0 };
-  let hot = null, hotPrev = 0, hotMine = false, hotBack = 0, lightOn = false; // hot: the F grenade in hand (and the hand to go back to) // your three hands (cur === HANDS is the knife), and your batteries
+  let hot = null, hotPrev = 0, hotMine = false, hotBack = 0; // hot: the F grenade in hand (and the hand to go back to) // your three hands (cur === HANDS is the knife), and your batteries
   const byId = id => SLOTS.find(x => x.id === id);
   const handSlot = i => (i < HANDS ? held[i] : [KNIFE, byId('throw')][i - HANDS]); // hands 0-4
   const slot = () => handSlot(cur) || KNIFE;
@@ -464,8 +463,7 @@
   const syncInv = () => { P.inv = held.filter(h => h && h.model).map(h => h.model); };
   // In the range you start with the knife and nothing else; in a game with the Pistol and Carbine loaded, D and F batteries and your flashlight
   function kit() {
-    held.fill(null); heldU.fill(null); hot = null; lightOn = nightOn(); // everyone has a flashlight: on to start at dusk and night (L)
-    if (lightOn) hint('flashlight', 'L turns your flashlight on or off', 3);
+    held.fill(null); heldU.fill(null); hot = null;
     hot = null; hotMine = false; hotBack = 0; for (const k in bats) bats[k] = 0; P.nades = 0; cooking = -1;
     P.ammoBy = {}; for (const sl of SLOTS) if (sl.model) P.ammoBy[sl.model] = { mag: 0, res: 0 };
     curW = 'pistol'; P.ammo = 0; P.reserve = 0; cur = HANDS;
@@ -1004,8 +1002,7 @@
     handItem: () => (cur < HANDS ? heldU[cur] : null),
     handsUsed: () => held.filter(Boolean).length,
     paint: () => (slot().kind === 'spray' && P.alive ? slot().c : -1), // the colour of the spray can in your hands
-    lightOn: () => lightOn && P.alive && live(), // your flashlight (everyone has one: L)
-    toggleLight() { if (!P.alive || !live()) return; lightOn = !lightOn; sBeep(lightOn ? 1500 : 1100); },
+    lightOn: () => false, // (no flashlights since 2026-12-11)
     keyUp() { return false; },
     key(code) {
       if (!live()) return false;
@@ -1014,7 +1011,7 @@
       if (code === 'KeyQ') { if (P.alive && !hot) drop(); return true; }
       if (code === 'KeyR') { startReload(); return true; }
       if (code === 'KeyX') { quickKnife(); return true; }
-      if (code === 'KeyL') { this.toggleLight(); return true; } // the flashlight // a stab, without putting the gun away
+// a stab, without putting the gun away
       if (code === 'KeyF') { hotDown(); return true; } // out comes a grenade, pin pulled: let go to throw; right-click while it's out makes it a mine (keyup: releaseCook)
       return code === 'KeyG';
     },
