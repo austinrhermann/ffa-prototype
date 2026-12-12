@@ -76,8 +76,6 @@ body.touch #chatin{left:50%;transform:translateX(-50%);bottom:auto;top:calc(54px
 #mic:empty{display:none}
 #tmic{left:calc(72px + var(--tl))}
 #tmic.on{background:var(--hud);color:#0d1216}
-#tlight{left:calc(134px + var(--tl))}
-#tlight.on{background:var(--hud);color:#0d1216}
 body.touch #mic{bottom:calc(60px + env(safe-area-inset-bottom,0px))}
 #camgrid{position:absolute;top:14px;left:14px;display:flex;flex-wrap:wrap;gap:6px;max-width:50vw}
 .camtile{position:relative;width:120px;height:90px;border-radius:6px;overflow:hidden;background:#000;border:2px solid rgba(238,243,234,.35);transition:border-color .15s,box-shadow .15s}
@@ -206,12 +204,9 @@ body.touch #touch{display:block}
 .tt{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));height:34px;padding:0 12px;border-radius:17px;background:var(--panel);border:1px solid rgba(238,243,234,.25);color:var(--hud);font-size:13px;display:flex;align-items:center}
 #tpause{left:var(--tl)}
 /* At the wheel: the gun buttons give way to Brake (handbrake, where Fire is), Reset (back on its wheels) and View; Use gets you out */
-#tbrake{width:86px;height:86px;right:calc(26px + var(--rx));bottom:calc(90px + env(safe-area-inset-bottom,0px));font-size:14px}
 #treset{width:52px;height:52px;right:calc(124px + var(--rx));bottom:calc(128px + env(safe-area-inset-bottom,0px))}
 #tview{width:56px;height:56px;right:calc(34px + var(--rx));bottom:calc(196px + env(safe-area-inset-bottom,0px))}
 #touch .drv{display:none}
-body.driving #touch .drv{display:flex}
-body.driving #touch .gun,body.riding.noguns #touch .gun{display:none}
 #joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(238,243,234,.35);background:rgba(14,18,22,.3);display:none}
 #knob{position:absolute;left:50%;top:50%;width:50px;height:50px;margin:-25px 0 0 -25px;border-radius:50%;background:rgba(238,243,234,.55)}
 #touch .tb,#touch .tt,#joy{opacity:.56} /* (.8 till 2026-11-26) */
@@ -371,12 +366,8 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
   <div class="tb gun" id="tnade" data-act="nade">Frag</div>
   <div class="tb" id="tuse" data-act="use">Use</div>
   <div class="tb gun" id="tswap" data-act="swap">Swap</div>
-  <div class="tb drv" id="tbrake" data-act="brake">Brake</div>
-  <div class="tb drv" id="treset" data-act="vreset">Reset</div>
-  <div class="tb drv" id="tview" data-act="view">View</div>
   <div class="tt" id="tpause" data-act="pause">Pause</div>
   <div class="tt" id="tmic" data-act="mic">Mic</div>
-  <div class="tt" id="tlight" data-act="light">Light</div>
 </div>
 <div id="curtain"></div>
 <div id="fshint" role="note"><span>Full screen: Share › <b>Add to Home Screen</b>, then play from the icon</span><button type="button" id="fshintx" aria-label="Dismiss">×</button></div>
@@ -430,11 +421,9 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
       <dt>1–3, wheel</dt><dd>Pick one of your three weapons</dd>
       <dt>X</dt><dd>Knife: a quick stab without putting your gun away</dd>
       <dt>F</dt><dd>Grenade: hold to cook, let go to throw. Right click while it's out turns it into a mine, stuck to the floor, wall or ceiling you're looking at when you let go (each takes an F battery). Shoot a mine to set it off</dd>
-      <dt>V</dt><dd>First or third person (in a vehicle: chase or seat view)</dd>
-      <dt>L</dt><dd>Flashlight on or off, day or night (it comes on by itself at dusk and night); at the wheel, the headlights</dd>
+      <dt>V</dt><dd>First or third person</dd>
       <dt>Q</dt><dd>Drop what's in your hands (you carry three, plus the knife)</dd>
-      <dt>E</dt><dd>Use whatever is in front of you (the computer, a door, a vehicle)</dd>
-      <dt>P</dt><dd>Draw: a pen and a spray can instead of your weapons. 1–6 pick the colour, Q or the wheel switches tool, P again for your weapons. While drawing nothing hurts you and bots leave you alone</dd>
+      <dt>E</dt><dd>Use whatever is in front of you (the computer, a door)</dd>
       <dt>M</dt><dd>Mute or unmute your mic</dd>
       <dt>N</dt><dd>Turn your camera on or off</dd>
       <dt>Enter</dt><dd>Chat with everyone in the game</dd>
@@ -446,11 +435,9 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
       <dt>Right side</dt><dd>Drag to look</dd>
       <dt>Fire</dt><dd>Hold to shoot, drag to aim</dd>
       <dt>Aim</dt><dd>Tap to toggle</dd>
-      <dt>Use</dt><dd>Doors, vehicles, the computer (hold for 4 seconds inside the bunker door to lock it)</dd>
-      <dt>Swap</dt><dd>Next weapon (drawing: pen or spray can)</dd>
-      <dt>Draw</dt><dd>On the pause screen: a pen and a spray can instead of your weapons. Tap a colour on the right; Fire paints</dd>
+      <dt>Use</dt><dd>Doors, the computer (hold for 4 seconds inside the bunker door to lock it)</dd>
+      <dt>Swap</dt><dd>Next weapon</dd>
       <dt>Frag</dt><dd>Hold to cook a grenade, let go to throw</dd>
-      <dt>Driving</dt><dd>Left stick: up for gas, down to brake and reverse, sideways to steer. Brake is the handbrake, Reset puts it back on its wheels, View swaps chase and seat, Use gets out</dd>
     </dl>
   </div></div>
   <div class="mbtns"><button type="button" class="wide" data-go="main">‹ Back</button></div>
@@ -1284,17 +1271,14 @@ function levelFortress() {
       [-37.3, 27.6, 66.75], [-34.9, 26.4, 69.0, 1],                         // west of the valley road, by the Battery Gun (the D pack drawn in on its uphill side: pileUp)
       [46.25, 25.1, 80.9], [44.1, 24.9, 83.5, 1],                           // east, by the Battery Gun
       [-3.5, 46.4, 99.25], [-1.0, 45.2, 98.75, 1],                          // on the mountain between the clearings, with the F tube, the Master Rifle and the Izu
-      // Master Rifle rounds about the island (2026-12-06): by both rifles, the courtyard, the roof, the crashed truck, the valley floor, the hills either side of
-      // the valley, west and east of the valley road, and both clearings
-      [-0.8, 37.5, 3.6, 'R'], [-0.2, 45.0, 104.0, 'R'], [-0.6, 34, 2.0, 'R'], [5.6, 47.9, 0.4, 'R'], [-19.4, 26.7, 21.1, 'R'], [13.8, 23.4, 52.0, 'R'],
-      [28.8, 34.3, 50.6, 'R'], [12.7, 31.6, 40.6, 'R'], [-36.2, 27.6, 66.3, 'R'], [45.3, 25.1, 81.6, 'R'], [-41.0, 26.9, 101.3, 'R'], [43.6, 25.1, 102.1, 'R']],
+      // (the Master Rifle and its rounds went on 2026-12-11)
+    ],
     heals: [[1.9, 34, 1.9], [-4.3, 37.5, 4.4], [1.0, 37.5, -5.3], [6.1, 44.5, 2.6], [-10, 30.5, 18], [16, 33, 41.4], [-14, 26.5, 52], [-41.5, 26.9, 100.5], [43, 25.1, 101.5]],
     // Everyone starts with the Pistol and the Carbine, so the rest are the prizes (and a spot doesn't fill again while its weapon is still about: PICKUP_LIMIT). Where
     // Austin drew them (2026-11-26): Master Rifles on the bridge over the gate and on the mountain between the clearings; F tubes on the valley floor and the mountain;
     // Izus in the cellar, on the north wall walk and on the mountain; Battery Guns in the courtyard, in the crashed truck, and west and east of the valley road (and three more of each since 2026-12-06).
     // No Pistols or Carbines lie about: you scavenge the dead's
-    pickups: [['rifle', -1.85, 37.5, 3.55], ['rifle', 0.6, 45.0, 104.6],
-      ['bazooka', 10.75, 24.3, 50.9], ['bazooka', -1.6, 46.1, 103.2],
+    pickups: [['bazooka', 10.75, 24.3, 50.9], ['bazooka', -1.6, 46.1, 103.2],
       ['uzi', -9.6, 28.3, -2.8], ['uzi', -0.95, 37.5, -5.9], ['uzi', -2.0, 45.4, 106.9],
       ['shotgun', 0.4, 34, 0.65], ['shotgun', -19.18, 26.8, 21.77], ['shotgun', -36.8, 27.6, 65.9], ['shotgun', 42.7, 25.4, 80.25],
       // (2026-12-06: three more of each, out on the island: Izus on the hill east of the valley, beside road A and in clearing B; Battery Guns on the hill below the fort,
@@ -1307,7 +1291,6 @@ function levelFortress() {
     // And an Officer Jeep at each side's spawn (2026-12-04): beside the ring of spawn points in each clearing, on the side toward the fort, nose to the road there
     // (the Pirates' in clearing A, Midas's in clearing B). The truck that stood on the road behind the hill went on 2026-12-05 (Austin): just the jeeps now, and the
     // burnt-out truck on the hill (wreck)
-    vehicles: [['motorcycle', -3, 102, 0], ['jeep', -44, 87.5, 2.0], ['jeep', 44.2, 87.4, -1.35], ['motorcycle', -48.5, 89.6, 2.0], ['motorcycle', 43.4, 84.0, -1.35]], // (Midas' jeep: a car length further out of the clearing, 2026-12-06)
     // The computer room's LEDs blink, and the light on top of the tower pulses (blinkLights)
     blink: { leds: ['M_Red_LED', 'M_Red_LED001', 'M_Green_LED'], beacon: 50 },
     wreck: { at: [-17.6, 19.05], yaw: 2.47, sink: 0.5, flat: 0.2, door: [0.8, 3.2], doorYaw: 0.7 },
@@ -1485,9 +1468,8 @@ function levelNewMap() {
     ammo: [[0.0, 34, 2.0], [1.1, 34, 2.0, 1], [0.35, 37.5, -5.9, 1], [1.5, 37.5, -5.9], [-2.9, 37.5, 3.4, 1], [-3.7, 37.5, 4.0], [6.25, 44.5, 2.5, 1], [5.85, 44.5, 3.45], [5.9, 47.9, 1.1],
       [-7.6, 34, -1.9], [14.8, 24, 55, 1], [30, 2, 9.5], [8.8, 45.5, 77, 1], [-5.2, 53.7, 98.8], [30.8, 38.3, 50, 1], [-37.7, 28.7, 41.1]],
     heals: [[1.9, 34, 1.9], [-4.3, 37.5, 4.4], [1.0, 37.5, -5.3], [6.1, 44.5, 2.6], [-13, 24.5, 37], [6.1, 33, 38.6], [32, 2, 9], [-38, 31.8, 83], [36, 27.3, 86]],
-    pickups: [['rifle', -1.85, 37.5, 3.55], ['rifle', 10.1, 44.5, 76.9], ['bazooka', 14, 24, 54], ['bazooka', -6.8, 53.5, 98.8], ['uzi', -0.95, 37.5, -5.9], ['uzi', -7.6, 34, -1], ['shotgun', 0.4, 34, 0.65],
+    pickups: [['bazooka', 14, 24, 54], ['bazooka', -6.8, 53.5, 98.8], ['uzi', -0.95, 37.5, -5.9], ['uzi', -7.6, 34, -1], ['shotgun', 0.4, 34, 0.65],
       ['shotgun', 30, 39, 51], ['shotgun', 31, 2, 10], ['uzi', -38.1, 28.4, 41.9]],
-    vehicles: [['motorcycle', 14, 57, Math.PI / 2], ['truck', -11, 41, 0], ['jeep', -40, 72, 2.4], ['jeep', 33, 80, 3.1]],
     // The tower room's back window to the roof (2026-12-10): walk into the window (up the step stool under it) and you're carried out, along to the ladder on the
     // window's west side and up it onto the roof; walk off the roof at the top of the ladder and you're carried back down and in. Nothing to steer, nowhere to fall.
     // path: the way up, in [x, y, z] and seconds to each point; in: where you stand to start in the room; top: where you stand on the roof to go back down
@@ -4037,16 +4019,10 @@ function loadModels() {
     }
     for (const m of MODELS) if (m.poses) computeModelGuns(m);
   });
-  // The Cargo Truck, the Officer Jeep and the Motorcycle (vehicles.js draws the vehicles with them).
-  // Without one, that vehicle is built from boxes, so a download or decode that fails tries again in the background (a few
-  // times, further apart each time) and the vehicles already out are rebuilt from the model when it comes (VEH.setModel)
-  const vehModel = (file, key, n = 0) => parseGLB(file).then(sc => { if (key === 'truck') skinTunnels(sc); VEH.setModel(key, sc); }).catch(e => {
-    console.warn(file + ' model:', e);
-    if (n < 4) setTimeout(() => vehModel(file, key, n + 1), 3000 * (n + 1));
-  });
-  const truck = vehModel('Cargo_Truck', 'truck'), jeep = vehModel('Officer_Jeep', 'jeep'), motorcycle = vehModel('Motorcycle', 'motorcycle');
+  // The fort's tunnels wear the Cargo Truck's grey paint (skinTunnels); the vehicles themselves went on 2026-12-11 (James: no vehicles in the game)
+  const truck = parseGLB('Cargo_Truck').then(skinTunnels).catch(e => console.warn('Cargo_Truck model:', e));
   const font = document.fonts.load("52px 'VT323'").catch(() => {}); // (before anything is drawn in it on a canvas: name tags are drawn once)
-  return Promise.all([soldiers, weps, sets, guns, truck, jeep, motorcycle, sunGrids, extras, font]);
+  return Promise.all([soldiers, weps, sets, guns, truck, sunGrids, extras, font]);
 }
 // Level sets: the drawn version (textured) and the collision version (never drawn), fetched the first time a level needs them.
 // Water bounds the island but isn't solid.
@@ -5324,7 +5300,6 @@ function damage(t, amt, attacker, weapon, head) {
   if (t.isPlayer) hurtFx(felt);
   if (t.health <= 0) {
     t.health = 0; t.alive = false; t.deaths++; t.respawnT = t.bot ? BOT_RESPAWN : KC_RESPAWN; // (bots wait longer: BOT_RESPAWN; players see the kill cam first, KC)
-    if (!t.isPlayer && !t.isRemote && VEH.fallOut && VEH.fallOut(t) && t.bot && t.ai && t.ai.seatV) leaveSeat(t); // (killed in a seat: down on the ground beside it, their guns with them, and the seat free)
     dropWeapons(t);
     const tk = sameTeam(attacker, t); // a teamkill (team battle): a point off the killer, so off their side's total too (teamKills adds up its players'), for either side; it can go below 0
     if (attacker === t) t.kills = Math.max(0, t.kills - 1); else if (tk) { attacker.kills--; attacker.streak = 0; } else { attacker.kills++; attacker.streak = (attacker.streak || 0) + 1; attacker.best = Math.max(attacker.best || 0, attacker.streak); if (head) attacker.hk = (attacker.hk || 0) + 1; if (weapon === 'knife') attacker.kk = (attacker.kk || 0) + 1; }
@@ -5348,7 +5323,7 @@ function resetMatch() {
   clearCorpses(); clearHoles(); clearBags();
   matchOver = false; endVictory();
   // The bots start the round afresh: out of any vehicle, off any post, minds wiped (freshBrain); nobody holds the fort, and who follows whom is worked out again
-  for (const b of bots) { const ai = b.ai; if (!ai) continue; if (ai.seatV) leaveSeat(b); if (ai.driveV) leaveWheel(b); if (ai.post && ai.post.by === b) ai.post.by = null; b.ai = freshBrain(ai.style); }
+  for (const b of bots) { const ai = b.ai; if (!ai) continue; if (ai.post && ai.post.by === b) ai.post.by = null; b.ai = freshBrain(ai.style); }
   fortHolder = null; followT = -1e9;
   ents.forEach(respawn); VEH.onLevel(); RANGE.onLevel(); if (LV && LV.gate) { GATE.hp = 100; gateLock = 0; setGate(true); } if (LV && LV.towerDoor) resetTowerDoor(); for (const sh of SHEDS) if (sh.lock) { sh.locked = false; sh.lockHp = 0; } // the vehicles go back to the lot; the fort's gate starts whole (and open in the new weapon system)
   if (NET.role === 'host') broadcast({ t: 'reset', tg: GAME_TEAMS });
@@ -5791,7 +5766,7 @@ function centeredClone(sc, yaw) {
 }
 // The power weapons: a spot fills again only once fewer of its weapon are about (carried, or dropped and not yet gone) than the level has spots for it,
 // so when one lying where its carrier died runs out its time, it's back on its spot
-const PICKUP_LIMIT = new Set(['rifle', 'bazooka', 'uzi', 'shotgun']);
+const PICKUP_LIMIT = new Set(['bazooka', 'uzi', 'shotgun']);
 const pickupSpots = id => (PICKUP_LIMIT.has(id) ? PICKUPS.filter(p => !p.dropped && p.id === id).length : Infinity);
 const pickupOut = id => ents.filter(e => e.alive && e.inv && e.inv.includes(id)).length + PICKUPS.filter(p => p.id === id && p.active).length;
 function buildPickups() { for (const [id, p] of STATIC_PICKUPS) addPickup(id, p); }
@@ -5998,7 +5973,7 @@ function botChooseWeapon(b, dist) {
   const left = id => { if (!b.inv.includes(id)) return 0; if (id === b.wpn) return b.ammo + b.reserve; return b.ammoBy[id].mag + b.ammoBy[id].res; };
   // The power weapons first, whenever it has them (2026-12-06; the Carbine came first in the middle distances before): the Battery Gun and the Izu up close, the Izu
   // then the Master Rifle in between, the Rifle far off. The Carbine and the Pistol only once the others are empty
-  const pref = dist < 8 ? ['shotgun', 'uzi', 'rifle', 'carbine', 'pistol'] : dist > 18 ? ['rifle', 'uzi', 'carbine', 'shotgun', 'pistol'] : ['uzi', 'rifle', 'shotgun', 'carbine', 'pistol'];
+  const pref = dist < 8 ? ['shotgun', 'uzi', 'carbine', 'pistol'] : dist > 18 ? ['uzi', 'carbine', 'shotgun', 'pistol'] : ['uzi', 'shotgun', 'carbine', 'pistol'];
   const pick = pref.find(id => left(id) > 0) || 'pistol';
   if (pick !== b.wpn) botSelect(b, pick);
 }
@@ -6745,23 +6720,6 @@ function avoidBots(b, wish) {
   }
   wish.x += sx; wish.z += sz;
 }
-// Bots don't see vehicles, so a truck parked (or left) in a narrow way stops a whole line of them. Every half second the walking map's nodes under each truck or motorcycle (and a
-// bot's width round it) are shut off for a couple of seconds, wherever it is, so paths go round it; with no way round, a bot waits and then the jam rule moves it on.
-let vehBlockT = 0;
-function markVehicles(dt) {
-  if (!FN.cells || !VEH.list || (vehBlockT -= dt) > 0) return; vehBlockT = 0.4;
-  const now = performance.now();
-  for (const v of VEH.list) {
-    if (!v.pos) continue;
-    const half = (v.kind === 'motorcycle' ? 0.4 : v.model ? v.model.half : v.p.track / 2) + 0.55, len = VEH.lenOf(v) / 2 + 0.55, sn = Math.sin(v.yaw), cs = Math.cos(v.yaw), R = Math.max(half, len) + 0.5;
-    const c0 = Math.floor((v.pos.x - R - FN.x0) / FN.S), c1 = Math.ceil((v.pos.x + R - FN.x0) / FN.S), r0 = Math.floor((v.pos.z - R - FN.z0) / FN.S), r1 = Math.ceil((v.pos.z + R - FN.z0) / FN.S);
-    for (let j = Math.max(0, r0); j <= Math.min(FN.nz - 1, r1); j++) for (let i = Math.max(0, c0); i <= Math.min(FN.nx - 1, c1); i++) for (const k of FN.cells[j * FN.nx + i]) {
-      const n = FN.nodes[k]; if (Math.abs(n.y - v.pos.y) > 3) continue;
-      const dx = n.x - v.pos.x, dz = n.z - v.pos.z;
-      if (Math.abs(dx * sn + dz * cs) < len && Math.abs(dx * cs - dz * sn) < half) n.blockT = Math.max(n.blockT || 0, now + 2200);
-    }
-  }
-}
 const RUN_BOT = 6.2;
 // On its way to the fort in a team game (a team way, not there yet): it keeps to it, and leaves it only for a fight close by (EN_ROUTE_REACH): one in sight that
 // far or nearer, a call or a shot from that close; farther off it shoots as it goes and walks on
@@ -6817,104 +6775,6 @@ function findCover(b, t) {
   }
   return best;
 }
-// Riding along: a vehicle a human on a bot's team is driving (the host's own, or a guest's) draws that team's bots within 35 m that aren't riding already, as many
-// as it has free seats; each runs to it (updateBot: ai.boardV) and gets in once beside it and it's going slowly (under 4 m/s), into the front passenger's seat or
-// the back. Aboard, a bot sits in its seat (the vehicle shows it there: VEH.after), shoots at whoever it can see, and stays till its driver gets out or dies (or
-// the vehicle is wrecked), then gets out beside its seat. Host only (bots run there; the seats go to everyone in the vehicles' snapshot)
-function rideDriver(v) { if (!v || v.dead || !v.owner) return null; const d = ents.find(e => e.id === v.owner); return d && (!d.bot || v.botDrv) && d.alive ? d : null; } // (or a bot driving someone round: botDrive)
-function leaveSeat(b) {
-  const ai = b.ai, v = ai.seatV; if (!v) return;
-  if (v.occ[ai.seatK] === b.id) v.occ[ai.seatK] = null;
-  if (b.alive) { b.pos.copy(VEH.exitSpot(v, ai.seatK)); b.vel.set(0, 0, 0); }
-  b.mesh.rotation.set(0, b.yaw, 0); ai.seatV = null; ai.hpath = null; ai.path = null;
-}
-// Driving (2026-12-06): someone riding in the jeep with nobody at the wheel draws the nearest bot within DRIVE_R (on their side, on a team level) that isn't
-// riding or holding a post, which runs to it, gets in the driver's seat and takes them round the ring road (vehicles.js botInput) till nobody's riding any more,
-// then gets out beside the driver's door and gets on with its life. Host only, like the rest of the bots
-// Bots taking vehicles they come across for an assault on the fort: GRAB_P of the time when one comes within GRAB_R of an empty jeep or motorcycle (each one
-// weighed once a GRAB_AGAIN seconds), unless its side holds the fort, or it's in there; it waits GATHER seconds at the least for its side's bots to climb in
-const DRIVE_R = 40, DRIVE_WAIT = 20, GRAB_P = 0.15, GRAB_R = 25, GRAB_AGAIN = 60, GATHER = 4;
-function leaveWheel(b) {
-  const ai = b.ai, v = ai.driveV; if (!v) return;
-  if (v.claim === b.id) v.claim = null;
-  if (v.owner === b.id) { VEH.botOut(v, b); if (b.alive) { b.pos.copy(VEH.exitSpot(v, 0)); b.vel.set(0, 0, 0); } b.mesh.rotation.set(0, b.yaw, 0); }
-  if (ai.boardV === v) ai.boardV = null;
-  ai.driveV = null; ai.hpath = null; ai.path = null;
-}
-function botDrive(b, dt) {
-  const ai = b.ai, v = ai.driveV;
-  if (v) {
-    if (!VEH.list.includes(v) || !VEH.wantsDriver(v, b)) { leaveWheel(b); return false; }
-    if (v.owner === b.id) { // at the wheel: sits there, eyes on the road
-      // Before it sets off it waits a moment for its side's bots nearby to climb in (botRide sends them), and while any are still on their way, till the seats are
-      // full (or DRIVE_WAIT seconds, so nobody sits there for ever)
-      const D = v.botDrv; if (D) { D.held = (performance.now() - (D.t0 || (D.t0 = performance.now()))) / 1000; D.hold = !D.go && D.held < DRIVE_WAIT && VEH.freeSeat(v) > 0 && (D.held < (D.assault ? GATHER : 1.5) || bots.some(o => o.alive && o.ai && o.ai.boardV === v)); if (!D.hold && D.held > 0.2) D.go = true; }
-      if (D && D.done) { // at the fort: everyone out, to fight (the people riding along stay, and it won't come back for them till they've got out)
-        for (const o of bots) if (o.ai && o.ai.seatV === v) leaveSeat(o);
-        VEH.dropOff(v); leaveWheel(b); return false;
-      }
-      const p = VEH.seatAt(v, 0); b.pos.set(p.x, p.y - 0.5, p.z); b.vel.copy(v.vel); b.onGround = true; b.h = STAND_H; ai.crouchHold = 0; ai.boardV = null;
-      b.yaw = VEH.seatFace(v, 0); b.pitch = 0; crouchHit(b); updateNameTag(b);
-      return true;
-    }
-    ai.boardV = v; // (running to it: updateBot takes it there)
-    if (Math.hypot(v.pos.x - b.pos.x, v.pos.z - b.pos.z) < 3.4 && Math.abs(v.pos.y - b.pos.y) < 2.5) { VEH.botIn(v, b); ai.boardV = null; ai.hpath = null; ai.cov = null; return true; }
-    return false;
-  }
-  if (ai.seatV || ai.post || ai.boardV || (ai.driveT = (ai.driveT || 0) - dt) > 0) return false;
-  ai.driveT = 0.5;
-  for (const w of VEH.list || []) {
-    if (!VEH.wantsDriver(w) || bots.some(o => o.ai && o.ai.driveV === w)) continue;
-    const who = w.occ.map(id => ents.find(e => e.id === id)).filter(e => e && !e.bot);
-    if (teamsOn() && !who.some(e => sameTeam(b, e))) continue;
-    const d = Math.hypot(w.pos.x - b.pos.x, w.pos.z - b.pos.z); if (d > DRIVE_R) continue;
-    // the nearest of the bots that could go
-    if (bots.some(o => o !== b && o.alive && o.ai && !o.ai.seatV && !o.ai.post && !o.ai.driveV && !o.ai.boardV && (!teamsOn() || o.team === b.team) && Math.hypot(w.pos.x - o.pos.x, w.pos.z - o.pos.z) < d)) continue;
-    ai.driveV = w; ai.boardV = w; ai.hpath = null; ai.repathT = 0; return false;
-  }
-  if (inFortZone(b.pos) || teamHolds(b.team)) return false;
-  const now = performance.now() / 1000, seen = ai.vehSeen || (ai.vehSeen = {});
-  for (const w of VEH.list || []) {
-    if (w.dead || w.owner || w.claim || w.occ.some(Boolean) || !(w.key === 'jeep' || w.kind === 'motorcycle') || inFortZone(w.pos)) continue;
-    if (Math.hypot(w.pos.x - b.pos.x, w.pos.z - b.pos.z) > GRAB_R || Math.abs(w.pos.y - b.pos.y) > 4 || now - (seen[w.i] || -1e9) < GRAB_AGAIN) continue;
-    seen[w.i] = now;
-    if (Math.random() >= GRAB_P || !VEH.canAssault()) continue;
-    w.claim = b.id; ai.driveV = w; ai.boardV = w; ai.hpath = null; ai.repathT = 0; return false;
-  }
-  return false;
-}
-function botRide(b, dt) {
-  const ai = b.ai;
-  if (ai.driveV) return false; // (on its way to drive, or driving: botDrive)
-  if (ai.seatV) {
-    const v = ai.seatV, d = rideDriver(v);
-    if (!d || d.id !== ai.rideWith || v.occ[ai.seatK] !== b.id) { leaveSeat(b); return false; }
-    const p = VEH.seatAt(v, ai.seatK); b.pos.set(p.x, p.y - 0.5, p.z); b.vel.copy(v.vel); b.onGround = true; b.h = STAND_H; ai.crouchHold = 0;
-    if (ai.target) botEngage(b, ai.target, dt, BOT_STYLES[ai.style], false); // (it turns at the waist and aims from the seat: vehicles.js seat)
-    else if (VEH.seatFace) { b.yaw = turn(b.yaw, VEH.seatFace(v, ai.seatK), 2.5 * dt); b.pitch *= 1 - Math.min(1, dt * 3); } // nobody to shoot: settles back facing the way it sits
-    crouchHit(b); updateNameTag(b);
-    return true;
-  }
-  if (ai.post) { ai.boardV = null; return false; } // (defending the fort: it stays at its post, whoever drives by)
-  if ((ai.boardT -= dt) > 0) return false;
-  ai.boardT = 0.5;
-  if (!teamsOn() || !VEH.list || !VEH.list.length) { ai.boardV = null; return false; }
-  if (ai.boardV) {
-    const v = ai.boardV, d = rideDriver(v), dist = Math.hypot(v.pos.x - b.pos.x, v.pos.z - b.pos.z);
-    if (!d || !sameTeam(b, d) || dist > 50 || VEH.freeSeat(v) < 1) { ai.boardV = null; ai.hpath = null; return false; }
-    if (dist < 3.4 && Math.abs(v.pos.y - b.pos.y) < 2.5 && Math.hypot(v.vel.x, v.vel.z) < 4) {
-      const k = VEH.freeSeat(v); v.occ[k] = b.id; Object.assign(ai, { seatV: v, seatK: k, rideWith: d.id, boardV: null, hpath: null, cov: null });
-    }
-    return false;
-  }
-  for (const v of VEH.list) {
-    const d = rideDriver(v); if (!d || !sameTeam(b, d) || Math.hypot(v.pos.x - b.pos.x, v.pos.z - b.pos.z) > 35) continue;
-    let free = 0; for (let k = 1; k < v.seats.length; k++) if (!v.occ[k] && !v.seats[k].blocked) free++;
-    free -= bots.filter(o => o.ai && o.ai.boardV === v).length;
-    if (free > 0) { ai.boardV = v; ai.hpath = null; ai.repathT = 0; break; }
-  }
-  return false;
-}
 // Holding the fort: once two or more of a side are inside it (LV.fortZone), its bots there stop exploring and chasing and each takes a post (LV.fortPosts: the bridge over the
 // gate, the tower's windows, the roof), the nearest free one, and holds it: shooting at whoever it sees from there (out to DEF_SEE), crouching to reload, looking out
 // when there's nobody. Someone close by inside (DEF_CLOSE) it fights as it would anyway. Once it has a post it defends it till it dies, whatever happens to the hold, and
@@ -6939,7 +6799,7 @@ function fortPostList() { // the level's posts on the walking map, each with the
 }
 // Following a person: on a team level, about half its side's bots (up to FOLLOW_N per person) stick with each person on their side, the nearest ones (picked again
 // every couple of seconds). A follower keeps a few metres behind and to one side of them (its own slot), runs to catch up, shoots at whoever it sees as it goes and fights
-// someone close by (FOLLOW_FIGHT), then falls back in; it rides along when they drive (botRide). Only while its side doesn't hold the fort: holding it, they all hold it
+// someone close by (FOLLOW_FIGHT), then falls back in. Only while its side doesn't hold the fort: holding it, they all hold it
 // Only bots within a sphere round the person take them up (FOLLOW_R), and a follower lets them go once they're further off than FOLLOW_KEEP: so when you die
 // at the fort and come back at your spawn, the bots in the assault keep at it instead of all turning back to you (they took up whoever was nearest, however
 // far, until 2026-11-24)
@@ -7153,7 +7013,7 @@ const atLadderTop = b => (LV && LV.ladders || []).some(l => b.pos.y > l.box[5] -
 const huntClose = (b, a) => !b.pass && b.climb === undefined && !ladderAt(b.pos) && !atLadderTop(b) && Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z) < REV_CLOSE && Math.abs(a.pos.y - b.pos.y) < 2 && !!seenAt(b, a);
 function updateBot(b, dt) {
   if (!b.alive) {
-    if (b.ai.seatV) leaveSeat(b); if (b.ai.driveV) leaveWheel(b); b.ai.boardV = null; if (b.ai.post) { if (b.ai.post.by === b) b.ai.post.by = null; b.ai.post = null; }
+    if (b.ai.post) { if (b.ai.post.by === b) b.ai.post.by = null; b.ai.post = null; }
     b.respawnT -= dt; if (b.respawnT <= 0) respawn(b);
     return;
   }
@@ -7174,7 +7034,6 @@ function updateBot(b, dt) {
     if (t) { ai.lastSeen = t.pos.clone(); ai.lastSeenT = 9; ai.path = null; ai.flank = null; }
   }
   if (ai.target && !ai.target.alive) { ai.target = null; ai.lastSeenT = 0; ai.searchN = 0; }
-  if (botDrive(b, dt) || botRide(b, dt)) return; // driving someone round, or riding along in a teammate's vehicle: that's all it does
   const fwd = new V3(Math.sin(b.yaw), 0, Math.cos(b.yaw)), right = new V3(Math.cos(b.yaw), 0, -Math.sin(b.yaw));
   const wish = new V3(); let speed = 4.2;
   const t = ai.target;
@@ -7209,11 +7068,6 @@ function updateBot(b, dt) {
     ai.cov = null; ai.rev = null; speed = followMove(b, lead, wish, dt, t, style);
   } else if (rv && !(t && t !== rv.who && b.pos.distanceTo(t.pos) < 12) && !huntClose(b, rv.who) && !(b.ammo === 0 && b.reserve === 0)) { // after whoever shot it
     ai.cov = null; hunt(b, rv, wish, dt, t, style); speed = RUN_BOT;
-  } else if (ai.boardV && FN.cells) { // a teammate's vehicle to get into: run to it (shooting on the way if there's someone to shoot)
-    if (!ai.hpath || (ai.repathT -= dt) <= 0) { ai.hpath = fortPath(b.pos, ai.boardV.pos, b); ai.hi = 0; ai.repathT = 0.8; }
-    if (!walkFine(b, wish, dt, !t)) { const dx = ai.boardV.pos.x - b.pos.x, dz = ai.boardV.pos.z - b.pos.z; wish.set(dx, 0, dz); if (!t) b.yaw = turn(b.yaw, Math.atan2(dx, dz), 6 * dt); }
-    speed = RUN_BOT;
-    if (t) botEngage(b, t, dt, style, false);
   } else if (t) {
     const dx = t.pos.x - b.pos.x, dz = t.pos.z - b.pos.z, dist = Math.hypot(dx, dz), want = Math.atan2(dx, dz);
     b.yaw = turn(b.yaw, want, D.turn * dt);
@@ -7660,7 +7514,6 @@ function updateHUD(dt) {
 
 // ---------- Touch ----------
 const isTouch = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-const TLIGHT = document.getElementById('tlight');
 if (isTouch) document.body.classList.add('touch');
 // iOS (Safari, Chrome and Firefox there are all WebKit) has no full screen for pages; from the home screen it opens without browser bars
 {
@@ -7672,7 +7525,7 @@ if (isTouch) document.body.classList.add('touch');
 }
 const joy = { x: 0, y: 0, id: null, ox: 0, oy: 0 };
 const look = { id: null, x: 0, y: 0 };
-let fireId = null, useId = null, brakeId = null, jumpT = 0, swapId = null, swapT = 0, tapFire = 0;
+let fireId = null, useId = null, jumpT = 0, swapId = null, swapT = 0, tapFire = 0;
 const SWAP_HOLD = 0.5; // Swap: a tap switches weapon, holding it this long (seconds) drops the one in your hands
 const TOUCH_SENS = 0.006, JOY_R = 55, TAP_MS = 220, TAP_PX = 12; // a quick touch on the left side that hardly moves is a jump
 
@@ -7712,7 +7565,7 @@ function setPlaying(on) {
   if (!on) {
     closeChat(); setAway(false); setMonitor(false); showScreen('main');
     mouseDown = mouseRight = false; for (const k in keys) keys[k] = false; boardOpen = false;
-    joy.x = joy.y = 0; joy.id = look.id = fireId = useId = brakeId = swapId = null; jumpT = 0; tapFire = 0; $('tswap').classList.remove('on');
+    joy.x = joy.y = 0; joy.id = look.id = fireId = useId = swapId = null; jumpT = 0; tapFire = 0; $('tswap').classList.remove('on');
     $('joy').style.display = 'none';
     syncPause();
   }
@@ -7738,9 +7591,7 @@ tl.addEventListener('touchstart', e => {
     if (act === 'fire') {
       mouseDown = true; clickQ = true; fireId = t.identifier;
       if (look.id === null) { look.id = t.identifier; look.x = t.clientX; look.y = t.clientY; look.tap = false; }
-    } else if (act === 'brake') { keys.Space = true; brakeId = t.identifier; el.classList.add('on'); } // the handbrake, while held
-    else if (act === 'vreset' || act === 'view') { const code = act === 'view' ? 'KeyV' : 'KeyR'; dispatchEvent(new KeyboardEvent('keydown', { code })); dispatchEvent(new KeyboardEvent('keyup', { code })); } // a key press, for the vehicle
-    else if (act === 'use') { useId = t.identifier; el.classList.add('on'); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); } // E, held for as long as the finger is down (doors lock on a 4 s hold)
+    } else if (act === 'use') { useId = t.identifier; el.classList.add('on'); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })); } // E, held for as long as the finger is down (doors lock on a 4 s hold)
     else if (act === 'reload') RANGE.key('KeyR'); // (as R does)
     else if (act === 'swap') { swapId = t.identifier; swapT = 0; el.classList.add('on'); } // (switches on release, or drops once held long enough: touchTick)
     else if (act === 'nade') playerNade();
@@ -7791,31 +7642,21 @@ function touchEnd(e) {
       if (e.type === 'touchend' && swapT < SWAP_HOLD) nextWeapon(1);
     }
     if (t.identifier === fireId) { fireId = null; mouseDown = false; }
-    if (t.identifier === brakeId) { brakeId = null; keys.Space = false; $('tbrake').classList.remove('on'); }
     if (t.identifier === useId) { useId = null; $('tuse').classList.remove('on'); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyE' })); }
     const el = t.target.closest('[data-act]');
     const act = el ? el.dataset.act : null;
     if (e.type === 'touchend' && act === 'pause') setPlaying(false);
     if (e.type === 'touchend' && act === 'mic') { if (VOICE.stream) setMute(!VOICE.muted); else getMic(); }
-    if (e.type === 'touchend' && act === 'light' && !VEH.toggleLights()) RANGE.toggleLight(); // the flashlight (L); at the wheel, the headlights
     if (act === 'nade') releaseCook();
   }
 }
 tl.addEventListener('touchend', touchEnd);
 tl.addEventListener('touchcancel', touchEnd);
-// Each frame: let go of a tap's jump, and swap the buttons for the driving ones at the wheel
-let touchSeat = '';
+// Each frame: let go of a tap's jump
 function touchTick(dt) {
-  if (jumpT > 0 && (jumpT -= dt) <= 0) { jumpT = 0; if (brakeId === null) keys.Space = false; }
+  if (jumpT > 0 && (jumpT -= dt) <= 0) { jumpT = 0; keys.Space = false; }
   if (tapFire > 0 && (tapFire -= dt) <= 0) { tapFire = 0; if (fireId === null) mouseDown = false; }
-  if (swapId !== null && (swapT += dt) >= SWAP_HOLD && swapT < 1e3) { swapT = 1e3; if (!ART.on) RANGE.key('KeyQ'); $('tswap').classList.remove('on'); } // held: drop what you hold (Q)
-  const seat = VEH.driving() ? 'drive' : VEH.riding ? 'ride' : '';
-  const ng = !!VEH.noGuns; if (ng !== document.body.classList.contains('noguns')) document.body.classList.toggle('noguns', ng); // (a passenger's view decides it)
-  if (seat === touchSeat) return; touchSeat = seat;
-  document.body.classList.toggle('driving', seat === 'drive'); document.body.classList.toggle('riding', !!seat);
-  $('tuse').textContent = seat ? 'Exit' : 'Use';
-  if (seat) { mouseDown = false; fireId = null; tAim = false; $('taim').classList.remove('on'); } // no trigger held or sights up on the way in
-  if (brakeId !== null && seat !== 'drive') { brakeId = null; keys.Space = false; $('tbrake').classList.remove('on'); }
+  if (swapId !== null && (swapT += dt) >= SWAP_HOLD && swapT < 1e3) { swapT = 1e3; RANGE.key('KeyQ'); $('tswap').classList.remove('on'); } // held: drop what you hold (Q)
 }
 
 // ---------- Character preview ----------
@@ -9496,7 +9337,6 @@ function loop(now) {
     updateGun(dt);
     RANGE.update(dt);
     bots.forEach(b => updateBot(b, dt));
-    markVehicles(dt);
     updateTowerDoor(dt);
     updateRemotes(dt);
     updateNades(dt);
@@ -9535,8 +9375,6 @@ function loop(now) {
   updateSkyDiscs();
   const dk = inDarkCPU(camera.position) ? DARK_VM : 1; // and in the dark with you
   if (LITE) renderer.shadowMap.autoUpdate = dk === 1; // (in a dark place the sun's shadows can't be seen: its map isn't drawn again till you're out)
-  if (isTouch) TLIGHT.classList.toggle('on', RANGE.lightOn()); // (the touch Light button shows it's on)
-  if (dk < 1 && P.alive && !RANGE.lightOn()) hint('dark', isTouch ? 'It\'s pitch black in here: Light (top left) turns your flashlight on' : 'It\'s pitch black in here: L turns your flashlight on', 4);
   vmLight.color.copy(vmLight.userData.lit || vmLight.color).multiplyScalar(sunAtCPU(camera.position) * dk); // your gun is in the shade with you
   vmFill.intensity = (vmFill.userData.k ?? 1) * dk; vmSky.intensity = (vmSky.userData.k ?? 0.9) * dk;
   if (BULB.n.value) vmLight.color.add(_bulbCol.setRGB(1, 0.8, 0.5).multiplyScalar(Math.min(1.2, bulbAtCPU(camera.position)))); // (or in the bulbs' light)
@@ -9554,9 +9392,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="vehicles.js?v=127"></script>
 <script src="range.js?v=59"></script>
-<script src="art.js?v=14"></script>
-<script src="headlights.js?v=37"></script>
 </body>
 </html>
