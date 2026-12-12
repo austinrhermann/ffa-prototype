@@ -380,7 +380,6 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
 </div>
 <div id="overlay"><div class="menu"><div class="card" id="hostcard">
   <h2>Host Options</h2>
-  <div class="hopt"><h3>Time of Day</h3><div class="hseg" id="htime"><button type="button" data-v="day">Day</button><button type="button" data-v="dusk">Dusk</button><button type="button" data-v="night">Night</button></div></div>
   <div class="hopt"><h3>Game Type</h3><div class="hseg" id="hgame"><button type="button" data-v="teams">Team battle</button><button type="button" data-v="ffa">Free for all</button></div></div>
   <div class="hopt"><h3>Bots</h3><div class="hseg" id="hbots"><button type="button" data-v="0">No</button><button type="button" data-v="2">Easy</button><button type="button" data-v="3">Medium</button><button type="button" data-v="4">Hard</button></div><small id="hbotnote"></small></div>
   <button type="button" id="hinvite" class="invite">Copy invite link</button>
@@ -482,7 +481,7 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
   <div id="setchar"><label for="schar">Character</label><select id="schar"></select></div>
   <canvas id="cprev" width="240" height="280"></canvas>
   <div class="cfoot"><button type="button" id="joingo" disabled>Go!</button><button type="button" id="startover" class="hostonly">Start over</button></div>
-  <div class="clinks"><button type="button" id="howgo" class="clink" data-go="howto">How to play</button><button type="button" class="clink" data-go="settings">Settings</button><button type="button" id="pdraw" class="clink" hidden>Draw</button><button type="button" id="leavego" class="clink">Leave game</button></div>
+  <div class="clinks"><button type="button" id="howgo" class="clink" data-go="howto">How to play</button><button type="button" class="clink" data-go="settings">Settings</button><button type="button" id="leavego" class="clink">Leave game</button></div>
 </div>
 </div></div>
 <div id="results"><div id="vtop"><h1 id="rtitle">You win</h1><p id="rsub"></p></div><div id="vtags"></div><div class="card">
@@ -633,17 +632,9 @@ function hazeAt() {
   const k = Math.max(0.05, LOOK.haze ?? 1), c = v => Math.min(1, v * k);
   return { k, match: HAZE_AT.match, fade: c(HAZE_AT.fade), glow: HAZE_AT.glow * k, low: c(HAZE_AT.low), fall: HAZE_AT.fall * k, black: c(HAZE_AT.black), blackD: HAZE_AT.blackD / k };
 }
-let LOOK = { ...LOOK_DEFAULT }; // every load starts from these (the host's Time of Day and the Lighting settings change them for this game; a guest takes the host's)
+let LOOK = { ...LOOK_DEFAULT }; // every load starts from these (the host's Lighting settings change them for this game; a guest takes the host's)
 try { localStorage.removeItem('fortressLook3'); } catch (e) {} // (the look used to be saved, and an old one could leave the fort nearly black)
-// Time of day (the host's Host Options; everyone gets the host's look): the same sun, other colours. Dusk and night light the
-// vehicles' headlights (headlights.js)
-const TIMES = {
-  day: { ...LOOK_DEFAULT },
-  // (dusk and night keep the day's haze and its blue, only dimmer, so the fog reads the same at every time)
-  dusk: { ...LOOK_DEFAULT, lit: '#c48f72', shadow: '#3b2d40', sky: '#56647c', top: '#1f2f5e' },
-  night: { ...LOOK_DEFAULT, az: 55, el: 18, lit: '#323548', shadow: '#162027', edge: 0.46, soft: 0, sky: '#111318', top: '#0f1f43', haze: 1.55 }, // (Austin's, 2026-11-25: a brighter blue moonlight, hard shadows, thicker haze; 2026-11-23's was lit #090a11, shadow #15232d, haze 1.05)
-};
-const nightOn = () => { const c = new THREE.Color(LOOK.lit); return c.r * 0.3 + c.g * 0.59 + c.b * 0.11 < 0.65; };
+const nightOn = () => { const c = new THREE.Color(LOOK.lit); return c.r * 0.3 + c.g * 0.59 + c.b * 0.11 < 0.65; }; // (no times of day since 2026-12-11: only the Lighting settings can darken it)
 const RAMP = new THREE.DataTexture(new Uint8Array(256 * 4), 256, 1, THREE.RGBAFormat);
 RAMP.magFilter = RAMP.minFilter = THREE.LinearFilter; RAMP.generateMipmaps = false;
 const toonMat = params => new THREE.MeshToonMaterial({ gradientMap: RAMP, ...params });
@@ -7846,9 +7837,8 @@ function titleTick() {
 }
 let READY_T = 0;
 $('hostgo').onclick = () => { if (!$('hostgo').classList.contains('on')) return; showTitle(false); chooseMode('level'); renderHost(); };
-// Host Options: Time of Day, Game Type, Bots
+// Host Options: Game Type, Bots
 {
-  $('htime').querySelectorAll('button').forEach(b => b.onclick = () => setTimeOfDay(b.dataset.v));
   $('hgame').querySelectorAll('button').forEach(b => b.onclick = () => { GAME_TEAMS = b.dataset.v === 'teams'; updateGoal(); refreshPreview(); renderHost(); sendPicks(); });
   $('hbots').querySelectorAll('button').forEach(b => b.onclick = () => { BOT_LEVEL = +b.dataset.v; if (BOT_LEVEL) { $('sdiff').value = BOT_LEVEL; setDiff(BOT_LEVEL); } renderHost(); });
   $('hinvite').onclick = () => $('copyinv').onclick();
@@ -7859,7 +7849,6 @@ $('hostgo').onclick = () => { if (!$('hostgo').classList.contains('on')) return;
   $('pname').addEventListener('input', () => { try { localStorage.setItem('tse.name', $('pname').value.trim()); } catch (e) {} pickerChanged(); });
   $('joingo').onclick = () => { if (canGo()) $('play').onclick(); };
   $('startover').onclick = () => { $('slimit').value = $('sglimit').value; $('next').onclick(); }; // a new round with the settings as they are now
-  $('pdraw').onclick = () => { const b = $('drawbtn'); if (b) b.onclick(); };
   $('leavego').onclick = () => $('tomenu').onclick();
   new MutationObserver(syncGo).observe($('play'), { attributes: true, childList: true, characterData: true, subtree: true });
 }
@@ -7867,10 +7856,8 @@ $('hostgo').onclick = () => { if (!$('hostgo').classList.contains('on')) return;
 // effect then (a new level, game type or bots start a new round, as Start over does)
 function syncPause() {
   renderHost(); renderPicker();
-  const d = $('drawbtn'); $('pdraw').hidden = !d || d.style.display === 'none'; if (d) $('pdraw').textContent = d.textContent;
 }
 function renderHost() {
-  $('htime').querySelectorAll('button').forEach(b => b.classList.toggle('on', TIMES[b.dataset.v].lit === LOOK.lit));
   $('hgame').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'teams') === GAME_TEAMS));
   $('hbots').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === BOT_LEVEL));
   $('hbotnote').textContent = BOT_LEVEL ? `Bots fill the empty places, up to ${BOT_FILL} players${GAME_TEAMS ? ` (${TEAM_BOTS} a side)` : ''}.` : 'Only people, no bots.';
@@ -7946,7 +7933,7 @@ function renderPicker() {
 function sendPicks() {
   if (NET.role !== 'host') return;
   PICKS = hostPicks(); renderPicker();
-  const m = { t: 'picks', l: PICKS, lv: selLevel, tg: GAME_TEAMS, look: LOOK }; // (the look: guests on the start page see the host's time of day)
+  const m = { t: 'picks', l: PICKS, lv: selLevel, tg: GAME_TEAMS, look: LOOK }; // (the look: guests on the start page see the host's)
   for (const c of [...remotes.map(r => r.conn), ...LOBBY.keys()]) if (c && c.open) try { c.send(m); } catch (e) {}
 }
 function onLobby(conn, m) { // a guest on the start page: its name and the character it wants (refused if someone has it)
@@ -8035,10 +8022,6 @@ for (const [id, [k, fmt]] of Object.entries(LOOK_FIELDS)) $(id).oninput = e => {
 $('looklink').onclick = () => { showLook(); $('overlay').classList.add('looking'); };
 $('lkback').onclick = () => $('overlay').classList.remove('looking');
 let lookT = 0; const lookSend = () => { if (NET.role === 'host') { sendPicks(); clearTimeout(lookT); lookT = setTimeout(() => netFx({ t: 'look', l: LOOK }), 120); } };
-function setTimeOfDay(k) {
-  if (NET.role === 'guest' || !TIMES[k]) return;
-  LOOK = { ...TIMES[k] }; applyLook(); showLook(); lookSend(); renderHost(); sendPicks();
-}
 $('lkreset').onclick = () => { if (NET.role === 'guest') { note('The host sets the look for everyone', 2); return; } LOOK = { ...LOOK_DEFAULT }; applyLook(); showLook(); lookSend(); };
 $('lkcopy').onclick = () => copyText(JSON.stringify(LOOK), 'Look settings');
 $('next').onclick = () => {
