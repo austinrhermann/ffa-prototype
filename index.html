@@ -663,13 +663,17 @@ const toonMat = params => new THREE.MeshToonMaterial({ gradientMap: RAMP, ...par
 // Where the sun reaches, on levels that have it baked (the fort): the set's own surfaces carry the renders' lit-or-shadow mask
 // as their occlusion map, and everything else (characters, trucks, props, doors) is lit by a grid of where the sun reaches
 // (models/<level>_sun.png: slices by height, laid out in rows). Every toon material takes its sunlight through one or the other.
-const SUN = { on: { value: 0 }, map: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, grid: { value: new THREE.Vector4() }, data: null };
+const SUN = { on: { value: 0 }, map: { value: null }, mapT: { value: null }, lo: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() }, grid: { value: new THREE.Vector4() }, data: null };
 const SUN_GLSL = `
-uniform float sunOn; uniform sampler2D sunMap; uniform vec3 sunLo, sunSize; uniform vec4 sunGrid; // grid: cells along x, y, z; slices per row
+uniform float sunOn; uniform sampler2D sunMap, sunMapT; uniform vec3 sunLo, sunSize; uniform vec4 sunGrid; // grid: cells along x, y, z; slices per row
 varying vec3 vSunPos;
 float sunSlice(vec2 c, float s) {
   vec2 tile = vec2(mod(s, sunGrid.w), floor(s / sunGrid.w)), atlas = vec2(sunGrid.w, ceil(sunGrid.y / sunGrid.w)) * sunGrid.xz;
+  #ifdef TREESUN
+  return texture2D(sunMapT, (tile * sunGrid.xz + c) / atlas).r; // (trees: the grid without them, so they don't shade themselves in blotches)
+  #else
   return texture2D(sunMap, (tile * sunGrid.xz + c) / atlas).r;
+  #endif
 }
 float sunAt(vec3 p) {
   vec3 t = (p - sunLo) / sunSize;
@@ -834,7 +838,7 @@ float speckle(vec3 p, float fort) {
 #endif
 `;
 THREE.MeshToonMaterial.prototype.onBeforeCompile = sh => {
-  Object.assign(sh.uniforms, { sunOn: SUN.on, sunMap: SUN.map, sunLo: SUN.lo, sunSize: SUN.size, sunGrid: SUN.grid, blN: BULB.n, blPos: BULB.pos, glN: GLOW.n, glPos: GLOW.pos, glCol: GLOW.col, mzN: MUZ.n, mzPos: MUZ.pos, mzK: MUZ.k, dkN: DARK.n, dkLo: DARK.lo, dkHi: DARK.hi, dkBLo: DARK.bLo, dkBHi: DARK.bHi, ...FLASH_UNIFORMS() });
+  Object.assign(sh.uniforms, { sunOn: SUN.on, sunMap: SUN.map, sunMapT: SUN.mapT, sunLo: SUN.lo, sunSize: SUN.size, sunGrid: SUN.grid, blN: BULB.n, blPos: BULB.pos, glN: GLOW.n, glPos: GLOW.pos, glCol: GLOW.col, mzN: MUZ.n, mzPos: MUZ.pos, mzK: MUZ.k, dkN: DARK.n, dkLo: DARK.lo, dkHi: DARK.hi, dkBLo: DARK.bLo, dkBHi: DARK.bHi, ...FLASH_UNIFORMS() });
   sh.vertexShader = 'varying vec3 vSunPos;\n#ifdef SPECKLE\nattribute float fort; varying float vFort;\n#endif\n' + sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
     #ifdef SPECKLE
       vFort = fort;
@@ -1041,7 +1045,7 @@ function applyLook() {
   // The level's sun grid (the fort): lights what moves
   const g = on && LV.sun && SUN_GRIDS[LV.sun.file];
   SUN.on.value = g ? 1 : 0; SUN.data = g || null;
-  if (g) { SUN.map.value = g.tex; SUN.lo.value.fromArray(g.lo); SUN.size.value.set((g.n[0] - 1) * g.cell, (g.n[1] - 1) * g.cell, (g.n[2] - 1) * g.cell); SUN.grid.value.set(g.n[0], g.n[1], g.n[2], g.cols); }
+  if (g) { const gt = g.treeFile && SUN_GRIDS[g.treeFile]; SUN.mapT.value = gt ? gt.tex : g.tex; SUN.map.value = g.tex; SUN.lo.value.fromArray(g.lo); SUN.size.value.set((g.n[0] - 1) * g.cell, (g.n[1] - 1) * g.cell, (g.n[2] - 1) * g.cell); SUN.grid.value.set(g.n[0], g.n[1], g.n[2], g.cols); }
   // With the look, characters take shadows like the set does
   const recv = o => { if (o.isSkinnedMesh) o.receiveShadow = on; };
   MODELS.forEach(m => m.scene.traverse(recv)); scene.traverse(recv);
@@ -1467,7 +1471,7 @@ function levelNewMap() {
   return Object.assign(L, {
     mesh: 'Newmap', collide: 'Newmap_col', cs: 2.2, ox: -70, oz: -22, killY: -5, seaDeath: -1.5, // (the sea's at 0; the shallows' floor is 0.17 under it)
     seaCliffs: [[-70, -46, -20, 34, 4]], // [x0, x1, z0, z1, below y]: off the west coast's cliff is out of the map; the beach in the north-east is the one way into the water
-    sun: { file: 'Newmap_sun', lo: [-58, -1, -10], n: [227, 117, 233], cell: 0.5, cols: 11 },
+    sun: { file: 'Newmap_sun', treeFile: 'Newmap_sun_set', lo: [-58, -1, -10], n: [227, 117, 233], cell: 0.5, cols: 11 }, // (treeFile: the grid without the trees, for the trees)
     // (2026-12-11, James's trees: a health pack, a rifle and the truck moved out of them)
     // (2026-12-11, James's reworked sculpt: the west spawn moved inland off the new sea inlet, the south one up onto the raised hill)
     // (2026-12-10, for James's joined set: every spawn has ground under it and no drop of 3 m or more within 2 m. One in the south-east was past a cliff edge, the
@@ -4012,7 +4016,7 @@ function loadModels() {
     }).catch(() => {})]); // (no crab: the white boxes stay)
 
   // Sun grids (the fort): the texture for the shaders, the pixels for sunAtCPU
-  const sunGrids = Promise.all(Object.values(LEVEL_DEFS).map(f => f().sun).filter(Boolean).map(d => new Promise(res => {
+  const sunGrids = Promise.all(Object.values(LEVEL_DEFS).map(f => f().sun).filter(Boolean).flatMap(d => d.treeFile ? [d, { ...d, file: d.treeFile, treeFile: undefined }] : [d]).map(d => new Promise(res => {
     const img = new Image(); img.onload = () => {
       const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
       const tex = new THREE.Texture(img); tex.flipY = false; tex.generateMipmaps = false; tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
@@ -4058,6 +4062,7 @@ function instanceTrees(root) {
   const groups = new Map(), out = new THREE.Group(); out.name = 'Trees';
   root.traverse(o => { if (!o.isMesh) return; const k = o.geometry.uuid; if (!groups.has(k)) groups.set(k, { o, list: [] }); groups.get(k).list.push(o.matrixWorld.clone()); });
   for (const { o, list } of groups.values()) {
+    o.material.defines = { ...(o.material.defines || {}), TREESUN: '' }; // (lit by the sun grid without the trees)
     const im = new THREE.InstancedMesh(o.geometry, o.material, list.length); im.name = 'Tree_' + o.name;
     list.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true;
     im.castShadow = false; im.receiveShadow = true; im.frustumCulled = false; // (their shadows are baked into the set and the sun grid) // (three.js would cull every copy by the first one's bounds)

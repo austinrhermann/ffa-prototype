@@ -41,24 +41,27 @@ sh=np.where(full>full.max()*.02,np.clip(lit/np.maximum(full,1e-6),0,1),0.).astyp
 px=np.ones(SIZE*SIZE*4,np.float32); px[0::4]=px[1::4]=px[2::4]=sh; img.pixels.foreach_set(px)
 img.filepath_raw=os.path.join(OUT,'Set_shadow.png'); img.file_format='PNG'; sc.render.image_settings.color_mode='BW'; img.save(); log('saved Set_shadow.png')
 log('lit share of texels',round(float((sh>.5).mean()),2))
-# ---- the sun grid, with the trees: as build_set.py makes it
-dg=C.evaluated_depsgraph_get(); V=[];F=[]
-for o in objs:
-    mm=D.meshes.new_from_object(o.evaluated_get(dg)); mm.transform(o.matrix_world); n=len(V); V+= [v.co[:] for v in mm.vertices]; F+=[[i+n for i in p.vertices] for p in mm.polygons]; D.meshes.remove(mm)
-T=BVHTree.FromPolygons(V,F)
-lo=(-58.,-1.,-10.); n=(227,117,233); cell=.5; cols=11; lit=np.zeros((n[1],n[2],n[0]),np.uint8); un=np.zeros(lit.shape,bool); rc=T.ray_cast
-for j in range(n[1]):
-    for k in range(n[2]):
-        for i in range(n[0]):
-            p=Vector((lo[0]+i*cell,-(lo[2]+k*cell),lo[1]+j*cell))+S*.02; h=rc(p,S,400)[0]
-            if h is None: lit[j,k,i]=255
-            elif (h-p).length<.35: un[j,k,i]=True
-for _ in range(2):
-    nb=np.zeros_like(lit)
-    for ax in range(3):
-        for sh in(1,-1): nb=np.maximum(nb,np.where(np.roll(un,sh,ax),0,np.roll(lit,sh,ax)))
-    lit=np.where(un,nb,lit); un[:]=False
-rows=math.ceil(n[1]/cols); at=np.zeros((rows*n[2],cols*n[0]),np.uint8)
-for j in range(n[1]): r_,c_=divmod(j,cols); at[r_*n[2]:(r_+1)*n[2],c_*n[0]:(c_+1)*n[0]]=lit[j]
-hh,ww=at.shape; raw=b''.join(b'\x00'+at[y].tobytes() for y in range(hh)); ch=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
-open(os.path.join(OUT,'Newmap_sun.png'),'wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',ww,hh,8,0,0,0,0))+ch(b'IDAT',zlib.compress(raw,9))+ch(b'IEND',b'')); log('sun grid with trees, lit',round((lit>127).mean(),2))
+# ---- the sun grids: as build_set.py makes them. Newmap_sun.png has the trees (for characters and pickups); Newmap_sun_set.png has only the set,
+# for the trees themselves, which in a grid with them in it shade themselves in 0.5 m blotches.
+def grid(objs,fname):
+    dg=C.evaluated_depsgraph_get(); V=[];F=[]
+    for o in objs:
+        mm=D.meshes.new_from_object(o.evaluated_get(dg)); mm.transform(o.matrix_world); n=len(V); V+= [v.co[:] for v in mm.vertices]; F+=[[i+n for i in p.vertices] for p in mm.polygons]; D.meshes.remove(mm)
+    T=BVHTree.FromPolygons(V,F)
+    lo=(-58.,-1.,-10.); n=(227,117,233); cell=.5; cols=11; lit=np.zeros((n[1],n[2],n[0]),np.uint8); un=np.zeros(lit.shape,bool); rc=T.ray_cast
+    for j in range(n[1]):
+        for k in range(n[2]):
+            for i in range(n[0]):
+                p=Vector((lo[0]+i*cell,-(lo[2]+k*cell),lo[1]+j*cell))+S*.02; h=rc(p,S,400)[0]
+                if h is None: lit[j,k,i]=255
+                elif (h-p).length<.35: un[j,k,i]=True
+    for _ in range(2):
+        nb=np.zeros_like(lit)
+        for ax in range(3):
+            for sh in(1,-1): nb=np.maximum(nb,np.where(np.roll(un,sh,ax),0,np.roll(lit,sh,ax)))
+        lit=np.where(un,nb,lit); un[:]=False
+    rows=math.ceil(n[1]/cols); at=np.zeros((rows*n[2],cols*n[0]),np.uint8)
+    for j in range(n[1]): r_,c_=divmod(j,cols); at[r_*n[2]:(r_+1)*n[2],c_*n[0]:(c_+1)*n[0]]=lit[j]
+    hh,ww=at.shape; raw=b''.join(b'\x00'+at[y].tobytes() for y in range(hh)); ch=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
+    open(os.path.join(OUT,fname),'wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',ww,hh,8,0,0,0,0))+ch(b'IDAT',zlib.compress(raw,9))+ch(b'IEND',b'')); log(fname,'lit',round((lit>127).mean(),2))
+grid(objs,'Newmap_sun.png'); grid([S_],'Newmap_sun_set.png')

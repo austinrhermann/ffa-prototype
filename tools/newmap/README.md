@@ -41,4 +41,5 @@ Baked shadows (2026-12-11): the set's and the trees' shadows from the game's one
 then build_set.py with --shadow OUT/Set_shadow.png as well as --tex (it takes OUT/Newmap_sun.png too). The game multiplies the set's sunlight by it; the one
 real-time shadow map is for characters and pickups only. If the sun's angle changes (LOOK_DEFAULT az/el), bake again.
 (Later the same day: the bake is direct sunlight, baked with and without shadows and divided, because Blender's SHADOW bake came out grainy and wrong in the courtyard.
-The speckle is off on the textured set: the painted texture is its surface.)
+The speckle is off on the textured set: the painted texture is its surface. The bake also writes Newmap_sun_set.png, the grid without the trees, which lights the
+trees themselves: in the grid with them they shaded themselves in blotches.)
