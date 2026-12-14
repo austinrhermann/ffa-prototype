@@ -625,8 +625,8 @@ scene.add(camera);
 // renders' exposure (lit), shadowed ones far darker (shadow, a touch lighter than the renders' so attackers in shadow stay
 // visible); a blue haze over distance in the sky's horizon colour (sky), the sky darkening to top overhead.
 const LOOK_DEFAULT = { az: 69, el: 39, lit: '#bababa', shadow: '#34333b', edge: 0.54, soft: 0.1, sky: '#5f7e9b', top: '#214882', haze: 1 }; // haze: the one strength (HAZE_AT)
-// The new map (?map=new): the sun of James's GameSet.blend, which its shadows are baked from (tools/newmap/bake_shadows.py), and its haze at 35% (2026-12-14: 70%, then halved)
-if (new URLSearchParams(location.search).get('map') === 'new') Object.assign(LOOK_DEFAULT, { az: 20.8, el: 43.4, haze: 0.35 });
+// The new map (the default since 2026-12-14; ?map=old for the old Fortress): the sun of James's GameSet.blend, which its shadows are baked from (tools/newmap/bake_shadows.py), and its haze at 35% (2026-12-14: 70%, then halved)
+if (new URLSearchParams(location.search).get('map') !== 'old') Object.assign(LOOK_DEFAULT, { az: 20.8, el: 43.4, haze: 0.35 });
 // The haze at strength 1; the Haze slider scales all of it together (hazeAt): thicker sooner, more colour lost, a brighter glow towards
 // the sun, thicker low down, shadows fading sooner. (How much it takes the sky's colour behind it stays as it is.)
 const HAZE_AT = { match: 0.7, fade: 0.8, glow: 0.65, low: 0.25, fall: 11, black: 0.5, blackD: 20 }; // sky match, far colour loss, sun glow, thicker low down, halving height (m), shadows' lift and its half-way distance (m)
@@ -1435,7 +1435,7 @@ const TUNNEL_MINIMAL = {
   // whose far face is the fort room's
   dark: [[-12.5, -5.14, 28.0, 30.6, -5.9, 2.65], [-9.15, -5.14, 28.0, 37.0, -5.9, -0.12]],
 };
-// The new map (James's sculpt), a test: ?map=new. James's set: the ground and the fort (courtyard, new room and tunnel, battery room, tower, stairs) as one closed mesh,
+// The new map (James's sculpt), the game's map since 2026-12-14 (?map=old for the old Fortress). James's set: the ground and the fort (courtyard, new room and tunnel, battery room, tower, stairs) as one closed mesh,
 // drawn with James's painted texture (2026-12-11; its vertex paint's alpha still marks the fort for the speckle), and his trees (Newmap_trees, tools/newmap/build_trees.py). tools/newmap/build_set.py makes the files: Newmap (drawn: the set
 // and the sea) and Newmap_col (collided with: the same set with its stairs as ramps, the sea, the bounds, the shallows' floor and the edge ledge).
 // Everything that patched the old ground at load is off, and so is the old fort's furniture (its gate, ladder, tower door, computer and lights)
@@ -1485,7 +1485,7 @@ function levelNewMap() {
     explore: [[2, 37.5, -5.3], [-2, 37.5, -5.3], [5.3, 44.5, 2.6], [4.6, 44.5, 5.2], [-3, 37.5, 4.4], [0.9, 37.5, 4.4], [-2.8, 34, 1.6], [5.3, 37.5, 2.6], [-7.6, 34, 0], [-18, 27.5, 7.3], [-15, 24.5, 37], [7, 34, 38]],
   });
 }
-const NEW_MAP = new URLSearchParams(location.search).get('map') === 'new';
+const NEW_MAP = new URLSearchParams(location.search).get('map') !== 'old'; // (James's set is the map; ?map=old loads the old Fortress, 2026-12-14)
 const LEVEL_DEFS = { boot: levelBoot, fortress: NEW_MAP ? levelNewMap : levelFortress }; // (boot: only until the fort is in)
 function buildGrid(id) {
   H.fill(SOLID); U.fill(0); STAIR.fill(0); UW.fill(0); OVER.fill(1e9); EDGE.fill(0);
