@@ -43,3 +43,12 @@ real-time shadow map is for characters and pickups only. If the sun's angle chan
 (Later the same day: the bake is direct sunlight, baked with and without shadows and divided, because Blender's SHADOW bake came out grainy and wrong in the courtyard.
 The speckle is off on the textured set: the painted texture is its surface. The bake also writes Newmap_sun_set.png, the grid without the trees, which lights the
 trees themselves: in the grid with them they shaded themselves in blotches.)
+
+James's GameSet.blend (2026-12-14): the terrain ("Game Terrain", Smooth by Angle at 45°), the "Game Trees" collection and a Sun, all in one scene. A copy of it,
+with "Game Terrain" turned into a mesh with its modifiers applied (so the hard and smooth edges go to the game as normals) and renamed "Set - collision",
+saved as prep.blend, feeds all three scripts:
+  Blender -b -P bake_shadows.py -- prep.blend BAKE 4096          (the scene's Sun sets the angle: it logs az/el; put the same in index.html, the new map's LOOK_DEFAULT)
+  Blender -b --factory-startup -P build_set.py -- prep.blend ffa-newmap/models OUT FORT.blend --tex Terrain_game_ready/Set_game_baked_8192.png --shadow BAKE/Set_shadow.png
+  Blender -b --factory-startup -P build_trees.py -- prep.blend OUT
+then copy OUT's Newmap.glb, Newmap_col.glb, Newmap_sun.png, Newmap_trees.glb, Newmap_trees_col.glb and BAKE's Newmap_sun_set.png into models.
+(Blender 5.3 opened the 4.5 file's Smooth by Angle modifiers with no node group: set them to the bundled one before saving the copy.)

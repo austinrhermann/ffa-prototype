@@ -1,4 +1,4 @@
-# The new map's sun, baked (2026-12-11): the shadows of the set and James's trees, from the game's one sun (az 69, el 39: LOOK_DEFAULT), onto the set's UV map
+# The new map's sun, baked (2026-12-11): the shadows of the set and James's trees, from the game's one sun (az 69, el 39: LOOK_DEFAULT; or SRC's own sun object, if it has one), onto the set's UV map
 # "Bake" as Set_shadow.png (white lit, black shaded), and the sun grid (Newmap_sun.png: what lights characters, pickups and the trees) made again with the trees in it.
 # (2026-12-11, later: baked as direct light, lit over unshadowed, in place of Blender's SHADOW bake, which was noisy and wrong in places.)
 # Run (Cycles, on the GPU if Blender has one set up: so no --factory-startup):
@@ -16,6 +16,9 @@ objs=[o for o in b.objects if o and o.type=='MESH']
 for o in objs: sc.collection.objects.link(o)
 S_=objs[[o.name for o in objs].index('Set - collision')]; trees=[o for o in objs if o is not S_]
 az,el=math.radians(69),math.radians(39); S=Vector((math.cos(el)*math.sin(az),-math.cos(el)*math.cos(az),math.sin(el))) # (toward the sun, Blender's axes)
+_sun=[o for o in b.objects if o and o.type=='LIGHT' and o.data.type=='SUN']
+if _sun: # (2026-12-14: SRC's own sun, if it has one, sets the angle: put the same az/el in the level's look, index.html)
+    S=(_sun[0].matrix_basis.to_3x3()@Vector((0,0,1))).normalized(); log('sun from',_sun[0].name,'az',round(math.degrees(math.atan2(S.x,-S.y)),1),'el',round(math.degrees(math.asin(S.z)),1))
 sun=D.objects.new('Sun',D.lights.new('Sun','SUN')); sun.data.energy=1; sun.data.angle=0; sc.collection.objects.link(sun) # a hard sun: no noise, edges smoothed by the samples
 sun.rotation_euler=(-S).to_track_quat('-Z','Y').to_euler()
 sc.render.engine='CYCLES'; cy=sc.cycles; cy.samples=16; cy.use_denoising=False
