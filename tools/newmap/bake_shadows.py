@@ -44,19 +44,30 @@ sh=np.where(full>full.max()*.02,np.clip(lit/np.maximum(full,1e-6),0,1),0.).astyp
 px=np.ones(SIZE*SIZE*4,np.float32); px[0::4]=px[1::4]=px[2::4]=sh; img.pixels.foreach_set(px)
 img.filepath_raw=os.path.join(OUT,'Set_shadow.png'); img.file_format='PNG'; sc.render.image_settings.color_mode='BW'; img.save(); log('saved Set_shadow.png')
 log('lit share of texels',round(float((sh>.5).mean()),2))
-# ---- the sun grids: as build_set.py makes them. Newmap_sun.png has the trees (for characters and pickups); Newmap_sun_set.png has only the set,
-# for the trees themselves, which in a grid with them in it shade themselves in 0.5 m blotches.
-def grid(objs,fname):
+# ---- the sun grids: as build_set.py makes them. Newmap_sun.png has the trees (for characters and pickups); Newmap_sun_set.png lights the trees themselves:
+# the set's shadows and the other trees', but a tree's own leaves within NEAR of a point don't count (in the full grid the trees shaded themselves in 0.5 m blotches).
+# (2026-12-14: the grid made bigger, to hold every tree whole: past its edges everything counts as lit. Keep LO, N and COLS the same as the level's sun in index.html.)
+LO=(-68.,-1.,-25.); N=(261,143,287); CELL=.5; COLS=12; NEAR=2.0
+def bvh(objs):
     dg=C.evaluated_depsgraph_get(); V=[];F=[]
     for o in objs:
         mm=D.meshes.new_from_object(o.evaluated_get(dg)); mm.transform(o.matrix_world); n=len(V); V+= [v.co[:] for v in mm.vertices]; F+=[[i+n for i in p.vertices] for p in mm.polygons]; D.meshes.remove(mm)
-    T=BVHTree.FromPolygons(V,F)
-    lo=(-58.,-1.,-10.); n=(227,117,233); cell=.5; cols=11; lit=np.zeros((n[1],n[2],n[0]),np.uint8); un=np.zeros(lit.shape,bool); rc=T.ray_cast
+    return BVHTree.FromPolygons(V,F)
+def grid(objs,fname,far=None):
+    T=bvh(objs); FT=far and bvh(far); lo,n,cell,cols=LO,N,CELL,COLS; lit=np.zeros((n[1],n[2],n[0]),np.uint8); un=np.zeros(lit.shape,bool); rc=T.ray_cast
+    def farHit(p): # a tree's leaves past NEAR along the ray (the ones nearer are skipped through)
+        q=p
+        for _ in range(30):
+            h=FT.ray_cast(q,S,400)[0]
+            if h is None: return False
+            if (h-p).length>NEAR: return True
+            q=h+S*.01
+        return True
     for j in range(n[1]):
         for k in range(n[2]):
             for i in range(n[0]):
                 p=Vector((lo[0]+i*cell,-(lo[2]+k*cell),lo[1]+j*cell))+S*.02; h=rc(p,S,400)[0]
-                if h is None: lit[j,k,i]=255
+                if h is None: lit[j,k,i]=0 if FT and farHit(p) else 255
                 elif (h-p).length<.35: un[j,k,i]=True
     for _ in range(2):
         nb=np.zeros_like(lit)
@@ -67,4 +78,4 @@ def grid(objs,fname):
     for j in range(n[1]): r_,c_=divmod(j,cols); at[r_*n[2]:(r_+1)*n[2],c_*n[0]:(c_+1)*n[0]]=lit[j]
     hh,ww=at.shape; raw=b''.join(b'\x00'+at[y].tobytes() for y in range(hh)); ch=lambda t,d:struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
     open(os.path.join(OUT,fname),'wb').write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',ww,hh,8,0,0,0,0))+ch(b'IDAT',zlib.compress(raw,9))+ch(b'IEND',b'')); log(fname,'lit',round((lit>127).mean(),2))
-grid(objs,'Newmap_sun.png'); grid([S_],'Newmap_sun_set.png')
+grid(objs,'Newmap_sun.png'); grid([S_],'Newmap_sun_set.png',trees)

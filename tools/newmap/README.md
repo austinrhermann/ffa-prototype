@@ -52,3 +52,9 @@ saved as prep.blend, feeds all three scripts:
   Blender -b --factory-startup -P build_trees.py -- prep.blend OUT
 then copy OUT's Newmap.glb, Newmap_col.glb, Newmap_sun.png, Newmap_trees.glb, Newmap_trees_col.glb and BAKE's Newmap_sun_set.png into models.
 (Blender 5.3 opened the 4.5 file's Smooth by Angle modifiers with no node group: set them to the bundled one before saving the copy.)
+
+Set dressing and a bigger sun grid (2026-12-14, later):
+  Blender -b RENDER_set_v07_game.blend --factory-startup -P build_props.py -- PROPS     (Newmap_props.glb, Newmap_props_col.glb, props.blend)
+The bake then takes prep.blend with props.blend's objects added (so the props cast shadows and are in the sun grids). The grids now hold every tree whole
+(LO/N/COLS in bake_shadows.py, the same in index.html's level sun), and the trees' own grid has the other trees' shadows: only a tree's leaves within 2 m
+of a point are left out (NEAR), which kept them from shading themselves in blotches.
