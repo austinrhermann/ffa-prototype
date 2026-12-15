@@ -27,6 +27,16 @@ Invited friends skip the title page and connect straight away, so they see the p
 
 ## Characters
 
+**Every character is now the same new body**, `models/Pirate_Base.glb` (`BASE_CHAR` in `index.html`), under the eight old names. It is a first look at James's new base character before it has animations: the game still poses it in code, as it did the old ones. `tools/build_base_character.py` builds it from `Base_Pirate_v1.blend` (James's CloudRig file, which is only read); run it again whenever the file changes:
+
+```sh
+"/Applications/Blender 5.3.app/Contents/MacOS/Blender" -b "<Base_Pirate_v1.blend>" --python tools/build_base_character.py -- models/Pirate_Base.glb
+```
+
+What he carries is modelled onto the body (`Worn_*`, from the Accessories collection) and only shown or hidden (`gear()` in `range.js`): the Pistol, Carbine, Izu and Battery Gun while they're not in his hands, four D batteries (from the top down) and two F batteries. The Master Rifle and the F tube have no place on him yet, so they still hang on his back the old way. The guns in his hands are still the game's own models.
+
+The rest of this section is about the old bodies. They are still in `models/`, but nothing loads them.
+
 Seven characters and the Midas carbine come from the Blender asset library (`00_Exports`, T-pose Rigify rigs). `tools/build_characters.py` turns them into the game GLBs (body, head and worn gear skinned to the DEF- bones; handheld guns, mortar and shield left out):
 
 ```sh

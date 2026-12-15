@@ -652,6 +652,13 @@
     if (r.gearKey === key) return;
     r.gearKey = key;
     if (r.gear) { if (r.gear.parent) r.gear.parent.remove(r.gear); r.gear = null; }
+    // What's modelled onto the body (Worn_<gun>, Worn_D1..4, Worn_F1..2, the backpack) is only shown or hidden; anything else carried is hung on below
+    const worn = new Set(r.worn.map(o => o.name.slice(5))), count = { D: g.b[1] | 0, F: g.b[2] | 0 };
+    for (const o of r.worn) {
+      const n = o.name.slice(5), bat = /^([DF])(\d)$/.exec(n);
+      o.userData.on = n === 'backpack' || !!key && (bat ? +bat[2] <= count[bat[1]] : keep.includes(n));
+      o.visible = o.userData.on && (e !== P || tpOn); // (never on your own back in first person: updateSelfView)
+    }
     if (!key) return;
     const sp = r.root.getObjectByName('DEF-Spine1'), up = r.upper && r.upper.find(u => u.b === sp); if (!sp || !up) return;
     // The spine's rest pose, once: gear hangs in the body's own frame (forward +z, up +y), from the spine joint
@@ -667,15 +674,15 @@
     const headY = r.model.headY || 1.7, backY = headY * 0.78 - r.gearY, beltY = headY * 0.56 - r.gearY; // (by proportion: the characters differ in size)
     const gun = id => { const w = WEAPONS[id], m = centeredClone(w.scene, w.yaw); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); return m; };
     // Back: barrels up, flat side out, crossed when there are two
-    const back = keep.filter(id => id !== 'pistol'), slots = back.length === 1 ? [[0, 0.15]] : [[0.06, 0.4], [-0.06, -0.4], [0, 0]];
+    const behind = worn.has('backpack') ? 0.17 : 0, back = keep.filter(id => id !== 'pistol' && !worn.has(id)), slots = back.length === 1 ? [[0, 0.15]] : [[0.06, 0.4], [-0.06, -0.4], [0, 0]];
     back.slice(0, 3).forEach((id, i) => {
       const m = gun(id), [x, roll] = slots[i];
       m.quaternion.copy(_q1.setFromAxisAngle(_ax.z, roll)).multiply(_q2.setFromAxisAngle(_ax.y, Math.PI / 2)).multiply(_q3.setFromAxisAngle(_ax.x, Math.PI / 2));
-      m.position.set(x, backY, -0.19 - i * 0.03); body.add(m);
+      m.position.set(x, backY, -0.19 - behind - i * 0.03); body.add(m);
     });
-    if (keep.includes('pistol')) { const m = gun('pistol'); m.rotation.x = -Math.PI / 2; m.position.set(-0.23, beltY - 0.05, 0.03); body.add(m); }
+    if (keep.includes('pistol') && !worn.has('pistol')) { const m = gun('pistol'); m.rotation.x = -Math.PI / 2; m.position.set(-0.23, beltY - 0.05, 0.03); body.add(m); }
     // Belt: the batteries round the back, A then D then F then rifle rounds
-    const list = []; ['A', 'D', 'F', 'R'].forEach((k, j) => { for (let n = 0; n < Math.min(4, g.b[j] | 0); n++) list.push(k); });
+    const list = []; ['A', 'D', 'F', 'R'].forEach((k, j) => { if (worn.has(k + '1')) return; for (let n = 0; n < Math.min(4, g.b[j] | 0); n++) list.push(k); });
     const arc = Math.min(1.4, list.length * 0.16);
     list.forEach((k, i) => {
       const mat = gearMat[k] || (gearMat[k] = toonMat({ color: new THREE.Color(COL[k]).getHex() }));
