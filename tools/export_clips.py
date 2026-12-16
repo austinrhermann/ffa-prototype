@@ -7,9 +7,13 @@
 import bpy, sys, json
 from mathutils import Matrix, Vector
 
-CLIPS, EVERY, RIG = ['Walk'], 2, 'RIG-Cloud_Human'
-BONES = {'DEF-Hips': 'DEF-Hips', 'DEF-Spine': 'DEF-Spine1'}  # James's bone -> the game's
+CLIPS, EVERY, RIG = ['Idle', 'Walk', 'Run', 'Crouch', 'Sneak', 'Jump', 'Fall', 'Land'], 2, 'RIG-Cloud_Human'
+TRAVEL = {'Walk', 'Run', 'Sneak'}  # (played by distance; the others by time, or for Jump by how fast he is rising or falling)
+BONES = {'DEF-Hips': 'DEF-Hips', 'DEF-Spine': 'DEF-Spine1', 'DEF-Chest': 'DEF-Spine2', 'DEF-Neck': 'DEF-Neck', 'DEF-Head': 'DEF-Head'}  # James's bone -> the game's
+for n in ('UpperArm_1', 'UpperArm_2', 'Forearm_1', 'Forearm_2'): BONES['DEF-%s.L' % n] = 'DEF-' + n + 'L'  # (the right arm is the gun's: the game holds it out)
+BONES['DEF-Hand.L'] = 'DEF-WristL'
 for s in 'LR':
+    BONES['DEF-Shoulder.' + s] = 'DEF-Shoulder' + s
     for n in ('Thigh_1', 'Thigh_2', 'Knee_1', 'Knee_2', 'Foot', 'Toes'): BONES['DEF-%s.%s' % (n, s)] = 'DEF-' + n + s
 C = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))
 
@@ -26,17 +30,19 @@ def export(path):
                 for src, to in BONES.items():
                     b = rig.pose.bones[src]; t, q, _ = b.matrix.decompose()  # (the rig's slight stretch is left out)
                     d = C @ Matrix.LocRotScale(t, q, None) @ b.bone.matrix_local.inverted() @ C.inverted()
-                    t, q, _ = d.decompose(); pose[to] = [round(x, 5) for x in (*t, q.x, q.y, q.z, q.w)]
+                    t, q, _ = d.decompose(); pose[to] = [round(x, 4) for x in (*t, q.x, q.y, q.z, q.w)]
                 poses.append(pose); balls.append([rig.pose.bones['DEF-Toes.' + s].head.copy() for s in 'LR'])
-            low = min(p.z for b in balls for p in b) + 0.015
+            out[name] = {'poses': poses}
+            if name not in TRAVEL: continue
+            low = min(p.z for b in balls for p in b) + 0.022
             steps = [b[i].y - a[i].y for a, b in zip(balls, balls[1:] + balls[:1]) for i in (0, 1) if a[i].z < low and b[i].z < low]
-            out[name] = {'metres': round(sum(steps) / len(steps) * len(poses), 4), 'poses': poses}
+            out[name]['metres'] = round(sum(steps) / len(steps) * len(poses), 4)
     finally:
         ad.action = was
         if was: ad.action_slot = slot
         scene.frame_set(at)
     with open(path, 'w') as fh:
         fh.write('// Made by tools/export_clips.py from the Blender file: change the animation there, not here\nconst CLIPS = ' + json.dumps(out, separators=(',', ':')) + ';\n')
-    return {n: [c['metres'], len(c['poses'])] for n, c in out.items()}
+    return {n: [c.get('metres'), len(c['poses'])] for n, c in out.items()}
 
 if '--' in sys.argv: print('CLIPS', export(sys.argv[sys.argv.index('--') + 1]))

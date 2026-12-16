@@ -44,14 +44,16 @@ The game still runs at full speed underneath (`picDue`): only the drawing is ski
 
 ## Animations from Blender
 
-`clips.js` holds the animations made in James's CloudRig file, written by `tools/export_clips.py` (how to run it is at the top). So far there's one, `Walk`: the legs and hips play it and the aim stays on top (`walkRig`).
+`clips.js` holds the animations made in James's CloudRig file, written by `tools/export_clips.py` (how to run it is at the top): Idle, Walk, Run, Crouch, Sneak, Jump, Fall and Land, at 12 poses a second. They replace the old posing in code (`playRig`, `poseUpper`).
 
-- A clip goes by distance covered, not time, so planted feet don't slide. The exporter measures how far one loop travels from the foot on the ground.
-- Walking backwards plays it in reverse, and going sideways turns the legs that way (up to 63 degrees, so a pure sidestep still slides a little).
+- **The whole body plays the clip and the aim goes on top.** The chest, head and free arm turn with the aim after the clip; the gun arm is carried by its shoulder but stays exactly on the aim. A gun held in both hands keeps both hands. In first person your own arms and chest don't play it, only your legs.
+- **Walk, Run and Sneak go by distance covered**, so planted feet don't slide. The exporter measures how far a loop travels from the foot on the ground. Backwards plays it in reverse; sideways turns the legs (up to 63 degrees, so a pure sidestep slides a little).
+- **Jump goes by how fast you're rising or falling**, so its eight poses fit a hop or a full jump. A long drop turns into Fall. Landing on the spot plays Land; landing on the move dips the body and starts the stride again.
+- Turning on the spot, the feet stay put until the body has turned about 37 degrees, then catch up.
 - With stop motion on, only the poses made in Blender are shown; with it off, the game smooths between them.
-- Running and crouching still use the old posing in code.
+- After a new export, raise the `?v=` on `clips.js` in `index.html`.
 
-After a new export, raise the `?v=` on `clips.js` in `index.html`.
+**Worn gear sways by itself** (`SWAY` and `swayGear`): each thing hangs from a point on a spring, so steps, landings, stops and turns swing it. How far, how fast and how soon it settles are set per item in `SWAY`. Nothing has to be animated for it.
 
 ## Characters
 
