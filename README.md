@@ -47,7 +47,7 @@ Characters are drawn at 12 poses a second (`ANIM` in `index.html`) and the whole
 - Only the poses made in Blender are shown, nothing in between (with `ANIM.step` off, the game smooths between them).
 - After a new export, raise the `?v=` on `clips.js` in `index.html`.
 
-**Bodies fall as rag dolls** (`DOLL`, `dollStart`, `dollStep`, `dollPose`): fourteen weights joined by rods, starting in the pose and at the speed they died with, pushed by what killed them (`pushFrom`), falling onto the level's own triangles. They settle in a second or two and are then left alone. Each machine works out its own, so they can land slightly differently.
+**Bodies fall as rag dolls** (`DOLL`, `dollStart`, `dollStep`, `dollPose`): fourteen weights joined by rods, starting in the pose and at the speed they died with, pushed by what killed them (`pushFrom`), falling onto the level's own triangles. They hold themselves out stiffly until they're down (`D_HOLD`, `DOLL.stiff`, `DOLL.calm`). They settle in a second or two and are then left alone. Each machine works out its own, so they can land slightly differently.
 
 **Worn gear sways by itself** (`SWAY` and `swayGear`): each thing hangs from a point on a spring, so steps, landings, stops and turns swing it. How far, how fast and how soon it settles are set per item in `SWAY`; `SWAY_K` turns all of it up or down. Nothing has to be animated for it.
 
@@ -171,7 +171,7 @@ The **Fortress** level (`?level=fortress`, the default) is James's hilltop fort 
 - **The Computer** in the tower room: press **E** next to it for the radar, a map with everyone on it (it no longer works the gate).
 - **No doors** (since 2026-11-21): the gate's passage, the tower doorway, the bunker and the cellar door into the fort are all open for good. The gate's two doors are gone; its shape in the set is out of play every round (`setGate(true)`), so there's no gate health and no siege. Before, it had doors that could be shut, shot down and shut again; the tower door could be locked and broken down; the bunker door locked.
 - **Leaning out**: press up against the parapet on the wall walk (or the tower room's front window) and look down, and your head goes out over the edge. Once you're out you can look left, right and up without pulling back in; step back from the wall to come in.
-- **The roof**: in the computer room, walk up to the back window and press **E** to climb out onto a small balcony. A ladder beside the window goes up to the roof. E at the window climbs back in. Bots don't follow you up.
+- **The roof**: in the computer room, walk into the back window and you're carried out and up the ladder; walk off the roof's edge at the ladder and you're carried back down into the room. You're turned about on the way, so walking on takes you onto the roof or into the room (`walkRoofClimb`). A clear way leads past the props from the ladder to the front edge. Bots don't follow you up.
 - An invisible fence runs along the rim of the valley between the fort and the hill so bots stay on the road side.
 - The bots find their way on a walking map of every floor the host builds when the level loads (it leaves out anywhere a body wouldn't fit at head or waist height, such as along the side of a staircase).
 - White health boxes in the courtyard, on the wall walk, in the back corridor and in the tower room.

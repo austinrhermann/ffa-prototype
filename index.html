@@ -1471,7 +1471,7 @@ function levelNewMap() {
     // (2026-12-14: the ladder is James's prop now, Newmap_props: the climb moved 0.57 m east onto it)
     roofClimb: {
       stool: [4.99, 5.59, 43.94, 44.4, -1.25, -0.8], ladder: { box: [4.42, 4.98, -2.25, -1.6, 44.4, 48.6], dir: [0, 1] },
-      in: { x: 5.29, z: -0.6, y: 43.94, r: 0.6 }, top: { x: 4.7, z: -1.25, y: 47.64, r: 0.4 }, // (top: right at the roof's edge, by the ladder)
+      in: { x: 5.29, z: -0.6, y: 43.94, r: 0.6 }, top: { x: 4.7, z: -1.25, y: 47.64, r: 0.4, w: 0.8 }, // (top: right at the roof's edge, by the ladder, w to either side)
       path: [[5.29, 44.42, -1.0, 0.3], [5.29, 45.0, -1.45, 0.35], [5.29, 45.0, -2.05, 0.3], [4.7, 45.0, -2.05, 0.45], [4.7, 47.9, -2.05, 1.0], [4.7, 47.66, -1.05, 0.45]],
       down: [5.29, 43.96, -0.45],
     },
@@ -4216,12 +4216,15 @@ function spawnCorpseAt(mi, pos, yaw, from, vel, push) { // from: the rig whose p
 // A body starts in the pose it died in, moving as it was, pushed by whatever killed it, and goes heavy at once: no bounce, a lot of drag on the ground. Knees and elbows only bend
 // their own way. Once it lies still it stops being worked out at all. Every machine works out its own, from the same start and push, so they can land a little differently.
 // c.flat: a plain floor instead (the menu's character preview)
-const DOLL = { h: 1 / 120, it: 6, g: 24, air: 0.8, grip: 0.45, sleep: 0.02, max: 4 };
+// stiff: how hard a body holds itself out (D_HOLD), each step, until it's down and lets go; calm: how much of the parts' own flapping about goes each step
+const DOLL = { stiff: 0.09, calm: 0.06, h: 1 / 120, it: 6, g: 24, air: 0.8, grip: 0.45, sleep: 0.02, max: 4 };
 const DP = { hL: 0, hR: 1, sL: 2, sR: 3, ch: 4, hd: 5, eL: 6, eR: 7, wL: 8, wR: 9, kL: 10, kR: 11, fL: 12, fR: 13 };
 const D_RAD = [0.12, 0.12, 0.105, 0.105, 0.1, 0.13, 0.055, 0.055, 0.045, 0.045, 0.075, 0.075, 0.07, 0.07], D_INV = [0.5, 0.5, 0.6, 0.6, 0.6, 0.9, 1.5, 1.5, 2, 2, 1.1, 1.1, 1.4, 1.4]; // how thick each is, and how light
 // Rods [a, b, stiffness] keep their length; props [a, b, share] only stop two weights coming closer than that share of their distance (or metres, negative) at the start
 const D_ROD = [[0, 1, 1], [2, 3, 1], [0, 2, 0.6], [1, 3, 0.6], [0, 3, 0.6], [1, 2, 0.6], [4, 2, 1], [4, 3, 1], [4, 0, 0.5], [4, 1, 0.5], [5, 2, 0.7], [5, 3, 0.7], [2, 6, 1], [6, 8, 1], [3, 7, 1], [7, 9, 1], [0, 10, 1], [10, 12, 1], [1, 11, 1], [11, 13, 1]];
-const D_PROP = [[5, 4, -0.24], [10, 11, -0.15], [12, 13, -0.14], [0, 12, -0.34], [1, 13, -0.34], [10, 2, -0.46], [11, 3, -0.46], [10, 4, -0.4], [11, 4, -0.4], [10, 5, -0.5], [11, 5, -0.5], [2, 8, -0.2], [3, 9, -0.2], [6, 1, -0.28], [7, 0, -0.28], [8, 4, -0.17], [9, 4, -0.17], [8, 0, -0.14], [9, 1, -0.14], [8, 9, -0.1], [6, 4, -0.2], [7, 4, -0.2], [5, 8, -0.16], [5, 9, -0.16], [12, 5, -0.4], [13, 5, -0.4], [11, 12, -0.13], [10, 13, -0.13]];
+const D_PROP = [[5, 4, -0.24], [10, 11, -0.15], [12, 13, -0.14], [0, 12, -0.62], [1, 13, -0.62], [10, 2, -0.66], [11, 3, -0.66], [10, 4, -0.56], [11, 4, -0.56], [10, 5, -0.5], [11, 5, -0.5], [2, 8, -0.2], [3, 9, -0.2], [6, 1, -0.28], [7, 0, -0.28], [8, 4, -0.17], [9, 4, -0.17], [8, 0, -0.14], [9, 1, -0.14], [8, 9, -0.1], [6, 4, -0.2], [7, 4, -0.2], [5, 8, -0.16], [5, 9, -0.16], [12, 5, -0.4], [13, 5, -0.4], [11, 12, -0.13], [10, 13, -0.13]];
+// What keeps a body from going limp [a, b, through, share]: a and b are pushed toward that share of their full distance by way of the joint between them
+const D_HOLD = [[0, 12, 10, 0.94], [1, 13, 11, 0.94], [2, 8, 6, 0.88], [3, 9, 7, 0.88], [2, 10, 0, 0.97], [3, 11, 1, 0.97], [5, 0, 2, 0.95], [5, 1, 3, 0.95]];
 const copyPose = (from, to) => { // one rig's pose onto another (they share a skeleton)
   const m = from.byName || (from.byName = (() => { const o = {}; from.root.traverse(b => { if (b.isBone) o[b.name] = b; }); return o; })());
   to.root.position.copy(from.root.position); to.root.rotation.copy(from.root.rotation);
@@ -4236,6 +4239,7 @@ function dollStart(c) { // c.r as it's posed now; c.vel: how it was moving; c.hi
   p[4] = new V3(0, 0.12, 0.13).applyMatrix4(s2.matrixWorld); p[5] = new V3(0, 0.13, 0.03).applyMatrix4(hd.matrixWorld);
   const d = c.d = { p, q: p.map(() => new V3()), t: 0, acc: 0, low: 0, top: [], y0: w.position.y };
   d.rod = D_ROD.map(([a, b, k]) => [a, b, k, p[a].distanceTo(p[b])]); d.prop = D_PROP.map(([a, b, m]) => [a, b, Math.min(-m, p[a].distanceTo(p[b]))]);
+  d.hold = D_HOLD.map(([a, b, m, k]) => [a, b, (p[a].distanceTo(p[m]) + p[m].distanceTo(p[b])) * k]);
   // How it's all put together now, to turn the bones from
   const mid = (a, b) => p[a].clone().add(p[b]).multiplyScalar(0.5); d.mh0 = mid(0, 1); d.ms0 = mid(2, 3);
   const up = d.ms0.clone().sub(d.mh0); d.pf0 = frameQ(p[0].clone().sub(p[1]), up, new THREE.Quaternion()).invert(); d.cf0 = frameQ(p[2].clone().sub(p[3]), up, new THREE.Quaternion()).invert(); d.hf0 = frameQ(p[2].clone().sub(p[3]), p[5].clone().sub(d.ms0), new THREE.Quaternion()).invert();
@@ -4246,7 +4250,7 @@ function dollStart(c) { // c.r as it's posed now; c.vel: how it was moving; c.hi
   const v = c.vel || new V3(), hit = c.hit && c.hit.v || new V3(), yq = w.getWorldQuaternion(new THREE.Quaternion()), fw = new V3(0, 0, 1).applyQuaternion(yq);
   p.forEach((x, i) => {
     const k = c.hit && c.hit.head ? [0.15, 0.15, 0.9, 0.9, 0.9, 1.7, 0.6, 0.6, 0.4, 0.4, 0, 0, 0, 0][i] : [0.6, 0.6, 1.1, 1.1, 1.25, 0.8, 0.9, 0.9, 0.7, 0.7, 0.25, 0.25, 0, 0][i];
-    const u = v.clone().multiplyScalar(0.9).addScaledVector(hit, hit.y > 1.5 ? 0.55 + k * 0.45 : k); if (i === 10 || i === 11) u.addScaledVector(fw, 1.1); if (i < 2) u.y -= 0.8; // (the knees go)
+    const u = v.clone().multiplyScalar(0.9).addScaledVector(hit, hit.y > 1.5 ? 0.55 + k * 0.45 : k); if (hit.dot(fw) < -0.5) { if (i >= 10) u.addScaledVector(fw, i > 11 ? 2.4 : 1.2); if (i > 11) u.y += 0.6; } else if (i === 10 || i === 11) u.addScaledVector(fw, 0.7); else if (i < 2) u.y -= 0.8; // (the knees go; knocked backwards, the feet go out from under it)
     u.x += (Math.random() - 0.5) * 0.5; u.z += (Math.random() - 0.5) * 0.5;
     d.q[i].copy(x).addScaledVector(u, -DOLL.h);
   });
@@ -4254,11 +4258,14 @@ function dollStart(c) { // c.r as it's posed now; c.vel: how it was moving; c.hi
 function dollStep(c) {
   const d = c.d, p = d.p, q = d.q, h = DOLL.h, n = p.length; const grip = Math.min(0.9, DOLL.grip + Math.max(0, c.t - 0.8) * 0.5); // (the longer it lies, the heavier)
   const drag = Math.exp(-DOLL.air * h);
+  for (const [a, b] of d.rod) { const A = q[a], B = q[b], k = DOLL.calm * 0.5; for (const x of ['x', 'y', 'z']) { const dv = ((p[b][x] - B[x]) - (p[a][x] - A[x])) * k; A[x] -= dv; B[x] += dv; } } // (neighbours move together)
   for (let i = 0; i < n; i++) {
     const x = p[i], o = q[i], vx = (x.x - o.x) * drag, vy = (x.y - o.y) * drag - DOLL.g * h * h, vz = (x.z - o.z) * drag; o.copy(x);
     const l = Math.hypot(vx, vy, vz), m = l > 0.1 ? 0.1 / l : 1; x.x += vx * m; x.y += vy * m; x.z += vz * m; // (never further in a step than a limb is thick)
   }
   const fwd = _v5.copy(p[0]).sub(p[1]).cross(_v4.copy(p[2]).add(p[3]).sub(p[0]).sub(p[1])).normalize(); // the way the hips face
+  const stiff = DOLL.stiff * Math.max(0, 1 - Math.max(0, c.t - 0.5) * 1.6);
+  for (const [a, b, L] of d.hold) { const A = p[a], B = p[b], dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, l = Math.hypot(dx, dy, dz) || 1e-6, w = D_INV[a] + D_INV[b], f = (l - L) / l * stiff / w; A.x += dx * f * D_INV[a]; A.y += dy * f * D_INV[a]; A.z += dz * f * D_INV[a]; B.x -= dx * f * D_INV[b]; B.y -= dy * f * D_INV[b]; B.z -= dz * f * D_INV[b]; }
   for (let k = 0; k < DOLL.it; k++) {
     for (const [a, b, s, L] of d.rod) { const A = p[a], B = p[b], dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, l = Math.hypot(dx, dy, dz) || 1e-6, w = D_INV[a] + D_INV[b], f = (l - L) / l * s / w; A.x += dx * f * D_INV[a]; A.y += dy * f * D_INV[a]; A.z += dz * f * D_INV[a]; B.x -= dx * f * D_INV[b]; B.y -= dy * f * D_INV[b]; B.z -= dz * f * D_INV[b]; }
     for (const [a, b, L] of d.prop) { const A = p[a], B = p[b], dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z, l = Math.hypot(dx, dy, dz) || 1e-6; if (l >= L) continue; const w = D_INV[a] + D_INV[b], f = (l - L) / l * 0.5 / w; A.x += dx * f * D_INV[a]; A.y += dy * f * D_INV[a]; A.z += dz * f * D_INV[a]; B.x -= dx * f * D_INV[b]; B.y -= dy * f * D_INV[b]; B.z -= dz * f * D_INV[b]; }
@@ -7679,9 +7686,9 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (RANGE.keyUp(e.code)) return; if (e.code === 'KeyE') endLockHold(); if (e.code === 'Tab') boardOpen = false; if (e.code === 'KeyG' || e.code === 'KeyF') releaseCook(); });
 addEventListener('wheel', e => {
-  if (!locked || !e.deltaY) return;
+  const d = e.deltaY || e.deltaX; if (!locked || !d) return; // (with Shift held to run, a Mac turns the wheel's up and down into sideways)
   const now = performance.now(), fresh = now - wheelT > 220; wheelT = now; // a gesture ends after a short quiet spell
-  if (fresh) nextWeapon(e.deltaY > 0 ? 1 : -1);
+  if (fresh) nextWeapon(d > 0 ? 1 : -1);
 }, { passive: true });
 let ctrlAim = false;
 addEventListener('mousedown', e => {
@@ -7730,7 +7737,7 @@ function updatePlayer(dt) {
   const sn = Math.sin(P.yaw), cs = Math.cos(P.yaw);
   let wx = -sn * ff + cs * ss, wz = -cs * ff - sn * ss;
   const len = Math.hypot(wx, wz); if (len > 1) { wx /= len; wz /= len; }
-  if (TG && !monitorOpen) { walkWindow(wx, wz); walkRoofClimb(wx, wz); }
+  if (TG && !monitorOpen) { walkWindow(wx, wz); if (walkRoofClimb(wx, wz) === 'stop') wz = 0; }
   const lad = TG ? ladderAt(P.pos) : null;
   P.climb = lad ? wx * lad.dir[0] + wz * lad.dir[1] : 0; P.climbUp = !!(lad && keys.Space);
   const running = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.9) && !crouched && adsK < 0.5;
@@ -8650,17 +8657,29 @@ function climbWindow(side) {
   if (side === 'out') hint('roofladder', 'The ladder beside the window goes up to the roof: walk into it to climb', 4);
 }
 // The new map's roof climb (LV.roofClimb): walking into the window from the room (or the stool) carries you up to the roof; walking off the roof's edge at the top
-// of the ladder carries you back down and in. Both face -z
+// of the ladder carries you back down and in. Both face -z, and turn you about on the way as you would on a ladder, so walking on takes you onto the roof or into
+// the room. Still pushing toward the ladder afterwards does nothing until you let go (held forward, it used to carry you up and down for ever)
+let roofWait = false;
 function walkRoofClimb(wx, wz) {
-  const rc = LV && LV.roofClimb; if (!rc || P.pass || !P.alive || !P.onGround || wz > -0.6) return;
-  const at = (q, dy) => Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < q.r && P.pos.y > q.y - 0.2 && P.pos.y < q.y + dy;
-  const pts = rc.path.map(q => new V3(q[0], q[1], q[2])), durs = rc.path.map(q => q[3]);
-  if (at(rc.in, 0.7) && Math.abs(P.pos.x - rc.in.x) < 0.45) {
-    P.pass = { pts: [P.pos.clone(), ...pts], durs, t: 0 }; P.vel.set(0, 0, 0);
-  } else if (at(rc.top, 0.4)) {
-    const back = [...pts].reverse(), bd = [...durs].reverse(); back.shift(); bd.shift(); // (from the roof edge: the path backwards, then into the room)
-    P.pass = { pts: [P.pos.clone(), ...back, new V3(...rc.down)], durs: [0.45, ...bd.slice(0, back.length - 1), 0.3], t: 0 }; P.vel.set(0, 0, 0);
+  const rc = LV && LV.roofClimb; if (!rc || !P.alive) { roofWait = false; return; }
+  if (P.pass) { if (P.pass.turn) { const ps = P.pass, k = sstep(0.2, 0.65, ps.t / ps.total); P.yaw += ps.turn * (k - ps.turned); ps.turned = k; roofWait = true; } return; }
+  if (wz > -0.6) { roofWait = false; return; }
+  if (!P.onGround) return;
+  const high = P.pos.y > rc.top.y - 0.2 && P.pos.y < rc.top.y + 0.4 && Math.abs(P.pos.x - rc.top.x) < rc.top.w && P.pos.z < rc.top.z + rc.top.r;
+  if (roofWait) { // (and not off the edge, or out of the window)
+    if (!high && !(Math.abs(P.pos.x - rc.in.x) < 0.8 && P.pos.z < rc.in.z + 0.4 && Math.abs(P.pos.y - rc.in.y) < 1.5)) return;
+    P.vel.z = Math.max(0, P.vel.z); return 'stop';
   }
+  const low = Math.hypot(P.pos.x - rc.in.x, P.pos.z - rc.in.z) < rc.in.r && Math.abs(P.pos.x - rc.in.x) < 0.45 && P.pos.y > rc.in.y - 0.2 && P.pos.y < rc.in.y + 0.7;
+  if (!high && !low) return;
+  const pts = rc.path.map(q => new V3(q[0], q[1], q[2])), durs = rc.path.map(q => q[3]);
+  if (high) {
+    const back = [...pts].reverse(), bd = [...durs].reverse(); back.shift(); bd.shift(); // (from the roof edge: the path backwards, then into the room)
+    P.pass = { pts: [P.pos.clone(), ...back, new V3(...rc.down)], durs: [0.45, ...bd.slice(0, back.length - 1), 0.3], t: 0 };
+  } else P.pass = { pts: [P.pos.clone(), ...pts], durs, t: 0 };
+  P.pass.total = P.pass.durs.reduce((a, b) => a + b, 0); P.pass.turned = 0;
+  const d = Math.PI - P.yaw; P.pass.turn = Math.atan2(Math.sin(d), Math.cos(d)) || 1e-6; // (round to face +z, the short way)
+  P.vel.set(0, 0, 0);
 }
 // Walking into the window (square on to it, not past it) takes you through: no E needed
 function walkWindow(wx, wz) {
