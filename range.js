@@ -291,6 +291,7 @@
     if (DOORS && DOORS.hit && gateSiegeOn()) targets.push(DOORS.hit);
     const bdh = lockedDoorHit(); if (bdh) targets.push(bdh);
     for (const m of mines) targets.push(m.hit); // a shot sets a mine off
+    const aimDone = stopAim(); // (stop motion: you hit people where you see them)
     let gateDmg = 0, bdoorDmg = 0; const minesHit = new Set(), vehHit = new Map();
     for (let i = 0; i < g.count; i++) {
       const r = half * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
@@ -309,7 +310,7 @@
       else if (hit.veh) { vehHit.set(hit.veh, (vehHit.get(hit.veh) || 0) + g.body * fk); impact(hit.point, hit.object); } // a vehicle's body: its health (vehicles.js)
       else { const h = holeFromHit(hit, dir); if (h) holes.push(h); else impact(hit.point, hit.object); }
     }
-    addHoles(holes);
+    aimDone(); addHoles(holes);
     if (gateDmg) shootGateAmt(gateDmg); if (bdoorDmg) shootBunker(bdoorDmg);
     for (const id of minesHit) shootMine(id, P);
     for (const [v, d] of vehHit) VEH.damage(v, d * K(), P);

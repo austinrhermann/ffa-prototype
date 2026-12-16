@@ -25,6 +25,17 @@ One level, the fort (`levelFortress` in `index.html`), with the start flow below
 
 Invited friends skip the title page and connect straight away, so they see the picks live. **Main menu** on the pause screen goes back to the title page; a host leaving ends the game for everyone who joined.
 
+## Stop motion
+
+Settings > Stop motion draws the characters at a few poses a second (4 to 30, 12 to start with), to find out how un-smooth the game should look. It's off by default, and each player sets their own; nobody else sees it.
+
+- **Stepped pose**: each pose is held, but bodies still glide along smoothly.
+- **Stepped pose and movement**: bodies hold their place too, so the feet stay planted. The camera stays smooth.
+- **Your own hands in first person** can step or stay smooth. They're held against the camera, so the gun stays where you aim.
+- While playing, `\` changes the mode and `[` `]` the speed.
+
+Only the drawing steps (`stopApply` and `stopRestore`, either side of `renderWorld`): the game, its collisions and what it sends to others run as ever. With stepped movement a running body is drawn up to a step behind where it really is, so your own shots are tested against the bodies as drawn (`stopAim`).
+
 ## Characters
 
 **Every character is now the same new body**, `models/Pirate_Base.glb` (`BASE_CHAR` in `index.html`), under the eight old names. It is a first look at James's new base character before it has animations: the game still poses it in code, as it did the old ones. `tools/build_base_character.py` builds it from `Base_Pirate_v1.blend` (James's CloudRig file, which is only read); run it again whenever the file changes:
