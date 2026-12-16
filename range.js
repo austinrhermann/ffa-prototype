@@ -3,7 +3,7 @@
 //     The game keeps its own health numbers (HP), so damage is scaled by HP / LIFE on the way in.
 //   - Five guns (Pistol, Carbine, Izu and Battery Gun all take D batteries, the Master Rifle clips of 5 rounds; A batteries are gone since 2026-11-20),
 //     each set by the same few numbers: body and head damage, spread, spread growth (the only recoil), rate, clip, pellets.
-//   - An F battery is a grenade or a mine, or a shell for the F tube (a mortar). A blast does its centre damage in the middle
+//   - An F battery is a grenade, or a shell for the F tube (a mortar). A blast does its centre damage in the middle
 //     ring and one less in each ring out; walls block it, and it hurts anyone in reach (you too).
 //   - Three weapons and the knife (4 from the front, a kill from behind). Ammo is carried apart from the weapons.
 //   - Tab opens the weapon settings, in the range and in a game (the host's; they're sent to everyone as they change).
@@ -29,15 +29,14 @@
     { id: 'izu', name: 'Izu', kind: 'gun', model: 'uzi', ammo: 'D' },
     { id: 'battery', name: 'Battery Gun', kind: 'gun', model: 'shotgun', ammo: 'D' },
     { id: 'throw', name: 'Grenade', kind: 'throw', ammo: 'F' },
-    { id: 'mine', name: 'Mine', kind: 'mine', ammo: 'F' },
     { id: 'tube', name: 'F Tube', kind: 'tube', model: 'bazooka', ammo: 'F' },
   ];
   // The knife is always yours, in hand 4 and on F; you carry three weapons at most. The grenade isn't a weapon you pick up:
-  // an F battery IS one (hand 5, there whenever you carry an F battery), and it's a mine if you hold right-click and click.
+  // an F battery IS one (hand 5, there whenever you carry an F battery). (It could also be set as a mine until 2026-12-16.)
   // The F tube just launches it further.
   const KNIFE = { id: 'knife', name: 'Knife', kind: 'knife', ammo: '' }, HANDS = 3;
   // Ammo is carried apart from the weapons. A reload takes one battery and fills the clip (what was left in the old one is
-  // thrown away); the rifle takes a round; a grenade, a mine or an F tube shot takes one F battery.
+  // thrown away); the rifle takes a round; a grenade or an F tube shot takes one F battery.
   const AMMO = { A: 'A battery', D: 'D battery', F: 'F battery', R: 'rifle clip' };
   const AMMOS = { A: 'A batteries', D: 'D batteries', F: 'F batteries', R: 'rifle clips' };
   const COL = { A: '#e8c33a', D: '#ffb705', F: '#ca2d26', R: '#dad3c9' }; // James's HUD colours (2026-12-02): D yellow, F red, rifle clips off-white
@@ -45,23 +44,23 @@
   // grow: extra spread built up by holding the trigger (all of it after 8 shots in a row); it settles once you let go.
   // aim: aiming down the sights multiplies the spread by this (1: no help). moving: how much of the walk/run/jump spread the gun takes.
   // aimMove: what aiming does to that moving spread (1: nothing, so you have to stop to be accurate).
-  // Pistol and Carbine are the same gun but for the barrel: the Pistol shoots well on the move, the Carbine when you stand and aim.
+  // crouch: crouching multiplies the whole spread by this (each gun its own since 2026-12-16; one move.crouch for all before).
+  // (These numbers from 2026-12-16.)
   const DEFAULTS = {
     guns: {
-      pistol:  { body: 3,  head: 6,  spread: 6,  grow: 0,  rate: 5,   clip: 10, count: 1,  reload: 1,   aim: 0.5,  moving: 0.1,  aimMove: 0.5, auto: false, fall: 0,   fallMin: 0.25 },
-      carbine: { body: 6,  head: 7,  spread: 4,  grow: 0,  rate: 5,   clip: 18, count: 1,  reload: 2,   aim: 0.15, moving: 3,    aimMove: 1,   auto: false, fall: 140, fallMin: 0.55 },
-      izu:     { body: 6,  head: 5,  spread: 6,  grow: 20, rate: 12,  clip: 20, count: 1,  reload: 2,   aim: 1,    moving: 5,    aimMove: 1,   auto: true,  fall: 0,   fallMin: 0.4 },
-      battery: { body: 5,  head: 6,  spread: 30, grow: 20, rate: 3,   clip: 1,  count: 20, reload: 1.7, aim: 1,    moving: 0.3,  aimMove: 1,   auto: false, fall: 60,  fallMin: 0.1 },
-      rifle:   { body: 12, head: 18, spread: 2,  grow: 0,  rate: 1,   clip: 5,  count: 1,  reload: 3,   aim: 0.1,  moving: 4.05, aimMove: 1,   auto: false, fall: 0,   fallMin: 0.25 },
+      pistol:  { body: 3,  head: 6,  spread: 6,  grow: 4.5, rate: 3.5, clip: 10, count: 1,  reload: 1,   aim: 0.85, moving: 5,    aimMove: 0.95, crouch: 0.5, auto: false, fall: 10, fallMin: 0.25 },
+      carbine: { body: 8,  head: 9,  spread: 23, grow: 19,  rate: 5,   clip: 18, count: 1,  reload: 2,   aim: 0.1,  moving: 3.45, aimMove: 0.9,  crouch: 0.5, auto: false, fall: 95, fallMin: 0.15 },
+      izu:     { body: 6,  head: 5,  spread: 6,  grow: 20,  rate: 12,  clip: 20, count: 1,  reload: 2,   aim: 1,    moving: 5,    aimMove: 1,    crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
+      battery: { body: 5,  head: 4,  spread: 30, grow: 20,  rate: 3,   clip: 1,  count: 20, reload: 1.7, aim: 1,    moving: 0.25, aimMove: 1,    crouch: 0.5, auto: false, fall: 20, fallMin: 0.15 },
+      rifle:   { body: 12, head: 18, spread: 2,  grow: 0,   rate: 1,   clip: 5,  count: 1,  reload: 3,   aim: 0.1,  moving: 4.05, aimMove: 1,    crouch: 0.5, auto: false, fall: 0,  fallMin: 0.25 },
     },
-    blast: { max: 25, ring: 0.5, show: false }, // max: damage in the centre ring; ring: width of each ring (m); show: draw them where a blast goes off
+    blast: { max: 20, ring: 0.5, show: false }, // max: damage in the centre ring; ring: width of each ring (m); show: draw them where a blast goes off
     throw: { fuse: 2.25 },                   // seconds from pulling the pin (hold to cook)
-    mine: { arm: 1.5, radius: 2, warn: 0.5 },  // arms after placing; anyone within radius sets it off, then it beeps for warn seconds (1 until 2026-12-06)
     tube: { launch: 40, reload: 1.6, slow: 1 }, // launch: how hard it lobs the shell (the grenade throw is 25); slow: your speed while you carry it
     knife: { front: 4, back: 20, reach: 2 }, // (back: a stab in the back kills, all of everyone's health)
-    move: { walk: 5, run: 20.5, jump: 12, crouch: 0.5 }, // spread added walking, running, in the air; crouching multiplies it
+    move: { walk: 5, run: 15.5, jump: 12 }, // spread added walking, running, in the air (crouching: each gun's crouch)
     targets: { strafe: 0.5, heal: 3 },       // strafe: lane dummies pace side to side at this speed (m/s); heal: your damage wears off after this long
-    cross: { ease: 0.2, opacity: 45 },       // ease: how long the crosshair circle takes to catch up with the spread (s); opacity: 0-100 (yours alone: the host's value isn't sent on)
+    cross: { ease: 0.2, opacity: 15 },       // ease: how long the crosshair circle takes to catch up with the spread (s); opacity: 0-100 (yours alone: the host's value isn't sent on)
     // Batteries in a pack and the most you can carry, by type; packs (and weapons nobody has) come back after respawn seconds
     ammo: { A: { pack: 4, max: 4 }, D: { pack: 4, max: 8 }, F: { pack: 2, max: 4 }, R: { pack: 1, max: 2 }, respawn: 5, infinite: false }, // (A: no longer used; R: rifle clips of 5, and only the rifle itself brings them)
     // In a game: you spawn with the Pistol and the Carbine loaded, startD D batteries and startF F batteries; packs come back after packs seconds (rifle
@@ -70,11 +69,12 @@
   };
   const MAXLIFE = 200;
   const clone = o => JSON.parse(JSON.stringify(o));
+  // Settings from before each gun had its own crouch (one move.crouch for all): that number goes to every gun that has none
+  function upCrouch(o) { const c = o && o.move && o.move.crouch; if (typeof c === 'number' && o.guns) for (const g of Object.values(o.guns)) if (g && g.crouch === undefined) g.crouch = c; }
   const merge = (base, over) => { for (const k in base) if (over && over[k] !== undefined) { if (typeof base[k] === 'object') merge(base[k], over[k]); else if (typeof over[k] === typeof base[k]) base[k] = over[k]; } return base; };
   const SAVE = 'tse.range.v5', SAVE_X = 'tse.range.cross';
-  const S = (() => { try { return merge(clone(DEFAULTS), JSON.parse(localStorage.getItem(SAVE) || 'null')); } catch (e) { return clone(DEFAULTS); } })();
+  const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
-  if (S.mine.warn === 1) S.mine.warn = 0.5; // (a mine's warning saved at the old default: the new, half a second shorter, 2026-12-06)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
   if (S.knife.back === 20) S.knife.back = LIFE0; // a knife from behind saved at the old full health still kills
   // damage saved when health was bigger can't be more than the health now (more than all of it kills just the same; the sliders stop at LIFE)
@@ -91,7 +91,7 @@
   function useSettings(o) {
     if (!o || typeof o !== 'object') return;
     const mine = S.cross; // the crosshair is yours
-    for (const k in DEFAULTS) S[k] = merge(clone(DEFAULTS[k]), o[k]);
+    upCrouch(o); for (const k in DEFAULTS) S[k] = merge(clone(DEFAULTS[k]), o[k]);
     S.cross = mine; setLife(S.game.life);
     drawRings();
   }
@@ -108,13 +108,12 @@
   const K = () => (live() ? 1 : maxHp(P) / LIFE); // our damage in the game's health (1 when everyone has LIFE, as in every game but Test Drive)
   let cur = HANDS, heat = 0, cooking = -1, beepT = 0, shotN = 0, panelOpen = false, built = false;
   const held = [null, null, null], heldU = [null, null, null], bats = { A: 0, D: 0, F: 0, R: 0 };
-  let hot = null, hotPrev = 0, hotMine = false, hotBack = 0; // hot: the F grenade in hand (and the hand to go back to) // your three hands (cur === HANDS is the knife), and your batteries
+  let hot = null, hotPrev = 0, hotBack = 0; // hot: the F grenade in hand (and the hand to go back to) // your three hands (cur === HANDS is the knife), and your batteries
   const byId = id => SLOTS.find(x => x.id === id);
   const handSlot = i => (i < HANDS ? held[i] : [KNIFE, byId('throw')][i - HANDS]); // hands 0-4
   const slot = () => handSlot(cur) || KNIFE;
   const has = t => S.ammo.infinite || bats[t] > 0;
   const canPick = i => (i < HANDS ? !!held[i] : i === HANDS || (i === HANDS + 1 && has('F')));
-  const mineMode = () => mouseRight || tAim; // the grenade, with right-click held: a mine
   const spend = t => { if (S.ammo.infinite) return true; if (bats[t] <= 0) return false; bats[t]--; return true; };
   const gunOf = s => S.guns[s.id];
   const DOOR_K = 5, DOOR_BLAST_K = 10; // what a shut gate or the locked bunker door takes: damage in the game's health times these (gate hp 800, the door 240)
@@ -145,83 +144,6 @@
     m.position.set(p.x, (g === null ? p.y : g) + 0.05, p.z); m.scale.setScalar(blastR()); scene.add(m); flashes.push({ m, t: 2.5 });
   }
 
-  // ---------------------------------------------------------------- mines
-  const mines = [];
-  // A mine sticks to whatever you're looking at within reach: a floor, a wall or a ceiling (only floors until 2026-11-21), facing out of it (n). Nothing in
-  // reach (or a vehicle): on the ground in front of you
-  const MINE_REACH = 3.5, UP = new V3(0, 1, 0);
-  function placeMine() {
-    const q = aimQ(), dir = new V3(0, 0, -1).applyQuaternion(q);
-    ray.set(myEye, dir); ray.far = MINE_REACH;
-    const hit = castShot(ray, [...W.meshes, ...W.floors]);
-    let p, n = UP.clone();
-    if (hit && hit.face && hit.object !== ARMOR_HIT) {
-      p = hit.point.clone(); n.copy(hit.face.normal);
-      if (!hit.object.userData.tgShot) n.transformDirection(hit.object.matrixWorld); // (the level's own hits come in world terms already)
-      if (n.dot(dir) > 0) n.negate(); // the side you're looking at
-    } else { const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), x = P.pos.x + fx * 1.2, z = P.pos.z + fz * 1.2, gy = groundAt(x, z, P.pos.y + 1); p = new V3(x, gy === null ? P.pos.y : gy, z); }
-    // The host runs every mine, so everyone sees them and they hurt everyone: a guest asks the host to set it
-    if (NET.role === 'guest') { if (NET.conn && NET.conn.open) NET.conn.send({ t: 'mine', p: arr(p), n: arr(n) }); }
-    else addMine(p, P, n);
-    note('Mine set: it arms in ' + S.mine.arm + ' s', 1.2);
-  }
-  const mineN3 = a => { const v = Array.isArray(a) && a.length === 3 && a.every(Number.isFinite) ? v3(a) : UP.clone(); return v.lengthSq() > 0.01 ? v.normalize() : UP.clone(); }; // a surface's way out, from the net
-  const minePt = (m, d) => m.pos.clone().addScaledVector(m.n, d); // a point d out from the mine's surface
-  let mineN = 0;
-  function mineMesh(p, n) { // n: the surface's way out (its top points along it)
-    const g = new THREE.Group(); g.position.copy(p).addScaledVector(n, 0.005); g.quaternion.setFromUnitVectors(UP, n);
-    if (NADE_MODEL) { const c = NADE_MODEL.clone(true); c.rotation.z = Math.PI / 2; c.position.set(FBAT_MID, 0.052, 0); g.add(c); } // (the F battery on its side)
-    else { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.06, 14), toonMat({ color: 0x3d4a2a })); c.position.y = 0.03; g.add(c); }
-    const light = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a1a })); light.position.y = 0.2; g.add(light);
-    const hit = new THREE.Mesh(MINE_HIT_GEO, MINE_HIT_MAT); hit.position.y = 0.1; hit.userData.noHole = true; g.add(hit); // what a shot lands on (a little bigger than the mine)
-    scene.add(g); g.updateMatrixWorld(true); return { g, light, hit };
-  }
-  const MINE_HIT_GEO = new THREE.BoxGeometry(0.4, 0.3, 0.4), MINE_HIT_MAT = new THREE.MeshBasicMaterial({ visible: false });
-  // owner: who set it (the kill is theirs)
-  function addMine(p, owner, n = UP.clone()) {
-    const id = ++mineN, m = Object.assign(mineMesh(p, n), { pos: p, n, state: 'arming', t: S.mine.arm, blink: 0, owner, id }); m.hit.userData.mine = id; mines.push(m);
-    netFx({ t: 'mn', i: id, p: arr(p), n: arr(n) });
-  }
-  // A shot hit a mine (any time after it's set): it goes off at once, and the kill is the shooter's. The host runs the mines, so a guest's shot asks the host
-  function shootMine(id, by) {
-    if (NET.role === 'guest') { if (NET.conn && NET.conn.open) NET.conn.send({ t: 'mshot', i: id }); return; }
-    const m = mines.find(x => !x.rep && x.id === id); if (!m || (m.state === 'warn' && m.t <= 0.05)) return;
-    m.owner = by; setMine(m, 'warn', 0);
-  }
-  // A guest's copy of the host's mine: it only blinks and beeps (rep); the host says when it arms, warns and goes off
-  const MINE_STATES = ['arming', 'armed', 'warn'];
-  const MINE_HEAR = { arm: 15, warn: 30 }; // how far off (m) a mine's beeps carry: it arming, and the warning once it's set off
-  function setMine(m, state, t) { m.state = state; m.t = t; if (!m.rep) netFx({ t: 'ms', i: m.id, s: MINE_STATES.indexOf(state) }); }
-  function updateMines(dt) {
-    for (let i = mines.length - 1; i >= 0; i--) {
-      const m = mines[i]; m.t -= dt; m.blink += dt;
-      if (m.state === 'arming') { m.light.visible = m.blink % 0.5 < 0.1; if (m.t <= 0 && !m.rep) { setMine(m, 'armed', 0); sBeep(1800, vol(m.pos, MINE_HEAR.arm)); } continue; }
-      if (m.state === 'armed') {
-        m.light.visible = m.blink % 1.2 < 0.12;
-        if (m.rep) continue;
-        // anyone whose body (feet to head) comes within its trigger distance, and that it can see: one on a ceiling or a wall goes off for whoever passes
-        // under or by it, not for someone on the far side
-        const close = e => { const y = Math.max(e.pos.y, Math.min(e.pos.y + e.h, m.pos.y)); return Math.hypot(e.pos.x - m.pos.x, y - m.pos.y, e.pos.z - m.pos.z) < S.mine.radius && losPts(minePt(m, 0.15), new V3(e.pos.x, y, e.pos.z)); };
-        if (ents.some(e => e.alive && close(e))) setMine(m, 'warn', S.mine.warn);
-        continue;
-      }
-      // Warning: beeps faster and faster, then the blast
-      m.light.visible = m.blink % 0.12 < 0.06; m.beep = (m.beep || 0) - dt;
-      if (m.beep <= 0) { if (m.t > 0) sBeep(2200, vol(m.pos, MINE_HEAR.warn)); m.beep = Math.max(0.07, 0.25 * m.t / Math.max(0.2, S.mine.warn)); }
-      // (the blast starts out from the surface: blast() looks from 0.3 above where it's given, which must still be on the mine's side of a ceiling)
-      if (m.t <= 0 && !m.rep) { scene.remove(m.g); mines.splice(i, 1); netFx({ t: 'mx', i: m.id }); blast(minePt(m, m.n.y > 0.5 ? 0.1 : m.n.y < -0.5 ? 0.5 : 0.25), m.owner && (m.owner === P || ents.includes(m.owner)) ? m.owner : P, 'mine'); }
-    }
-  }
-  function clearMines(tell) { for (const m of mines) scene.remove(m.g); mines.length = 0; if (tell && NET.role === 'host') netFx({ t: 'mc' }); }
-  // The host's word on its mines, on a guest
-  function mineFx(m) {
-    const i = mines.findIndex(x => x.rep && x.id === m.i);
-    if (m.t === 'mn' && i < 0 && Array.isArray(m.p)) { const n = mineN3(m.n), r = Object.assign(mineMesh(v3(m.p), n), { pos: v3(m.p), n, state: 'arming', t: 99, blink: 0, rep: true, id: m.i }); r.hit.userData.mine = m.i; mines.push(r); }
-    else if (m.t === 'ms' && i >= 0) { const r = mines[i], was = r.state; r.state = MINE_STATES[m.s] || 'armed'; r.t = r.state === 'warn' ? S.mine.warn : 99; if (r.state === 'armed' && was === 'arming') sBeep(1800, vol(r.pos, MINE_HEAR.arm)); }
-    else if (m.t === 'mx' && i >= 0) { scene.remove(mines[i].g); mines.splice(i, 1); }
-    else if (m.t === 'mc') clearMines();
-  }
-
   // ---------------------------------------------------------------- blasts
   // Damage in rings round the blast: 10 at the centre, one less each ring out. Anyone with a clear line to it is hurt.
   // opt (a vehicle blowing up, 2026-12-05): gap(e), how far e is from its body, when nearer than from pos; through(e), true for whoever its own body
@@ -233,7 +155,7 @@
     addScorch(pos, Math.min(4, R * 0.3)); _boomFx(pos, fxS); sBoom(vol(pos, 90));
     const o = pos.clone(); o.y += 0.3;
     showRings(o);
-    const name = { throw: 'grenade', mine: 'mine', tube: 'F tube', wreck: 'blast' }[src] || 'blast';
+    const name = { throw: 'grenade', tube: 'F tube', wreck: 'blast' }[src] || 'blast';
     const gap = e => Math.hypot(Math.max(0, Math.abs(o.x - e.pos.x) - 0.3), Math.max(0, e.pos.y - o.y, o.y - (e.pos.y + e.h)), Math.max(0, Math.abs(o.z - e.pos.z) - 0.3));
     const seen = e => (opt && opt.through && opt.through(e)) || losPts(o, new V3(e.pos.x, e.pos.y + e.h * 0.6, e.pos.z));
     const gapOf = opt && opt.gap ? e => Math.min(gap(e), opt.gap(e)) : gap;
@@ -256,8 +178,6 @@
         }
       }
     }
-    // Other mines in reach go off too
-    for (const m of mines) if (!m.rep && m.state !== 'warn' && m.pos.distanceTo(o) < R * 0.6 && losPts(o, minePt(m, 0.2))) setMine(m, 'warn', 0.15);
     const pd = P.pos.distanceTo(pos); if (pd < 14) punch += 0.06 * (1 - pd / 14);
   }
 
@@ -279,7 +199,7 @@
     const own = (g.spread + heat * g.grow) * (1 - (1 - g.aim) * adsK);
     // (riding in a vehicle, you're carried, not moving: no moving spread, 2026-12-06)
     const moving = VEH.riding ? 0 : g.moving * (!P.onGround ? m.jump : hs > 5 ? m.run : hs > 0.5 ? m.walk : 0) * (1 - (1 - g.aimMove) * adsK);
-    return (own + moving) * (P.h < STAND_H ? m.crouch : 1);
+    return (own + moving) * (P.h < STAND_H ? g.crouch : 1);
   }
   function fireGun(s) {
     const g = gunOf(s), w = WEAPONS[s.model], q = aimQ(), half = spreadNow(g) * 0.005; // spread N: N × 0.01 rad across
@@ -290,8 +210,7 @@
     // A shut gate and the bunker's door (while it's locked) take damage from anyone's bullets: each pellet's body damage times DOOR_K, as one hit on the door per shot
     if (DOORS && DOORS.hit && gateSiegeOn()) targets.push(DOORS.hit);
     const bdh = lockedDoorHit(); if (bdh) targets.push(bdh);
-    for (const m of mines) targets.push(m.hit); // a shot sets a mine off
-    let gateDmg = 0, bdoorDmg = 0; const minesHit = new Set(), vehHit = new Map();
+    let gateDmg = 0, bdoorDmg = 0; const vehHit = new Map();
     for (let i = 0; i < g.count; i++) {
       const r = half * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
       const [o, dir] = shotLine(new V3(Math.cos(th) * r, Math.sin(th) * r, -1).normalize().applyQuaternion(q), targets);
@@ -305,13 +224,11 @@
       else if (ud.gate) { gateDmg += g.body * fk * K() * DOOR_K; impact(hit.point, hit.object); }
       else if (ud.bdoor) { bdoorDmg += g.body * fk * K() * DOOR_K; impact(hit.point, hit.object); }
       else if (ud.bulb) { bulbShot(hit); }
-      else if (ud.mine) { minesHit.add(ud.mine); impact(hit.point, hit.object); }
       else if (hit.veh) { vehHit.set(hit.veh, (vehHit.get(hit.veh) || 0) + g.body * fk); impact(hit.point, hit.object); } // a vehicle's body: its health (vehicles.js)
       else { const h = holeFromHit(hit, dir); if (h) holes.push(h); else impact(hit.point, hit.object); }
     }
     addHoles(holes);
     if (gateDmg) shootGateAmt(gateDmg); if (bdoorDmg) shootBunker(bdoorDmg);
-    for (const id of minesHit) shootMine(id, P);
     for (const [v, d] of vehHit) VEH.damage(v, d * K(), P);
     let kill = false;
     for (const [e, a] of byE) { kill = e.health - a.d * K() <= 0 || kill; damage(e, a.d * K(), P, 'gun', a.head); }
@@ -373,7 +290,7 @@
     if (!hot && hotBack > 0 && (hotBack -= dt) <= 0) backFromNade(); // (after a grenade off F, or the touch Frag button)
     if (cur > HANDS && !has('F') && cooking < 0 && throwT <= 0 && !hot && hotBack <= 0) pick(HANDS); // that was your last F battery
     const s = slot();
-    if (!s.model && s.kind !== 'throw' && s.kind !== 'spray') { mouseRight = false; tAim = false; } // nothing to aim down (the grenade's right-click makes a mine; the spray can's a fine line)
+    if (!s.model && s.kind !== 'spray') { mouseRight = false; tAim = false; } // nothing to aim down (the spray can's right-click draws a fine line)
     if (s.kind === 'spray') return; // art.js paints with it
     if (!P.alive || monitorOpen || VEH.noGuns) return;
     if (P.reloading > 0) { P.reloading -= dt; if (P.reloading <= 0) { P.reloading = 0; if (spend(s.ammo)) P.ammo = clipOf(s); } return; }
@@ -388,10 +305,9 @@
       return;
     }
     if (s.kind === 'knife') { if (clickQ && knifeCd <= 0) { clickQ = false; shotN++; knife(); } return; }
-    // Grenade: hold to cook (it beeps faster as the fuse runs down), let go to throw. With right-click held, a click sets it as a mine.
+    // Grenade: hold to cook (it beeps faster as the fuse runs down), let go to throw.
     if (hot) { clickQ = false; cookHot(dt); return; } // touch's Frag button: a grenade straight from an F battery (hotDown / hotUp)
     const fresh = clickQ; clickQ = false;
-    if (cooking < 0 && mineMode()) { if (fresh && gun.cd <= 0 && throwT <= 0) { if (!spend('F')) { outOf('F'); return; } gun.cd = 0.5; throwT = 0.3; shotN++; placeMine(); } return; }
     if (cooking < 0) { if (fresh && mouseDown && gun.cd <= 0 && throwT <= 0) { if (!spend('F')) { outOf('F'); gun.cd = 0.5; return; } cooking = 0; beepT = 0.5; sPin(); } return; }
     cooking += dt; beepT -= dt;
     if (beepT <= 0) { const rem = S.throw.fuse - cooking; beepT = rem > 1.5 ? 0.5 : rem > 0.75 ? 0.25 : 0.12; sBeep(1300 + (1 - rem / S.throw.fuse) * 1000); }
@@ -400,26 +316,22 @@
   }
 
   // ---------------------------------------------------------------- ?dev: the grenade on F
-  // F down takes out an F battery and pulls the pin; right-click before it goes off makes it a mine (the fuse stops);
-  // F up throws it, or sets the mine down where you're looking. Then back to what you had in your hands.
+  // F down takes out an F battery and pulls the pin; F up throws it. Then back to what you had in your hands.
   function hotDown() {
     if (!P.alive || hot || hotBack > 0 || cooking >= 0 || throwT > 0 || monitorOpen || VEH.noGuns || P.reloading > 0) return;
     if (!has('F')) { outOf('F'); return; }
     hot = { back: cur }; hotPrev = cur; pick(HANDS + 1, true); spend('F');
-    cooking = 0; beepT = 0.5; hotMine = false; sPin();
+    cooking = 0; beepT = 0.5; sPin();
   }
   function cookHot(dt) {
-    if (hotMine) return;
-    if (mineMode()) { hotMine = true; sBeep(1500); return; }
     cooking += dt; beepT -= dt;
     if (beepT <= 0) { const rem = S.throw.fuse - cooking; beepT = rem > 1.5 ? 0.5 : rem > 0.75 ? 0.25 : 0.12; sBeep(1300 + (1 - rem / S.throw.fuse) * 1000); }
     if (cooking >= S.throw.fuse) { cooking = -1; hot = null; hotBack = 0.6; shotN++; blast(new V3(P.pos.x, P.pos.y + 1.2, P.pos.z), P, 'throw'); note('Held it too long', 1.5); }
   }
   function hotUp() {
     if (!hot) return;
-    if (P.alive && hotMine) { cooking = -1; throwT = 0.3; gun.cd = 0.5; shotN++; placeMine(); }
-    else if (P.alive && cooking >= 0) throwNow();
-    cooking = -1; hot = null; hotMine = false; hotBack = 0.35;
+    if (P.alive && cooking >= 0) throwNow();
+    cooking = -1; hot = null; hotBack = 0.35;
   }
   function backFromNade() {
     hotBack = 0; const b = hotPrev; hot = null;
@@ -464,7 +376,7 @@
   // In the range you start with the knife and nothing else; in a game with the Pistol and Carbine loaded, D and F batteries and your flashlight
   function kit() {
     held.fill(null); heldU.fill(null); hot = null;
-    hot = null; hotMine = false; hotBack = 0; for (const k in bats) bats[k] = 0; P.nades = 0; cooking = -1;
+    hot = null; hotBack = 0; for (const k in bats) bats[k] = 0; P.nades = 0; cooking = -1;
     P.ammoBy = {}; for (const sl of SLOTS) if (sl.model) P.ammoBy[sl.model] = { mag: 0, res: 0 };
     curW = 'pistol'; P.ammo = 0; P.reserve = 0; cur = HANDS;
     held[0] = byId('pistol'); P.ammoBy.pistol.mag = clipOf(held[0]); bats.D = Math.min(S.ammo.D.max, S.game.startD); bats.F = Math.min(S.ammo.F.max, S.game.startF);
@@ -518,9 +430,8 @@
   function itemMesh(sl) {
     if (sl.model && WEAPONS[sl.model] && WEAPONS[sl.model].scene) { const g = centeredClone(WEAPONS[sl.model].scene, WEAPONS[sl.model].yaw); g.scale.setScalar(1.2); return g; }
     const g = new THREE.Group();
-    if (NADE_MODEL) { const c = NADE_MODEL.clone(true); c.scale.setScalar(2.2); c.position.y = -FBAT_MID * 2.2; if (sl.kind === 'mine') c.rotation.z = Math.PI / 2; g.add(c); }
+    if (NADE_MODEL) { const c = NADE_MODEL.clone(true); c.scale.setScalar(2.2); c.position.y = -FBAT_MID * 2.2; g.add(c); }
     else g.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), toonMat({ color: 0x3d4a2a })));
-    if (sl.kind === 'mine') { const l = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a1a })); l.position.y = 0.16; g.add(l); }
     return g;
   }
   function makeItem(id, pos, load) {
@@ -835,16 +746,14 @@
     ['moving', 'Moving penalty', 0, 5, 0.05, '×', 'Multiplies the walking, running and in-the-air spread (under Moving) for this gun. 0: as steady on the move as standing still; above 1: worse than the usual penalty.'],
     ['aim', 'Aiming down sights multiplies spread by', 0.1, 1, 0.05, '×', '1: aiming doesn\'t tighten it.'],
     ['aimMove', 'Aiming multiplies the moving penalty by', 0.1, 1, 0.05, '×', 'The spread from walking, running and jumping while you aim. 1: aiming doesn\'t help on the move, so you have to stop to be accurate.'],
+    ['crouch', 'Crouching multiplies spread by', 0.1, 1, 0.05, '×', 'All of it, aimed or not, moving or still. 1: crouching doesn\'t steady this gun.'],
   ];
   // Other rows: [path, label, min, max, step, unit, help]
   const OTHER = [
-    ['Explosive (F batteries, all three ways)', [
+    ['Explosive (F batteries: grenades and the F tube)', [
       ['blast.max', 'Centre damage', 1, 'life', 1, '', 'What a blast does in its middle ring. Each ring out does one less.'],
       ['blast.ring', 'Ring width', 0.3, 3, 0.1, 'm', ''],
       ['throw.fuse', 'Grenade fuse', 0.5, 5, 0.25, 's', 'From pulling the pin. Hold the button to cook it.'],
-      ['mine.arm', 'Mine arms after', 0, 5, 0.25, 's', ''],
-      ['mine.radius', 'Mine trigger distance', 0.5, 6, 0.25, 'm', 'Anyone this close sets it off (you too).'],
-      ['mine.warn', 'Mine warning beeps', 0, 3, 0.1, 's', 'Time to run between setting it off and the blast.'],
       ['tube.launch', 'F tube launch speed', 10, 80, 1, 'm/s', 'How hard it lobs the F battery (the grenade throw is 25). It goes off where it lands.'],
       ['tube.reload', 'F tube reload', 0.5, 8, 0.1, 's', ''],
       ['tube.slow', 'Carrying the F tube, you move at', 0.2, 1, 0.05, '×', 'Of your usual speed, whichever weapon is in your hands.'],
@@ -858,12 +767,11 @@
       ['move.walk', 'Walking adds', 0, 20, 0.5, 'spread', ''],
       ['move.run', 'Running adds', 0, 30, 0.5, 'spread', ''],
       ['move.jump', 'In the air adds', 0, 30, 0.5, 'spread', ''],
-      ['move.crouch', 'Crouching multiplies by', 0.1, 1, 0.05, '×', ''],
     ]],
     ['Ammo', [
       ['ammo.D.pack', 'D batteries in a pack', 1, 10, 1, '', 'Every gun but the Master Rifle: one battery fills the clip.'],
       ['ammo.D.max', 'Most D batteries you can carry', 1, 30, 1, '', ''],
-      ['ammo.F.pack', 'F batteries in a pack', 1, 10, 1, '', 'Each one is a grenade or a mine (hands 5 and 6), or an F tube shot.'],
+      ['ammo.F.pack', 'F batteries in a pack', 1, 10, 1, '', 'Each one is a grenade (F), or an F tube shot.'],
       ['ammo.F.max', 'Most F batteries you can carry', 1, 30, 1, '', ''],
       ['ammo.R.max', 'Most spare rifle clips you can carry', 1, 10, 1, '', 'The rifle comes with one in it and one spare.'],
       ['ammo.respawn', 'Packs come back after', 1, 60, 1, 's', 'And a weapon nobody has, held or lying around, comes back to its spot.'],
@@ -875,7 +783,7 @@
     ['In a game', [
       ['game.life', 'Everyone\'s health', 4, MAXLIFE, 1, '', 'The same for everyone, you, the bots and anyone who joins (the host\'s number). Damage above is out of this.'],
       ['game.startD', 'D batteries you spawn with', 0, 8, 1, '', 'Besides the Pistol and the Carbine, loaded.'],
-      ['game.startF', 'F batteries you spawn with', 0, 4, 1, '', 'Grenades and mines.'],
+      ['game.startF', 'F batteries you spawn with', 0, 4, 1, '', 'Grenades.'],
       ['game.packs', 'Packs come back after', 5, 120, 5, 's', 'The level\'s ammo spots are D packs (F where the grenades were). What falls from the dead never goes away.'],
       ['game.dropD', 'Most D batteries the dead drop', 0, 8, 1, '', 'They drop half of what they carried (rounded up), up to this many.'],
       ['game.dropF', 'Most F batteries the dead drop', 0, 4, 1, '', 'The same for F batteries.'],
@@ -902,7 +810,7 @@
         html += `<div class="row"><label for="rp-${p}">${label}</label><output id="rq-${p}">${fmt(getP(p), step)} ${unit}</output><input type="range" id="rp-${p}" data-p="${p}" min="${min}" max="${max}" step="${step}" value="${getP(p)}">${help ? `<div class="help">${help}</div>` : ''}</div>`; }
       html += '</details>';
     }
-    html += `<div class="btns"><button type="button" class="go" id="r-go">Back to shooting (Tab)</button><button type="button" id="r-mines">Clear mines</button><button type="button" id="r-reset">Reset everything</button><button type="button" id="r-copy">Copy settings</button></div>
+    html += `<div class="btns"><button type="button" class="go" id="r-go">Back to shooting (Tab)</button><button type="button" id="r-reset">Reset everything</button><button type="button" id="r-copy">Copy settings</button></div>
       <p class="info">Copy settings puts every number on your clipboard, to paste to Claude or a friend.</p>`;
     panel.innerHTML = html;
     panel.querySelectorAll('input[data-g]').forEach(el => el.oninput = el.onchange = () => {
@@ -928,7 +836,6 @@
       panel.querySelectorAll('input,button.sm,#r-reset').forEach(el => { if (!(el.dataset.p || '').startsWith('cross.')) el.disabled = true; });
     }
     panel.querySelector('#r-go').onclick = () => setPanel(false, true);
-    panel.querySelector('#r-mines').onclick = e => { clearMines(true); e.target.textContent = 'Mines cleared'; };
     panel.querySelector('#r-reset').onclick = () => { if (!confirm('Put every weapon setting back to the starting numbers?')) return; for (const k in DEFAULTS) S[k] = clone(DEFAULTS[k]); save(); drawRings(); buildPanel(); };
     panel.querySelector('#r-copy').onclick = e => {
       const txt = JSON.stringify(S, null, 1);
@@ -946,7 +853,7 @@
   // ---------------------------------------------------------------- level changes
   const realReload = {}; for (const k in WEAPONS) realReload[k] = WEAPONS[k].reload;
   function teardown() {
-    clearMines(); for (const f of flashes) scene.remove(f.m); flashes.length = 0;
+    for (const f of flashes) scene.remove(f.m); flashes.length = 0;
     for (const it of items) scene.remove(it.mesh); items.length = 0; for (const pk of packs) scene.remove(pk.mesh); packs.length = 0;
     for (const k in realReload) WEAPONS[k].reload = realReload[k]; // the reload animation's length goes back to the game's
     setPanel(false); built = false;
@@ -958,7 +865,7 @@
   Object.assign(RANGE, {
     onLevel() {
       if (built) teardown();
-      clearMines(); for (const it of items) scene.remove(it.mesh); items.length = 0; setPanel(false);
+      for (const it of items) scene.remove(it.mesh); items.length = 0; setPanel(false);
     },
     kit() { if (live()) kit(); },
     hpRect() { // the health circle on screen (the crab tin spins beside it): { x, y, s }, top left and size in px
@@ -967,9 +874,7 @@
     },
     hpFrac: h => (live() ? Math.max(0, Math.min(1, (Math.ceil(h / K() - 1e-6) - 1) / (LIFE - 1))) : Math.max(0, Math.min(1, h / maxHp(P)))), // 0 red .. 1 blue, as the circle shows it
     doorHp: (kind, base) => (live() ? (kind === 'gate' ? S.game.gateHp : S.game.doorHp) : base), give, addBats, packMesh, knifeDmg,
-    mine(p, owner, n) { if (live() && p.distanceTo(owner.pos) < MINE_REACH + 2.5) addMine(p, owner, mineN3(n)); }, // a guest set one (host): within reach of their eyes, on whatever surface (n)
-    mineShot(id, by) { if (live()) shootMine(id, by); }, // a guest shot one (host)
-    fx(m) { if (m.t === 'wset') useSettings(m.s); else mineFx(m); }, // the host's settings and mines, on a guest
+    fx(m) { if (m.t === 'wset') useSettings(m.s); }, // the host's settings, on a guest
     cfg: () => S,
     bats: () => [bats.A, bats.D, bats.F, bats.R],
     // What a box gives, and how long it takes to come back
@@ -989,7 +894,7 @@
     // Draw mode (art.js) puts your weapons away (a cooked grenade is thrown, a reload stops) and brings them back as they were
     stow() { if (cooking >= 0) throwNow(); P.reloading = 0; heat = 0; clickQ = false; },
     unstow() { pick(cur, true); },
-    handKind: () => slot().kind, // 'knife', 'throw' (the grenade), 'mine', 'gun', 'tube'
+    handKind: () => slot().kind, // 'knife', 'throw' (the grenade), 'gun', 'tube'
     inHand: () => slot().model || null, // the game's weapon id in your hands (none for the knife and the grenade)
     zooms: () => slot().id === 'carbine' || slot().id === 'rifle', // aiming goes down the barrel (the others just aim)
     next(dir) {
@@ -1012,7 +917,7 @@
       if (code === 'KeyR') { startReload(); return true; }
       if (code === 'KeyX') { quickKnife(); return true; }
 // a stab, without putting the gun away
-      if (code === 'KeyF') { hotDown(); return true; } // out comes a grenade, pin pulled: let go to throw; right-click while it's out makes it a mine (keyup: releaseCook)
+      if (code === 'KeyF') { hotDown(); return true; } // out comes a grenade, pin pulled: let go to throw (keyup: releaseCook)
       return code === 'KeyG';
     },
     tab() { if (!live() || NET.role === 'guest' || !(locked || panelOpen)) return false; setPanel(!panelOpen, true); return true; }, // only the host tunes the weapons
@@ -1023,7 +928,7 @@
     update(dt) {
       if (!live()) return;
       const now = performance.now() / 1000;
-      updateMines(dt); updateGround(dt, now * 1000);
+      updateGround(dt, now * 1000);
     },
     after(dt) {
       const show = live() && (locked || panelOpen) && P.alive;
@@ -1055,7 +960,7 @@
       if (css !== crossCss) { crossCss = css; cross.style.cssText = css; } // (only when it changes: a style write every frame makes the page redo its layout)
       for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t -= dt; f.m.material.opacity = Math.min(0.9, f.t / 1.2); if (f.t <= 0) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); } }
       const s = slot();
-      // What's in your hands: a gun is the game's own viewmodel; the knife, the grenade and the mine are drawn here
+      // What's in your hands: a gun is the game's own viewmodel; the knife and the grenade are drawn here
       if (!s.model) vm.visible = false;
       if (s.kind === 'knife' && P.alive && !knifeVM.visible) {
         knifeVM.visible = switchT <= 0.15; knifeVM.rotation.order = 'YXZ';
@@ -1063,7 +968,7 @@
       }
       if (nadeVM && s.kind === 'throw' && P.alive && throwT <= 0.2) {
         nadeVM.visible = switchT <= 0.15 && gun.cd <= 0.25;
-        nadeVM.position.set(0.15, -0.17 + (cooking >= 0 ? 0.04 : 0), -0.4); nadeVM.rotation.set(mineMode() && cooking < 0 ? 1.2 : 0.5, 0.4, -0.3);
+        nadeVM.position.set(0.15, -0.17 + (cooking >= 0 ? 0.04 : 0), -0.4); nadeVM.rotation.set(0.5, 0.4, -0.3);
       }
     },
   });
