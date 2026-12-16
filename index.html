@@ -449,7 +449,12 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
   <div class="setrow kb"><button type="button" class="tog" data-for="saimtog" data-off="Right click: hold to aim" data-on="Right click: click to aim, click again to stop"></button><input type="checkbox" id="saimtog" hidden></div>
   <div class="setrow" id="setgfx"><label for="sgfx">Graphics <output id="ogfx"></output></label><input type="range" id="sgfx" min="1" max="9" step="1" value="9"><small>Lower draws fewer, bigger pixels and simpler lamp shadows: smoother at night. Medium and under look like a PlayStation game</small></div>
   <div class="setrow"><button type="button" class="tog" data-for="sthird" data-off="View: first person" data-on="View: third person (camera behind your shoulder)"></button><input type="checkbox" id="sthird" hidden></div>
-  <div class="setrow" id="setstop"><span>Stop motion</span>
+  <div class="setrow" id="setpic"><span>Frame rate of the whole game</span>
+    <div class="seg" id="picmode"><button type="button" data-v="0">Full speed</button><button type="button" data-v="1">Reduced</button></div>
+    <small>Reduced redraws everything, the camera too, only this often. Below about 20, looking around feels slow to answer</small>
+    <div id="picmore" style="margin-top:12px"><label for="picfps" style="display:block">Pictures a second <output id="opicfps" style="float:right;font-weight:600"></output></label><input type="range" id="picfps" min="4" max="60" step="1" style="width:100%;accent-color:#f2c14e"></div>
+    <small class="kb">While playing: 0 turns it on and off, - and = change the speed. Only you see it</small></div>
+  <div class="setrow" id="setstop"><span>Stop motion (characters only)</span>
     <div class="seg" id="stopmode"><button type="button" data-v="0">Off</button><button type="button" data-v="1">Stepped pose</button><button type="button" data-v="2">Stepped pose and movement</button></div>
     <small id="stopwhat"></small>
     <div id="stopmore" style="margin-top:12px"><label for="stopfps" style="display:block">Poses a second <output id="ostopfps" style="float:right;font-weight:600"></output></label><input type="range" id="stopfps" min="4" max="30" step="1" style="width:100%;accent-color:#f2c14e">
@@ -7248,7 +7253,20 @@ setStop(CTL.stop, CTL.stopFps, CTL.stopHands);
 document.querySelectorAll('#stopmode button').forEach(b => b.onclick = () => setStop(b.dataset.v, CTL.stopFps, CTL.stopHands));
 $('stopfps').oninput = e => setStop(CTL.stop, e.target.value, CTL.stopHands);
 $('stophands').onchange = e => setStop(CTL.stop, CTL.stopFps, e.target.checked);
-function stopKey(code) { // tuning it while you play
+// The whole game's frame rate (PIC, by STOP): CTL.pic on or off, CTL.picFps pictures a second
+function setPic(on, fps) {
+  CTL.pic = !!on; CTL.picFps = Math.max(4, Math.min(60, Math.round(+fps) || 24)); saveCtl();
+  document.querySelectorAll('#picmode button').forEach(b => b.classList.toggle('on', !!+b.dataset.v === CTL.pic));
+  $('picmore').style.display = CTL.pic ? '' : 'none'; $('picfps').value = CTL.picFps; $('opicfps').textContent = CTL.picFps;
+}
+setPic(CTL.pic, CTL.picFps);
+document.querySelectorAll('#picmode button').forEach(b => b.onclick = () => setPic(+b.dataset.v, CTL.picFps));
+$('picfps').oninput = e => setPic(CTL.pic, e.target.value);
+function stopKey(code) { // tuning either while you play
+  if (code === 'Digit0' || CTL.pic && (code === 'Minus' || code === 'Equal')) {
+    if (code === 'Digit0') setPic(!CTL.pic, CTL.picFps); else setPic(true, CTL.picFps + (code === 'Minus' ? -1 : 1));
+    note('Whole game: ' + (CTL.pic ? CTL.picFps + ' pictures a second' : 'full speed'), 2); return true;
+  }
   if (code === 'Backslash') setStop((CTL.stop + 1) % 3, CTL.stopFps, CTL.stopHands);
   else if (CTL.stop && (code === 'BracketLeft' || code === 'BracketRight')) setStop(CTL.stop, CTL.stopFps + (code === 'BracketLeft' ? -1 : 1), CTL.stopHands);
   else return false;
@@ -7484,7 +7502,7 @@ function updateVM(dt) {
   const rsp = RLS[curW], vb = rsp && VMW[curW] && VMW[curW].holder.getObjectByName(rsp.part); // the Battery Gun's battery, the Uzi's clip: out of it once the last is fired, and flying when it goes
   if (vb) { vm.updateMatrixWorld(true); vmCam.updateMatrixWorld(); if (P.rig && P.rig.rlOn && P.rig.rl.sp === rsp) rlOld(P.rig.rl, vb, vmCam, vmCam.fov); else vb.visible = !rsp.prop && P.ammo > 0; }
   flashT -= dt;
-  flash.visible = flashT > 0;
+  if (flashT > 0) PIC.flash = true; flash.visible = PIC.flash; // (a flash that came and went between two pictures still shows in the next)
   flash.rotation.z = Math.random() * Math.PI;
 }
 
@@ -9339,6 +9357,16 @@ function kcRestore() {
 addEventListener('keydown', e => { if (KC.on && e.code === 'Space' && !e.repeat) kcSkip(); });
 addEventListener('mousedown', () => { if (KC.on) kcSkip(); });
 
+// ---------- The whole game's frame rate ----------
+// Settings > Frame rate (or 0 - = while playing): the picture is only drawn this often, and the last one stays up in between. The game runs on underneath at full
+// speed. The short effects wait to age until they've been in a picture, so no flash or tracer is missed.
+const PIC = { n: -1, w: 0, h: 0, fx: 0, flash: false };
+function picDue(now) {
+  if (!CTL.pic) return true;
+  const n = Math.floor(now * CTL.picFps / 1000), c = renderer.domElement;
+  const due = n !== PIC.n || c.width !== PIC.w || c.height !== PIC.h; // (a canvas that changed size is blank until it's drawn again)
+  PIC.n = n; return due;
+}
 // ---------- Stop motion ----------
 // Characters drawn at a few poses a second (Settings, or \ [ ] while playing). The game itself runs smoothly as ever: aiming, hits, collisions and what's
 // sent to others never see this. Just before a frame is drawn, every character is put back as it stood at the last step (its bones, the gun in its hands and what it
@@ -9428,7 +9456,7 @@ function loop(now) {
   updateHoverTags(dt);
   updatePlayerRig(dt);
   renderPreview(dt);
-  updateFx(dt); updateHealFx(dt);
+  { const wait = CTL.pic && !KC.on; updateFx(wait ? 0 : dt + PIC.fx); PIC.fx = wait ? PIC.fx + dt : 0; } updateHealFx(dt); // (the kill cam ages its own)
   updateGate(dt);
   updateTowerDoorVis(dt);
   updateLockDoor(dt);
@@ -9456,15 +9484,19 @@ function loop(now) {
   if (MUZ.n.value) vmLight.color.add(_bulbCol.setRGB(1, 0.78, 0.45).multiplyScalar(Math.min(3, muzAtCPU(camera.position) * 4))); // (and your own shots' flash)
   if (VIC.on) victoryHide();
   if (VEH.mirrors) VEH.mirrors(); // (the jeep's side mirrors, from where everything is now)
-  ps1Begin();
-  renderer.clear();
-  stopApply(now);
-  renderWorld();
-  stopRestore();
+  if (picDue(now)) {
+    ps1Begin();
+    renderer.clear();
+    stopApply(now);
+    renderWorld();
+    stopRestore();
+    renderer.clearDepth();
+    if (!bodyOn && !tpOn && !PREGAME && !VIC.on && !KC.on && $('title').style.display === 'none') renderer.render(vmScene, vmCam); // the gun in front of you is only for first person
+    ps1End();
+    PIC.w = renderer.domElement.width; PIC.h = renderer.domElement.height; PIC.flash = false;
+    if (PIC.fx && !KC.on) { updateFx(PIC.fx); PIC.fx = 0; }
+  }
   kcRestore();
-  renderer.clearDepth();
-  if (!bodyOn && !tpOn && !PREGAME && !VIC.on && !KC.on && $('title').style.display === 'none') renderer.render(vmScene, vmCam); // the gun in front of you is only for first person
-  ps1End();
   kcRecord(dt);
 }
 requestAnimationFrame(loop);

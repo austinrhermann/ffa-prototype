@@ -36,6 +36,12 @@ Settings > Stop motion draws the characters at a few poses a second (4 to 30, 12
 
 Only the drawing steps (`stopApply` and `stopRestore`, either side of `renderWorld`): the game, its collisions and what it sends to others run as ever. With stepped movement a running body is drawn up to a step behind where it really is, so your own shots are tested against the bodies as drawn (`stopAim`).
 
+### Frame rate of the whole game
+
+Settings > Frame rate of the whole game redraws everything, the camera too, only 4 to 60 times a second (off by default, 24 to start with, only you see it). While playing, `0` turns it on and off and `-` `=` change the speed. It works alongside stop motion.
+
+The game still runs at full speed underneath (`picDue`): only the drawing is skipped, and the last picture stays up. Muzzle flashes and tracers wait to age until they've been in a picture, so none are missed. The text and meters over the picture aren't slowed.
+
 ## Characters
 
 **Every character is now the same new body**, `models/Pirate_Base.glb` (`BASE_CHAR` in `index.html`), under the eight old names. It is a first look at James's new base character before it has animations: the game still poses it in code, as it did the old ones. `tools/build_base_character.py` builds it from `Base_Pirate_v1.blend` (James's CloudRig file, which is only read); run it again whenever the file changes:
