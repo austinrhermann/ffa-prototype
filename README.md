@@ -44,16 +44,21 @@ The game still runs at full speed underneath (`picDue`): only the drawing is ski
 
 ## Animations from Blender
 
-`clips.js` holds the animations made in James's CloudRig file, written by `tools/export_clips.py` (how to run it is at the top): Idle, Walk, Run, Crouch, Sneak, Jump, Fall and Land, at 12 poses a second. They replace the old posing in code (`playRig`, `poseUpper`).
+`clips.js` holds the animations made in James's CloudRig file, written by `tools/export_clips.py` (how to run it is at the top): Idle, Walk, Run, Crouch, Sneak (the three gaits also as sidesteps, Left and Right), Jump, Fall, Land and Land Hard, and for the hands Recoil, Reload, Grenade, Throw, Toss and three Holsters, at 12 poses a second. They replace the old posing in code (`playRig`, `poseUpper`).
 
 - **The whole body plays the clip and the aim goes on top.** The chest, head and free arm turn with the aim after the clip; the gun arm is carried by its shoulder but stays exactly on the aim. A gun held in both hands keeps both hands. In first person your own arms and chest don't play it, only your legs.
-- **Walk, Run and Sneak go by distance covered**, so planted feet don't slide. The exporter measures how far a loop travels from the foot on the ground. Backwards plays it in reverse; sideways turns the legs (up to 63 degrees, so a pure sidestep slides a little).
-- **Jump goes by how fast you're rising or falling**, so its eight poses fit a hop or a full jump. A long drop turns into Fall. Landing on the spot plays Land; landing on the move dips the body and starts the stride again.
+- **Walk, Run and Sneak go by distance covered**, so planted feet don't slide. The exporter measures how far a loop travels from the foot on the ground. Backwards plays it in reverse; going mostly sideways plays the sidestep, with the legs turned the rest of the way.
+- **Jump goes by how fast you're rising or falling**, so its eight poses fit a hop or a full jump. A long drop turns into Fall. Landing on the spot plays Land, or Land Hard after a long drop (faster than 12 m/s), slower and deeper the harder it was. Landing on the move mixes the stride with the sneak for a moment, longer after a long drop. It only looks slower: movement speed doesn't change.
+- **The weapon clips move the hands, the chest and the head only** (`actPose`, over whatever the body is doing). Recoil is the difference from its last pose, scaled per gun (`KICK`); Reload is stretched over the gun's reload time and the left hand finds that gun's own battery slot. Swap is Holster forwards with the old gun, then backwards with the new one (`HOLSTER` says which holster). A gun picked up with both hands full is put away by the left hand. Bots throw with the left hand.
+- **Aiming is worked out, not a clip**: the gun comes up until its own sights (`SIGHT`) are at his eye, and his head tips onto it. None of this plays in your own first-person arms.
+- What others are doing (aiming, reloading, a grenade in hand, throwing) is sent as `ax`, see `actFlags`.
 - Turning on the spot, the feet stay put until the body has turned about 37 degrees, then catch up.
 - With stop motion on, only the poses made in Blender are shown; with it off, the game smooths between them.
 - After a new export, raise the `?v=` on `clips.js` in `index.html`.
 
-**Worn gear sways by itself** (`SWAY` and `swayGear`): each thing hangs from a point on a spring, so steps, landings, stops and turns swing it. How far, how fast and how soon it settles are set per item in `SWAY`. Nothing has to be animated for it.
+**Bodies fall as rag dolls** (`DOLL`, `dollStart`, `dollStep`, `dollPose`): fourteen weights joined by rods, starting in the pose and at the speed they died with, pushed by what killed them (`pushFrom`), falling onto the level's own triangles. They settle in a second or two and are then left alone. Each machine works out its own, so they can land slightly differently.
+
+**Worn gear sways by itself** (`SWAY` and `swayGear`): each thing hangs from a point on a spring, so steps, landings, stops and turns swing it. How far, how fast and how soon it settles are set per item in `SWAY`; `SWAY_K` turns all of it up or down. Nothing has to be animated for it.
 
 ## Characters
 

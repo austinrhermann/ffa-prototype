@@ -242,7 +242,7 @@
         const d = e.alive ? ringDmg(gapOf(e)) : 0;
         if (d <= 0 || !seen(e)) continue;
         const kill = e.health - d * K() <= 0;
-        damage(e, d * K(), owner, 'frag', false);
+        BLAST_AT = o; damage(e, d * K(), owner, 'frag', false); BLAST_AT = null;
         if (owner === P && e !== P) hitFeedback(false, kill);
       }
       netFx({ t: 'bm', p: arr(pos), s: fxS });
@@ -652,6 +652,7 @@
     const key = live() ? keep.join() + '|' + g.b.join() : '';
     if (r.gearKey === key) return;
     r.gearKey = key;
+    if (key) { const got = r.gearKeep && r.gearHand === g.cur ? keep.find(id => !r.gearKeep.includes(id)) : null; r.gearKeep = keep; r.gearHand = g.cur; if (got && r.worn.some(o => o.name.slice(5) === got) && (e !== P || tpOn)) stowAct(r, got); } // (picked up with the hands full: put away)
     if (r.gear) { if (r.gear.parent) r.gear.parent.remove(r.gear); r.gear = null; }
     // What's modelled onto the body (Worn_<gun>, Worn_D1..4, Worn_F1..2, the backpack) is only shown or hidden; anything else carried is hung on below
     const worn = new Set(r.worn.map(o => o.name.slice(5))), count = { D: g.b[1] | 0, F: g.b[2] | 0 };
@@ -1010,6 +1011,7 @@
     handItem: () => (cur < HANDS ? heldU[cur] : null),
     handsUsed: () => held.filter(Boolean).length,
     paint: () => (slot().kind === 'spray' && P.alive ? slot().c : -1), // the colour of the spray can in your hands
+    cookOn: () => cooking >= 0, // a grenade in hand with the pin out
     lightOn: () => false, // (no flashlights since 2026-12-11)
     keyUp() { return false; },
     key(code) {
