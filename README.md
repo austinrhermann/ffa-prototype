@@ -42,6 +42,17 @@ Settings > Frame rate of the whole game redraws everything, the camera too, only
 
 The game still runs at full speed underneath (`picDue`): only the drawing is skipped, and the last picture stays up. Muzzle flashes and tracers wait to age until they've been in a picture, so none are missed. The text and meters over the picture aren't slowed.
 
+## Animations from Blender
+
+`clips.js` holds the animations made in James's CloudRig file, written by `tools/export_clips.py` (how to run it is at the top). So far there's one, `Walk`: the legs and hips play it and the aim stays on top (`walkRig`).
+
+- A clip goes by distance covered, not time, so planted feet don't slide. The exporter measures how far one loop travels from the foot on the ground.
+- Walking backwards plays it in reverse, and going sideways turns the legs that way (up to 63 degrees, so a pure sidestep still slides a little).
+- With stop motion on, only the poses made in Blender are shown; with it off, the game smooths between them.
+- Running and crouching still use the old posing in code.
+
+After a new export, raise the `?v=` on `clips.js` in `index.html`.
+
 ## Characters
 
 **Every character is now the same new body**, `models/Pirate_Base.glb` (`BASE_CHAR` in `index.html`), under the eight old names. It is a first look at James's new base character before it has animations: the game still poses it in code, as it did the old ones. `tools/build_base_character.py` builds it from `Base_Pirate_v1.blend` (James's CloudRig file, which is only read); run it again whenever the file changes:
