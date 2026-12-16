@@ -25,22 +25,13 @@ One level, the fort (`levelFortress` in `index.html`), with the start flow below
 
 Invited friends skip the title page and connect straight away, so they see the picks live. **Main menu** on the pause screen goes back to the title page; a host leaving ends the game for everyone who joined.
 
-## Stop motion
+## Stop motion and 24 frames a second
 
-Settings > Stop motion draws the characters at a few poses a second (4 to 30, 12 to start with), to find out how un-smooth the game should look. It's off by default, and each player sets their own; nobody else sees it.
+Characters are drawn at 12 poses a second (`ANIM` in `index.html`) and the whole game 24 times a second (`PIC_FPS`). While playing, `\` switches the 24 off (full frame rate) and back on; the characters stay at 12. The browser remembers it, and only you see it.
 
-- **Stepped pose**: each pose is held, but bodies still glide along smoothly.
-- **Stepped pose and movement**: bodies hold their place too, so the feet stay planted. The camera stays smooth.
-- **Your own hands in first person** can step or stay smooth. They're held against the camera, so the gun stays where you aim.
-- While playing, `\` changes the mode and `[` `]` the speed.
-
-Only the drawing steps (`stopApply` and `stopRestore`, either side of `renderWorld`): the game, its collisions and what it sends to others run as ever. With stepped movement a running body is drawn up to a step behind where it really is, so your own shots are tested against the bodies as drawn (`stopAim`).
-
-### Frame rate of the whole game
-
-Settings > Frame rate of the whole game redraws everything, the camera too, only 4 to 60 times a second (off by default, 24 to start with, only you see it). While playing, `0` turns it on and off and `-` `=` change the speed. It works alongside stop motion.
-
-The game still runs at full speed underneath (`picDue`): only the drawing is skipped, and the last picture stays up. Muzzle flashes and tracers wait to age until they've been in a picture, so none are missed. The text and meters over the picture aren't slowed.
+- Only the drawing of characters steps (`stopApply` and `stopRestore`, either side of `renderWorld`): the game, its collisions and what it sends to others run as ever. Your own first-person hands step too, held against the camera, so the gun stays where you aim.
+- Bodies still glide between poses. `ANIM.move` makes them hold their place too, so feet stay planted; a running body is then drawn up to a step behind where it really is, and your own shots are tested against the bodies as drawn (`stopAim`).
+- The game runs at full speed under the 24 (`picDue`): the last picture stays up in between. Muzzle flashes and tracers wait to age until they've been in a picture, so none are missed. The text and meters over the picture aren't slowed.
 
 ## Animations from Blender
 
@@ -53,7 +44,7 @@ The game still runs at full speed underneath (`picDue`): only the drawing is ski
 - **Aiming is worked out, not a clip**: the gun comes up until its own sights (`SIGHT`) are at his eye, and his head tips onto it. None of this plays in your own first-person arms.
 - What others are doing (aiming, reloading, a grenade in hand, throwing) is sent as `ax`, see `actFlags`.
 - Turning on the spot, the feet stay put until the body has turned about 37 degrees, then catch up.
-- With stop motion on, only the poses made in Blender are shown; with it off, the game smooths between them.
+- Only the poses made in Blender are shown, nothing in between (with `ANIM.step` off, the game smooths between them).
 - After a new export, raise the `?v=` on `clips.js` in `index.html`.
 
 **Bodies fall as rag dolls** (`DOLL`, `dollStart`, `dollStep`, `dollPose`): fourteen weights joined by rods, starting in the pose and at the speed they died with, pushed by what killed them (`pushFrom`), falling onto the level's own triangles. They settle in a second or two and are then left alone. Each machine works out its own, so they can land slightly differently.

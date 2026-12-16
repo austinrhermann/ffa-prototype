@@ -426,6 +426,7 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
       <dt>M</dt><dd>Mute or unmute your mic</dd>
       <dt>N</dt><dd>Turn your camera on or off</dd>
       <dt>Enter</dt><dd>Chat with everyone in the game</dd>
+      <dt>\</dt><dd>24 frames a second, or full frame rate</dd>
       <dt>Tab</dt><dd>Scoreboard (the host: weapon settings, with the scores)</dd>
       <dt>Esc</dt><dd>Pause and settings</dd>
     </dl>
@@ -449,17 +450,6 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
   <div class="setrow kb"><button type="button" class="tog" data-for="saimtog" data-off="Right click: hold to aim" data-on="Right click: click to aim, click again to stop"></button><input type="checkbox" id="saimtog" hidden></div>
   <div class="setrow" id="setgfx"><label for="sgfx">Graphics <output id="ogfx"></output></label><input type="range" id="sgfx" min="1" max="9" step="1" value="9"><small>Lower draws fewer, bigger pixels and simpler lamp shadows: smoother at night. Medium and under look like a PlayStation game</small></div>
   <div class="setrow"><button type="button" class="tog" data-for="sthird" data-off="View: first person" data-on="View: third person (camera behind your shoulder)"></button><input type="checkbox" id="sthird" hidden></div>
-  <div class="setrow" id="setpic"><span>Frame rate of the whole game</span>
-    <div class="seg" id="picmode"><button type="button" data-v="0">Full speed</button><button type="button" data-v="1">Reduced</button></div>
-    <small>Reduced redraws everything, the camera too, only this often. Below about 20, looking around feels slow to answer</small>
-    <div id="picmore" style="margin-top:12px"><label for="picfps" style="display:block">Pictures a second <output id="opicfps" style="float:right;font-weight:600"></output></label><input type="range" id="picfps" min="4" max="60" step="1" style="width:100%;accent-color:#f2c14e"></div>
-    <small class="kb">While playing: 0 turns it on and off, - and = change the speed. Only you see it</small></div>
-  <div class="setrow" id="setstop"><span>Stop motion (characters only)</span>
-    <div class="seg" id="stopmode"><button type="button" data-v="0">Off</button><button type="button" data-v="1">Stepped pose</button><button type="button" data-v="2">Stepped pose and movement</button></div>
-    <small id="stopwhat"></small>
-    <div id="stopmore" style="margin-top:12px"><label for="stopfps" style="display:block">Poses a second <output id="ostopfps" style="float:right;font-weight:600"></output></label><input type="range" id="stopfps" min="4" max="30" step="1" style="width:100%;accent-color:#f2c14e">
-    <button type="button" class="tog" data-for="stophands" data-off="Your own hands in first person: smooth" data-on="Your own hands in first person: stepped too" style="margin-top:8px"></button><input type="checkbox" id="stophands" hidden></div>
-    <small class="kb">While playing: \ changes the mode, [ and ] the speed. Only you see it</small></div>
   <div class="setrow hostonly"><button type="button" class="tog" data-for="sgod" data-off="God mode: off" data-on="God mode: on (you take no damage)"></button><input type="checkbox" id="sgod" hidden></div>
   <div class="setrow hostonly"><button type="button" class="tog" data-for="sprox" data-off="Proximity voice chat: off (everyone hears everyone)" data-on="Proximity voice chat: on (hear only players nearby)"></button><input type="checkbox" id="sprox" hidden></div>
   <div class="setrow hostonly" id="trpanel"></div>
@@ -4417,7 +4407,7 @@ function playRig(r, dt, speed, crouch, dir, air) {
     else if (st === 'Fall') ph = (a.t * 7) % N;
     else { ph = Math.min(N - 0.001, a.t * 12 * a.rate); next = false; if (a.t * 12 * a.rate >= N) a.landing = false; }
   }
-  const i = Math.floor(ph), A = C.poses[i], Z = C.poses[next ? (i + 1) % N : Math.min(N - 1, i + 1)], f = CTL.stop ? 0 : ph - i;
+  const i = Math.floor(ph), A = C.poses[i], Z = C.poses[next ? (i + 1) % N : Math.min(N - 1, i + 1)], f = ANIM.step ? 0 : ph - i;
   const T = BLEND[st] || BLEND_T, w = a.was && a.ft < T ? a.ft / T : 1; if (w === 1) a.was = null;
   const W = a.was;
   // A small drop only goes part of the way into the landing; landing on the move, the stride is mixed with the low one at the same step
@@ -4617,7 +4607,7 @@ function actPose(r) {
   const a = r.act, rec = r.rec !== null && r.rec !== undefined, aim = r.aimW || 0, mix = r.handT < 1 && r.hands;
   if (a) actProps(r);
   if (!a && !rec && !aim && !mix) { if (r.upper.length) { const h = r.hands || (r.hands = { R: newHand(), L: newHand() }); wristAt(r, 'R', h.R); wristAt(r, 'L', h.L); } return; }
-  const K = clipKit(r), A = actKit(r), stop = !!CTL.stop, R = wristAt(r, 'R', _hR), L = wristAt(r, 'L', _hL), tied = r.leftHold;
+  const K = clipKit(r), A = actKit(r), stop = ANIM.step, R = wristAt(r, 'R', _hR), L = wristAt(r, 'L', _hL), tied = r.leftHold;
   const elbow = (s, o) => o.set(0, armLen(r)[0], 0).applyQuaternion(rigBone(r, 'DEF-UpperArm_1' + s).quaternion).add(rigBone(r, 'DEF-UpperArm_1' + s).position); elbow('R', _eR); elbow('L', _eL);
   if (tied) { _rel.q.copy(R.q).invert(); _rel.p.copy(L.p).sub(R.p).applyQuaternion(_rel.q); _rel.q.multiply(L.q); }
   // Which pose of which clip, and which hands it moves
@@ -7648,36 +7638,12 @@ function setGfx(lv) {
 $('sgfx').value = GFX.lv; $('ogfx').textContent = GFX_NAMES[GFX.lv - 1];
 $('sgfx').oninput = e => setGfx(+e.target.value);
 $('sthird').checked = !!CTL.third; $('sthird').onchange = e => { CTL.third = e.target.checked; saveCtl(); }; // View: first or third person
-// Stop motion (STOP, by the kill cam): CTL.stop 0 off, 1 the pose steps, 2 the movement too; CTL.stopFps poses a second; CTL.stopHands your own first-person body as well
-const STOP_NAMES = ['off', 'stepped pose', 'stepped pose and movement'], STOP_WHAT = ['Characters move as smoothly as the game runs.', 'Characters hold each pose, but still glide along the ground.', 'Characters hold each pose and their place, so their feet stay planted. The camera stays smooth.'];
-function setStop(mode, fps, hands) {
-  CTL.stop = [0, 1, 2].includes(+mode) ? +mode : 0; CTL.stopFps = Math.max(4, Math.min(30, Math.round(+fps) || 12)); CTL.stopHands = hands !== false; saveCtl();
-  document.querySelectorAll('#stopmode button').forEach(b => b.classList.toggle('on', +b.dataset.v === CTL.stop));
-  $('stopwhat').textContent = STOP_WHAT[CTL.stop]; $('stopmore').style.display = CTL.stop ? '' : 'none';
-  $('stopfps').value = CTL.stopFps; $('ostopfps').textContent = CTL.stopFps; $('stophands').checked = CTL.stopHands;
-}
-setStop(CTL.stop, CTL.stopFps, CTL.stopHands);
-document.querySelectorAll('#stopmode button').forEach(b => b.onclick = () => setStop(b.dataset.v, CTL.stopFps, CTL.stopHands));
-$('stopfps').oninput = e => setStop(CTL.stop, e.target.value, CTL.stopHands);
-$('stophands').onchange = e => setStop(CTL.stop, CTL.stopFps, e.target.checked);
-// The whole game's frame rate (PIC, by STOP): CTL.pic on or off, CTL.picFps pictures a second
-function setPic(on, fps) {
-  CTL.pic = !!on; CTL.picFps = Math.max(4, Math.min(60, Math.round(+fps) || 24)); saveCtl();
-  document.querySelectorAll('#picmode button').forEach(b => b.classList.toggle('on', !!+b.dataset.v === CTL.pic));
-  $('picmore').style.display = CTL.pic ? '' : 'none'; $('picfps').value = CTL.picFps; $('opicfps').textContent = CTL.picFps;
-}
-setPic(CTL.pic, CTL.picFps);
-document.querySelectorAll('#picmode button').forEach(b => b.onclick = () => setPic(+b.dataset.v, CTL.picFps));
-$('picfps').oninput = e => setPic(CTL.pic, e.target.value);
-function stopKey(code) { // tuning either while you play
-  if (code === 'Digit0' || CTL.pic && (code === 'Minus' || code === 'Equal')) {
-    if (code === 'Digit0') setPic(!CTL.pic, CTL.picFps); else setPic(true, CTL.picFps + (code === 'Minus' ? -1 : 1));
-    note('Whole game: ' + (CTL.pic ? CTL.picFps + ' pictures a second' : 'full speed'), 2); return true;
-  }
-  if (code === 'Backslash') setStop((CTL.stop + 1) % 3, CTL.stopFps, CTL.stopHands);
-  else if (CTL.stop && (code === 'BracketLeft' || code === 'BracketRight')) setStop(CTL.stop, CTL.stopFps + (code === 'BracketLeft' ? -1 : 1), CTL.stopHands);
-  else return false;
-  note('Stop motion: ' + STOP_NAMES[CTL.stop] + (CTL.stop ? `, ${CTL.stopFps} poses a second` : ''), 2); return true;
+// The look: characters at 12 poses a second (ANIM) in a game drawn 24 times a second (PIC_FPS). \ while playing draws it at full speed instead, and back; that's remembered
+const ANIM = { step: true, fps: 12, hands: true, move: false }, PIC_FPS = 24; // hands: your own first-person body steps too; move: bodies hold their place between poses as well, instead of gliding
+for (const k of ['stop', 'stopFps', 'stopHands', 'pic', 'picFps']) delete CTL[k]; // (the old tuning settings, gone since 2026-12-16)
+function picKey(code) {
+  if (code !== 'Backslash') return false;
+  CTL.fullFps = !CTL.fullFps; saveCtl(); note(CTL.fullFps ? 'Full frame rate' : PIC_FPS + ' frames a second', 2); return true;
 }
 // Hints: a short prompt the moment it matters, shown once per browser and then never again (a few times, before 2026-12-07)
 const HINTS = (() => { try { return JSON.parse(localStorage.getItem('tse.hints') || '{}'); } catch (e) { return {}; } })(), hintSeen = new Set();
@@ -7699,7 +7665,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyP') { ART.toggle(); return; } // draw mode on and off
   if (VEH.key(e.code)) return; // getting in and out, and the controls you use at the wheel
   if (e.code === 'KeyV') { CTL.third = !CTL.third; $('sthird').checked = CTL.third; saveCtl(); syncMenu(); return; } // first or third person (in a vehicle, V is its own two views)
-  if (stopKey(e.code)) return;
+  if (picKey(e.code)) return;
   if (ART.key(e.code)) return; // draw mode: 1-6 colours, Q pen or spray
   if (RANGE.key(e.code)) return; // the range's weapon keys (X the knife; F a grenade, right-click while it's out for a mine)
   if (e.code === 'KeyN') toggleCam();
@@ -9815,19 +9781,19 @@ function swayGear(dt) {
   }
 }
 // ---------- The whole game's frame rate ----------
-// Settings > Frame rate (or 0 - = while playing): the picture is only drawn this often, and the last one stays up in between. The game runs on underneath at full
+// The picture is only drawn PIC_FPS times a second (\ while playing turns that off and on), and the last one stays up in between. The game runs on underneath at full
 // speed. The short effects wait to age until they've been in a picture, so no flash or tracer is missed.
 const PIC = { n: -1, w: 0, h: 0, fx: 0, flash: false };
 function picDue(now) {
-  if (!CTL.pic) return true;
-  const n = Math.floor(now * CTL.picFps / 1000), c = renderer.domElement;
+  if (CTL.fullFps) return true;
+  const n = Math.floor(now * PIC_FPS / 1000), c = renderer.domElement;
   const due = n !== PIC.n || c.width !== PIC.w || c.height !== PIC.h; // (a canvas that changed size is blank until it's drawn again)
   PIC.n = n; return due;
 }
 // ---------- Stop motion ----------
-// Characters drawn at a few poses a second (Settings, or \ [ ] while playing). The game itself runs smoothly as ever: aiming, hits, collisions and what's
+// Characters drawn at a few poses a second (ANIM). The game itself runs smoothly as ever: aiming, hits, collisions and what's
 // sent to others never see this. Just before a frame is drawn, every character is put back as it stood at the last step (its bones, the gun in its hands and what it
-// carries; in mode 2 its place too), and straight after it's all returned. Everyone steps together, as if photographed on the same frame.
+// carries; with ANIM.move its place too), and straight after it's all returned. Everyone steps together, as if photographed on the same frame.
 // Your own first-person body is held against the camera, not the world, so the gun stays where you aim between steps.
 const STOP = { n: -1, held: new Map(), saved: [], wraps: [], m: new THREE.Matrix4() };
 function stopShown(o) { for (; o; o = o.parent) { if (o === scene) return true; if (!o.visible) return false; } return false; }
@@ -9839,8 +9805,8 @@ function stopTake(r, hands) {
   STOP.held.set(r, h); return h;
 }
 function stopApply(now) {
-  if (!CTL.stop) { if (STOP.held.size) STOP.held.clear(); return; }
-  const n = Math.floor(now * CTL.stopFps / 1000), step = n !== STOP.n; STOP.n = n;
+  if (!ANIM.step) { if (STOP.held.size) STOP.held.clear(); return; }
+  const n = Math.floor(now * ANIM.fps / 1000), step = n !== STOP.n; STOP.n = n;
   camera.updateMatrixWorld();
   const falling = new Set(corpses.map(c => c.r)); if (KC.corpse) falling.add(KC.corpse.r);
   const rigs = new Set(KC_RIGS); for (const r of VIC.rigs) rigs.add(r); if (KC.corpse) rigs.add(KC.corpse.r);
@@ -9848,7 +9814,7 @@ function stopApply(now) {
   for (const r of rigs) {
     const hands = r === P.rig && bodyOn && !tpOn && !KC.on;
     // (a body that has settled is a still life already; one out of sight starts afresh when it's back)
-    if (r.wrap.matrixAutoUpdate === false || hands && !CTL.stopHands || !stopShown(r.wrap)) { STOP.held.delete(r); continue; }
+    if (r.wrap.matrixAutoUpdate === false || hands && !ANIM.hands || !stopShown(r.wrap)) { STOP.held.delete(r); continue; }
     let h = STOP.held.get(r);
     // A new step, or something a held pose can't show: another gun, another view, a part that moved to another hand
     if (!h || step || h.hands !== hands || h.gun !== r.gunVis || h.kc !== KC.on || h.tp !== tpOn || h.nodes.some(k => k[0].parent !== k[1])) h = stopTake(r, hands);
@@ -9857,7 +9823,7 @@ function stopApply(now) {
       o.position.copy(p); o.quaternion.copy(q); o.scale.copy(s); o.visible = v; if (m) o.matrix.copy(m);
     }
     const w = r.wrap; STOP.wraps.push([w, w.position.clone(), w.rotation.clone(), w.scale.clone()]);
-    if (hands || CTL.stop === 2 || falling.has(r)) { // (a fall is a pose, so it steps in both modes)
+    if (hands || ANIM.move || falling.has(r)) { // (a fall is a pose, so it always steps)
       STOP.m.copy(h.at); if (hands) STOP.m.premultiply(camera.matrixWorld);
       w.parent.updateWorldMatrix(true, false); STOP.m.premultiply(new THREE.Matrix4().copy(w.parent.matrixWorld).invert()).decompose(w.position, w.quaternion, w.scale);
     }
@@ -9867,7 +9833,7 @@ function stopApply(now) {
 // hit boxes stand where their body is drawn. Returns what puts them back. (Your shots only: bots and other players aim at the real place)
 function stopAim() {
   const moved = [];
-  if (CTL.stop === 2) for (const e of ents) {
+  if (ANIM.move) for (const e of ents) {
     const h = e !== P && e.hit && e.rig && STOP.held.get(e.rig); if (!h) continue;
     const a = h.at.elements, b = e.rig.wrap.matrixWorld.elements; // (both as of the last frame drawn, like the boxes)
     for (const o of e.hit) { moved.push([o.matrixWorld, o.matrixWorld.clone()]); for (const i of [12, 13, 14]) o.matrixWorld.elements[i] += a[i] - b[i]; }
@@ -9913,7 +9879,7 @@ function loop(now) {
   updateHoverTags(dt);
   updatePlayerRig(dt);
   renderPreview(dt);
-  { const wait = CTL.pic && !KC.on; updateFx(wait ? 0 : dt + PIC.fx); PIC.fx = wait ? PIC.fx + dt : 0; } updateHealFx(dt); // (the kill cam ages its own)
+  { const wait = !CTL.fullFps && !KC.on; updateFx(wait ? 0 : dt + PIC.fx); PIC.fx = wait ? PIC.fx + dt : 0; } updateHealFx(dt); // (the kill cam ages its own)
   updateGate(dt);
   updateTowerDoorVis(dt);
   updateLockDoor(dt);
