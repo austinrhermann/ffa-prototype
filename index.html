@@ -4807,7 +4807,7 @@ function respawn(e) {
   // Players look toward the middle of the map
   const look = Math.atan2(s.x, s.z);
   if (e.isRemote) {
-    e.yaw = e.yawV = look + Math.PI; e.target.copy(s); e.mesh.visible = true; e.spawnSeq++;
+    e.yaw = e.yawV = look + Math.PI; e.target.copy(s); e.line = null; e.mesh.visible = true; e.spawnSeq++; // (drawn at the spawn till their next position: updateRemotes)
     const inv = ['pistol'];
     e.inv = inv.slice(); e.ammoBy = {}; for (const id of inv) e.ammoBy[id] = { mag: WEAPONS[id].mag, res: ammoStart(id) };
     e.wpn = inv[0]; setRigWeapon(e.rig, e.wpn);
@@ -7502,10 +7502,17 @@ function updateHUD(dt) {
   const bd = $('board');
   setStyle('board', 'display', boardOpen ? 'block' : 'none');
   if (boardOpen) {
+    const net = NET.role === 'guest' || remotes.length > 0; // (a ping column only with other people in)
     const rows = [...ents].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
-      .map(e => `<tr class="${e.isPlayer ? 'me' : ''}"><td${e.team && teamsOn() ? ` style="color:${TEAMS[e.team].color}"` : ''}>${esc(e.name)}</td><td>${e.kills}</td><td>${e.deaths}</td></tr>`).join('');
-    bd.innerHTML = `<table><tr><th>Player</th><th>Kills</th><th>Deaths</th></tr>${rows}</table>`;
+      .map(e => `<tr class="${e.isPlayer ? 'me' : ''}"><td${e.team && teamsOn() ? ` style="color:${TEAMS[e.team].color}"` : ''}>${esc(e.name)}</td><td>${e.kills}</td><td>${e.deaths}</td>${net ? `<td>${pingText(e)}</td>` : ''}</tr>`).join('');
+    bd.innerHTML = `<table><tr><th>Player</th><th>Kills</th><th>Deaths</th>${net ? '<th>Ping</th>' : ''}</tr>${rows}</table>`;
   }
+}
+
+// A person's ping to the host on the scoreboard (the host's own: 'host'; bots: nothing)
+function pingText(e) {
+  const g = e.isPlayer ? (NET.role === 'guest' ? NET.ping : -1) : e.ping;
+  return g === -1 ? 'host' : Number.isFinite(g) && g > 0 ? Math.round(g) + ' ms' : '';
 }
 
 // ---------- Touch ----------
@@ -8440,10 +8447,51 @@ const params = new URLSearchParams(location.search);
 // Test switch: ?test (or &test) turns on changes still being tried out before they go to everyone:
 // shots pass through the Fortress's invisible valley fence, and bodies fade out after 15 s
 const TEST = params.has('test');
-const NET = { role: params.get('join') ? 'guest' : 'host', hostId: params.get('join'), peer: null, conn: null, myId: 'h', joined: false, sendT: 0, nextRid: 1, spawnSeq: 0 };
+const NET = { role: params.get('join') ? 'guest' : 'host', hostId: params.get('join'), peer: null, conn: null, fast: null, myId: 'h', joined: false, sendT: 0, snT: 0, nextRid: 1, spawnSeq: 0, ping: 0, psAt: -1e9, hostClock: null }; // (hostClock: a guest's, from startGuest)
 if (NET.role === 'guest') document.body.classList.add('guest');
 P.id = 'h';
 const remotes = [], replicas = new Map(), gNades = [];
+// ----- Other people's movement, quick and smooth (2026-12-17) -----
+// Positions go NET_HZ times a second on a second, unreliable channel (the 'fast' one): a lost one isn't sent again, since a newer one is
+// already on its way, so nothing waits behind it (on the reliable channel, one lost message holds up everything after it). Each is stamped
+// with the sender's clock (ms), and the others are drawn a moment in the past (lineDelay), between two positions actually received, rather
+// than chasing the newest one (until now: 20 a second on the reliable channel, and a lerp toward the latest, about 70 ms behind and uneven).
+// With no fast channel (an older copy of the game at the other end) the reliable messages bring them, stamped the same way.
+const NET_HZ = 30, SN_DT = 0.05; // positions a second; the full snapshot (health, scores, pickups, ...) every SN_DT s, as before
+const netClock = () => ({ off: null, jit: 0, at: 0 });
+// A message stamped ts (the sender's clock) arrived: off, our clock minus theirs plus the quickest trip lately; jit, how much slower than that they tend to be
+function clockSeen(c, ts) {
+  const now = performance.now(), o = now - ts;
+  if (c.off === null || o < c.off || now - c.at > 5000) c.off = o; // (after 5 s of nothing: start over)
+  else c.off += Math.min(o - c.off, (now - c.at) * 0.001); // (creeps up 1 ms a second, to follow the trips getting slower)
+  c.jit += (o - c.off - c.jit) * 0.1; c.at = now;
+}
+// How far in the past (ms) to draw what a sender sends: a message's gap, and room for the slow trips
+const lineDelay = c => Math.max(35, Math.min(200, 1000 / NET_HZ + c.jit * 2 + 5));
+// The sender's time to draw them at now (null till a stamped message has come)
+const lineNow = c => (c && c.off !== null ? performance.now() - c.off - lineDelay(c) : null);
+// e.line: the positions received, oldest first, each with its stamp
+function linePush(e, ts, x, y, z, yaw, pitch) {
+  const L = e.line || (e.line = []);
+  if (L.length && ts <= L[L.length - 1].ts) return; // (old news: the fast channel can bring them out of order)
+  L.push({ ts, p: new V3(x, y, z), y: yaw, pt: pitch });
+  while (L.length > 2 && L[1].ts < ts - 1000) L.shift();
+}
+// Put e where it was at the sender's time t: between the positions either side, or on past the newest at its speed (100 ms at most) when the
+// next is late. A jump of over 6 m (a spawn, a teleport) isn't slid across. False when there's nothing to go on
+function lineAt(e, t) {
+  const L = e.line; if (t === null || !L || !L.length) return false;
+  let b = 0; while (b < L.length && L[b].ts < t) b++;
+  if (b === 0) { const s = L[0]; e.pos.copy(s.p); e.yaw = s.y; e.pitch = s.pt; return true; }
+  const past = b === L.length, i = past ? L.length - 1 : b, a = L[i - 1], c = L[i];
+  if (!a) { e.pos.copy(c.p); e.yaw = c.y; e.pitch = c.pt; return true; }
+  const gap = c.ts - a.ts, jump = a.p.distanceToSquared(c.p) > 36;
+  if (gap <= 0 || jump) { e.pos.copy(c.p); e.yaw = c.y; e.pitch = c.pt; if (jump) e.vel.set(0, 0, 0); return true; }
+  const f = past ? 1 + (gap < 250 ? Math.min(t - c.ts, 100) / gap : 0) : (t - a.ts) / gap;
+  e.pos.lerpVectors(a.p, c.p, f); e.yaw = a.y + wrap(c.y - a.y) * Math.min(f, 1); e.pitch = a.pt + (c.pt - a.pt) * Math.min(f, 1);
+  e.vel.subVectors(c.p, a.p).multiplyScalar(1000 / gap);
+  return true;
+}
 const ICE = { config: { iceServers: [
   { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' },
   { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
@@ -8502,6 +8550,14 @@ function startHost() {
   });
   peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
   peer.on('connection', conn => {
+    if (conn.metadata && conn.metadata.fast) { // a guest's second, unreliable channel: their movement comes in on it, everyone's positions go out
+      const who = () => remotes.find(x => x.conn.peer === conn.peer);
+      conn.on('open', () => { const r = who(); if (r) r.fast = conn; });
+      conn.on('data', m => { const r = who(); if (!r || !m || m.t !== 'st') return; r.fast = conn; r.seen = performance.now(); guestState(r, m); });
+      const gone = () => { for (const r of remotes) if (r.fast === conn) r.fast = null; };
+      conn.on('close', gone); conn.on('error', gone);
+      return;
+    }
     conn.on('data', m => onGuestMsg(conn, m));
     conn.on('close', () => removeRemote(conn));
     conn.on('error', () => removeRemote(conn));
@@ -8519,7 +8575,7 @@ function onGuestMsg(conn, m) {
   let r = remotes.find(x => x.conn === conn);
   if (r) r.seen = performance.now();
   if (m.t === 'bye') { removeRemote(conn); try { conn.close(); } catch (e) {} return; }
-  if (m.t === 'ping') { const l = LOBBY.get(conn); if (l) l.seen = performance.now(); if (conn.open) conn.send({ t: 'pong' }); return; }
+  if (m.t === 'ping') { const l = LOBBY.get(conn); if (l) l.seen = performance.now(); if (conn.open) conn.send({ t: 'pong', c: m.c }); return; } // (c: their clock when they sent it, for their ping)
   if (m.t === 'lobby') { if (!r) onLobby(conn, m); return; }
   if (m.t === 'hello') {
     if (!MODELS.length) return;
@@ -8548,23 +8604,7 @@ function onGuestMsg(conn, m) {
   }
   if (!r) return;
   switch (m.t) {
-    case 'st':
-      r.lit = !!m.fl; // their flashlight
-      if (m.sh !== undefined) r.shots = Math.max(0, m.sh | 0); // the trigger pulls it counts itself (for its accuracy at the end)
-      if (m.s !== r.spawnSeq || !r.alive) break;
-      r.target.set(m.p[0], m.p[1], m.p[2]); r.vel.set(m.v[0], m.v[1], m.v[2]);
-      r.yaw = m.yaw + Math.PI; r.pitch = m.pitch; r.h = m.h === CROUCH_H ? CROUCH_H : STAND_H;
-      if (m.w !== r.wpn && WEAPONS[m.w]) { r.wpn = m.w; setRigWeapon(r.rig, m.w); }
-      r.art = Math.max(0, Math.min(3, m.ar | 0)); r.artC = Math.max(0, Math.min(5, m.ac | 0)); // draw mode: 1 the pen, 2 the spray can, and its colour
-      if (Array.isArray(m.bt)) r.gBats = m.bt.slice(0, 4).map(x => Math.max(0, Math.min(9, x | 0))); // their batteries, to show on their belt
-      if (m.inv) {
-        r.inv = Object.keys(m.inv).filter(k => WEAPONS[k]); r.ammoBy = {};
-        for (const k of r.inv) r.ammoBy[k] = { mag: +m.inv[k][0] || 0, res: +m.inv[k][1] || 0 };
-        if (r.ammoBy[r.wpn]) { r.ammo = r.ammoBy[r.wpn].mag; r.reserve = r.ammoBy[r.wpn].res; }
-      }
-      r.nades = m.n | 0;
-      VEH.remoteState(r, m.vs);
-      break;
+    case 'st': guestState(r, m); break;
     case 'hit': { const t = ents.find(e => e.id === m.id); if (t && (r.alive || t === r)) damage(t, Math.min(999, Math.max(0, +m.amt || 0)), r, ICON[m.w] ? m.w : 'gun', !!m.head); break; }
     case 'chat': { const x = String(m.x || '').replace(/\s+/g, ' ').trim().slice(0, 120); if (x) { chatLine(r.name, x, false); broadcast({ t: 'chat', n: r.name, x }, conn); } break; }
     case 'cam': r.camOn = !!m.on; break;
@@ -8583,10 +8623,32 @@ function onGuestMsg(conn, m) {
     default: VEH.onGuestMsg(r, m);
   }
 }
+// A guest's own state (NET_HZ a second, on either channel): where they are, their aim, what they carry
+function guestState(r, m) {
+  const ts = typeof m.ts === 'number' && Number.isFinite(m.ts) ? m.ts : null; // (an older copy of the game sends no stamp)
+  if (ts !== null) { if (ts <= (r.stTs || -Infinity)) return; r.stTs = ts; } // (old news: the fast channel can bring them out of order)
+  r.lit = !!m.fl; // their flashlight
+  if (Number.isFinite(m.pg)) r.ping = Math.max(0, Math.min(9999, m.pg | 0)); // their ping to us (the scoreboard)
+  if (m.sh !== undefined) r.shots = Math.max(0, m.sh | 0); // the trigger pulls it counts itself (for its accuracy at the end)
+  if (m.s !== r.spawnSeq || !r.alive) return;
+  r.target.set(m.p[0], m.p[1], m.p[2]); r.vel.set(m.v[0], m.v[1], m.v[2]);
+  r.yaw = m.yaw + Math.PI; r.pitch = m.pitch; r.h = m.h === CROUCH_H ? CROUCH_H : STAND_H;
+  if (ts !== null) { clockSeen(r.clock || (r.clock = netClock()), ts); linePush(r, ts, m.p[0], m.p[1], m.p[2], r.yaw, r.pitch); }
+  if (m.w !== r.wpn && WEAPONS[m.w]) { r.wpn = m.w; setRigWeapon(r.rig, m.w); }
+  r.art = Math.max(0, Math.min(3, m.ar | 0)); r.artC = Math.max(0, Math.min(5, m.ac | 0)); // draw mode: 1 the pen, 2 the spray can, and its colour
+  if (Array.isArray(m.bt)) r.gBats = m.bt.slice(0, 4).map(x => Math.max(0, Math.min(9, x | 0))); // their batteries, to show on their belt
+  if (m.inv) {
+    r.inv = Object.keys(m.inv).filter(k => WEAPONS[k]); r.ammoBy = {};
+    for (const k of r.inv) r.ammoBy[k] = { mag: +m.inv[k][0] || 0, res: +m.inv[k][1] || 0 };
+    if (r.ammoBy[r.wpn]) { r.ammo = r.ammoBy[r.wpn].mag; r.reserve = r.ammoBy[r.wpn].res; }
+  }
+  r.nades = m.n | 0;
+  VEH.remoteState(r, m.vs);
+}
 function removeRemote(conn) {
   if (LOBBY.delete(conn)) sendPicks();
   const i = remotes.findIndex(x => x.conn === conn); if (i < 0) return;
-  const r = remotes[i]; remotes.splice(i, 1);
+  const r = remotes[i]; remotes.splice(i, 1); if (r.fast) { try { r.fast.close(); } catch (e) {} r.fast = null; }
   scene.remove(r.mesh); const k = ents.indexOf(r); if (k >= 0) ents.splice(k, 1);
   note(`${r.name} left`, 2); updateRoster(); closeVoice(conn.peer); VEH.onLeave(r);
 }
@@ -8605,16 +8667,29 @@ function dropSilentRemotes() {
 function updateRemotes(dt) {
   for (const r of remotes) {
     if (!r.alive) { r.respawnT -= dt; if (r.respawnT <= 0) respawn(r); continue; }
-    r.pos.lerp(r.target, Math.min(1, dt * 14));
+    if (lineAt(r, lineNow(r.clock))) r.yawV = r.yaw; // (where they were a moment ago, as sent: no more smoothing on top)
+    else r.pos.lerp(r.target, Math.min(1, dt * 14));
     r.mesh.position.copy(r.pos); r.mesh.rotation.set(0, smoothYaw(r, dt), 0); // (upright: a vehicle seat tilts the body with the vehicle)
     r.onGround = Math.abs(r.vel.y) < 1;
     if (!VEH.rides(r.id)) animRig(r.rig, dt, Math.hypot(r.vel.x, r.vel.z), r.h < STAND_H, r.pitch); crouchHit(r); stepSound(r, dt); // (sitting in a vehicle: it poses them, VEH.after)
     updateNameTag(r);
   }
 }
+// Where everyone is, for the fast channel: [id, x, y, z, yaw, pitch, stamp]. A guest goes on as they sent it, not as drawn here (that's a
+// moment in the past already), stamped with when they sent it on this clock
+function posSnap() {
+  const now = +performance.now().toFixed(1), e = [];
+  for (const o of ents) {
+    if (!o.alive) continue;
+    const s = o.isRemote && o.line && o.line.length && o.clock && o.clock.off !== null ? o.line[o.line.length - 1] : null;
+    if (s) e.push([o.id, +s.p.x.toFixed(2), +s.p.y.toFixed(2), +s.p.z.toFixed(2), +s.y.toFixed(3), +s.pt.toFixed(2), +Math.min(now, s.ts + o.clock.off).toFixed(1)]);
+    else e.push([o.id, +o.pos.x.toFixed(2), +o.pos.y.toFixed(2), +o.pos.z.toFixed(2), +(o.isPlayer ? o.yaw + Math.PI : o.yaw).toFixed(3), +o.pitch.toFixed(2), now]);
+  }
+  return { t: 'ps', ts: now, e };
+}
 function snapshot() {
   return {
-    t: 'sn', lim: KILL_LIMIT, over: matchOver, pv: PROX_VOICE,
+    t: 'sn', ts: +performance.now().toFixed(1), lim: KILL_LIMIT, over: matchOver, pv: PROX_VOICE,
     gh: LV && LV.gate ? Math.ceil(GATE.hp) : null, gl: LV && LV.gate ? Math.ceil(gateLock) : null,
     gt: LV && LV.gate ? (gateOpen() ? 1 : 0) : null, // the fort's gate
     e: ents.map(e => ({
@@ -8622,6 +8697,7 @@ function snapshot() {
       p: arr(e.pos), y: +(e.isPlayer ? e.yaw + Math.PI : e.yaw).toFixed(3), pt: +e.pitch.toFixed(2), c: e.h < STAND_H ? 1 : 0, a: e.alive, w: e.isPlayer ? curW : e.wpn,
       hp: Math.ceil(e.health), k: e.kills, d: e.deaths, tm: e.team || null,
       cm: e.isPlayer ? (CAM.stream ? 1 : 0) : (e.camOn ? 1 : 0),
+      pg: e.isPlayer ? -1 : e.isRemote ? (e.ping === undefined ? null : e.ping) : null, // ping to the host (-1: the host)
       ar: e.isPlayer ? ART.state() : e.art | 0, ac: e.isPlayer ? ART.colour() : e.artC | 0, // drawing: the pen (1) or the spray can (2), and its colour
       fl: (e.isPlayer ? RANGE.lightOn() : e.isRemote ? e.lit : e.alive && (nightOn() || darkNear(e.pos, 0.5))) ? 1 : 0, // flashlights (the bots' are on at dusk and night, and in a dark place)
       iv: (e.isPlayer ? P.inv : e.inv) || [], bt: e.isPlayer ? RANGE.bats() : e.isRemote ? e.gBats || [0, 0, 0, 0] : [0, 0, e.nades | 0, 0], // what they carry, to show on them
@@ -8641,7 +8717,7 @@ function snapshot() {
 // ----- Guest -----
 function startGuest() {
   // Detach first: close/error callbacks from a previous attempt must not overwrite this attempt's state.
-  const old = NET.peer; NET.peer = null; NET.conn = null; NET.joined = false;
+  const old = NET.peer; NET.peer = null; NET.conn = null; NET.fast = null; NET.joined = false; NET.ping = 0; NET.psAt = -1e9; NET.hostClock = netClock();
   clearInterval(NET.beat); clearTimeout(NET.connectTimer);
   if (old) old.destroy();
   for (const id of Object.keys(VOICE.calls)) closeVoice(id);
@@ -8664,8 +8740,8 @@ function startGuest() {
       NET.beat = setInterval(() => {
         if (NET.peer !== peer) return;
         if (performance.now() - NET.hostSeen > 30000) { fail('The host stopped responding. Keep their game open, then retry.'); return; }
-        if (conn.open) conn.send({ t: 'ping' });
-      }, 2000); // a timer, not the frame loop; pong also detects silent mobile connection loss
+        if (conn.open) conn.send({ t: 'ping', c: +performance.now().toFixed(1) });
+      }, 1000); // a timer, not the frame loop; pong also detects silent mobile connection loss, and gives our ping
       syncGo();
     });
     conn.on('data', m => { if (NET.peer === peer) { NET.hostSeen = performance.now(); onHostMsg(m); } });
@@ -8680,8 +8756,27 @@ function startGuest() {
     fail(e.type === 'peer-unavailable' ? 'Host not found. Ask them for a fresh invite link.' : 'Connection problem (' + e.type + '). Retry, or try another network.');
   });
 }
+// The fast channel to the host (once we're in): positions both ways, NET_HZ a second, never waiting on a lost one
+function openFast() {
+  const peer = NET.peer; if (!peer || NET.fast) return;
+  const f = peer.connect(NET.hostId, { reliable: false, serialization: 'json', metadata: { fast: 1 } }); NET.fast = f;
+  f.on('data', m => { if (NET.peer === peer && NET.fast === f && m && m.t === 'ps') { NET.hostSeen = performance.now(); onPositions(m); } });
+  const gone = () => { if (NET.fast !== f) return; NET.fast = null; setTimeout(() => { if (NET.peer === peer && NET.joined) openFast(); }, 3000); }; // (try again: meanwhile the reliable channel carries them)
+  f.on('close', gone); f.on('error', gone);
+}
+// Positions are coming on the fast channel (an older host never sends them): the snapshot's then only for the rest
+const fastLive = () => performance.now() - NET.psAt < 1000;
+function onPositions(m) {
+  if (!Array.isArray(m.e) || !Number.isFinite(m.ts)) return;
+  NET.psAt = performance.now(); clockSeen(NET.hostClock, m.ts);
+  for (const d of m.e) {
+    if (!Array.isArray(d) || d.length < 7 || d[0] === NET.myId) continue;
+    const r = replicas.get(d[0]); if (!r || !r.alive || !d.slice(1, 7).every(Number.isFinite)) continue;
+    linePush(r, d[6], d[1], d[2], d[3], d[4], d[5]); r.target.set(d[1], d[2], d[3]);
+  }
+}
 function guestConnectionFailed(message) {
-  const peer = NET.peer; NET.peer = null; NET.conn = null; NET.joined = false; NET.go = false;
+  const peer = NET.peer; NET.peer = null; NET.conn = null; NET.fast = null; NET.joined = false; NET.go = false;
   clearInterval(NET.beat); clearTimeout(NET.connectTimer);
   if (peer) peer.destroy();
   P.alive = false;
@@ -8698,7 +8793,7 @@ function onHostMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
     case 'welcome':
-      NET.myId = m.id; P.id = m.id; NET.joined = true; if (typeof m.tg === 'boolean') GAME_TEAMS = m.tg; KILL_LIMIT = m.lim; matchOver = !!m.over;
+      NET.myId = m.id; P.id = m.id; NET.joined = true; openFast(); if (typeof m.tg === 'boolean') GAME_TEAMS = m.tg; KILL_LIMIT = m.lim; matchOver = !!m.over;
       if (m.ws) RANGE.fx({ t: 'wset', s: m.ws }); // the host's weapon settings
       if (m.look) useLook(m.look); // and sky
       NET.wantLevel = m.level; NET.holeQ = []; ART.hold(); // the holes and paint that come after the welcome ('hl', 'pl') wait here until the level is in
@@ -8714,6 +8809,7 @@ function onHostMsg(m) {
     case 'pl': ART.joinLog(m); break; // the paint so far, after the welcome
     case 'hl': if (Array.isArray(m.h)) m.h.slice(0, HOLE_CHUNK).forEach(h => { if (NET.holeQ) NET.holeQ.push(h); else addSentHole(h); }); break; // the holes so far, after the welcome
     case 'sn': applySnapshot(m); break;
+    case 'pong': if (Number.isFinite(m.c)) { const rtt = performance.now() - m.c; if (rtt >= 0 && rtt < 30000) NET.ping = NET.ping ? NET.ping * 0.7 + rtt * 0.3 : rtt; P.ping = Math.round(NET.ping); } break;
     case 'spawn': NET.spawnSeq = m.n; guestSpawn(v3(m.p), m.y); break;
     case 'died':
       P.alive = false; P.health = 0; sDeath();
@@ -8745,7 +8841,8 @@ function applySnapshot(s) {
   if (s.gt !== null && s.gt !== undefined) setGate(!!s.gt);
   if (s.gh !== null && s.gh !== undefined) GATE.hp = +s.gh;
   if (s.gl !== null && s.gl !== undefined) gateLock = +s.gl || 0;
-  const seen = new Set();
+  const seen = new Set(), ts = Number.isFinite(s.ts) ? s.ts : null, fast = fastLive();
+  if (ts !== null && !fast) clockSeen(NET.hostClock, ts);
   for (const d of s.e) {
     if (d.i === NET.myId) { if (d.tm) P.team = d.tm; P.health = d.hp; P.kills = d.k; P.deaths = d.d; if (!d.a) P.alive = false; continue; }
     seen.add(d.i);
@@ -8758,10 +8855,14 @@ function applySnapshot(s) {
       r.pos.copy(r.target); r.mesh = makeBotMesh(r, mi); scene.add(r.mesh);
       replicas.set(d.i, r); ents.push(r);
     }
-    r.prev.copy(r.target); r.target.set(d.p[0], d.p[1], d.p[2]);
-    r.vel.copy(r.target).sub(r.prev).multiplyScalar(20);
-    if (r.vel.length() > 25) r.vel.set(0, 0, 0);
-    if (d.a && !r.alive) { r.pos.copy(r.target); r.yawV = d.y; }
+    if (d.a && !r.alive) { r.line = null; r.target.set(d.p[0], d.p[1], d.p[2]); r.pos.copy(r.target); r.yawV = d.y; } // (back from the dead: no sliding from where they fell)
+    if (ts !== null && !fast) linePush(r, ts, d.p[0], d.p[1], d.p[2], d.y, +d.pt || 0); // (on the fast channel, positions come there)
+    if (ts === null) { // an older host: as before
+      r.prev.copy(r.target); r.target.set(d.p[0], d.p[1], d.p[2]);
+      r.vel.copy(r.target).sub(r.prev).multiplyScalar(20);
+      if (r.vel.length() > 25) r.vel.set(0, 0, 0);
+    }
+    r.ping = d.pg === -1 ? -1 : Number.isFinite(d.pg) ? d.pg : undefined;
     Object.assign(r, { name: d.n, yaw: d.y, pitch: +d.pt || 0, h: d.c ? CROUCH_H : STAND_H, kills: d.k, deaths: d.d, health: d.hp, alive: d.a, team: d.tm || undefined, camOn: !!d.cm, art: Math.max(0, Math.min(3, d.ar | 0)), artC: Math.max(0, Math.min(5, d.ac | 0)) });
     r.mesh.visible = d.a;
     if (d.w && d.w !== r.wpn && WEAPONS[d.w]) { r.wpn = d.w; setRigWeapon(r.rig, d.w); }
@@ -8789,7 +8890,8 @@ function applySnapshot(s) {
 function updateReplicas(dt, now) {
   for (const r of replicas.values()) {
     if (!r.alive) continue;
-    r.pos.lerp(r.target, Math.min(1, dt * 14));
+    if (lineAt(r, lineNow(NET.hostClock))) r.yawV = r.yaw; // (where they were a moment ago, as sent: no more smoothing on top)
+    else r.pos.lerp(r.target, Math.min(1, dt * 14));
     r.mesh.position.copy(r.pos); r.mesh.rotation.set(0, smoothYaw(r, dt), 0); // (upright: a vehicle seat tilts the body with the vehicle)
     r.onGround = Math.abs(r.vel.y) < 1;
     if (!VEH.rides(r.id)) animRig(r.rig, dt, Math.hypot(r.vel.x, r.vel.z), r.h < STAND_H, r.pitch); crouchHit(r); stepSound(r, dt); // (sitting in a vehicle: it poses them, VEH.after)
@@ -8806,12 +8908,17 @@ function showGuestResults(m) {
   if (document.pointerLockElement) document.exitPointerLock(); else setPlaying(false);
 }
 function netTick(dt) {
-  NET.sendT -= dt; if (NET.sendT > 0) return; NET.sendT = 0.05;
-  if (NET.role === 'host') { if (remotes.length) broadcast(snapshot()); }
-  else if (NET.conn && NET.conn.open && NET.joined) {
+  if ((NET.sendT -= dt) > 0) return; NET.sendT = Math.max(0, NET.sendT + 1 / NET_HZ); // (NET_HZ a second, on average, at any frame rate)
+  const sn = (NET.snT -= 1 / NET_HZ) <= 0; if (sn) NET.snT += SN_DT;
+  if (NET.role === 'host') {
+    if (sn && remotes.length) broadcast(snapshot());
+    const fast = remotes.filter(r => r.fast && r.fast.open);
+    if (fast.length) { const m = posSnap(); for (const r of fast) r.fast.send(m); }
+  } else if (NET.conn && NET.conn.open && NET.joined) {
     syncAmmo();
-    NET.conn.send({
-      t: 'st', s: NET.spawnSeq, fl: RANGE.lightOn() ? 1 : 0, sh: P.shots | 0, p: arr(P.pos), v: arr(P.vel), yaw: +P.yaw.toFixed(3), pitch: +P.pitch.toFixed(3), h: P.h, w: curW, n: P.nades, bt: RANGE.bats(), ar: ART.state(), ac: ART.colour(),
+    const ch = NET.fast && NET.fast.open && fastLive() ? NET.fast : NET.conn; // (the fast channel once the host's positions come on it: the host understands it)
+    ch.send({
+      t: 'st', ts: +performance.now().toFixed(1), pg: Math.round(NET.ping), s: NET.spawnSeq, fl: RANGE.lightOn() ? 1 : 0, sh: P.shots | 0, p: arr(P.pos), v: arr(P.vel), yaw: +P.yaw.toFixed(3), pitch: +P.pitch.toFixed(3), h: P.h, w: curW, n: P.nades, bt: RANGE.bats(), ar: ART.state(), ac: ART.colour(),
       inv: Object.fromEntries((P.inv || []).map(id => [id, [P.ammoBy[id].mag, P.ammoBy[id].res]])), vs: VEH.myState(),
     });
   }
