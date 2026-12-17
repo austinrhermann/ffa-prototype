@@ -419,7 +419,7 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
       <dt>R</dt><dd>Reload: a fresh battery (it also reloads by itself when the clip runs dry)</dd>
       <dt>1–3, wheel</dt><dd>Pick one of your three weapons</dd>
       <dt>X</dt><dd>Knife: a quick stab without putting your gun away</dd>
-      <dt>F</dt><dd>Grenade: hold to cook, let go to throw. Right click while it's out turns it into a mine, stuck to the floor, wall or ceiling you're looking at when you let go (each takes an F battery). Shoot a mine to set it off</dd>
+      <dt>F</dt><dd>Grenade: hold to cook, let go to throw (each takes an F battery)</dd>
       <dt>V</dt><dd>First or third person</dd>
       <dt>Q</dt><dd>Drop what's in your hands (you carry three, plus the knife)</dd>
       <dt>E</dt><dd>Use whatever is in front of you (the computer, a door)</dd>
@@ -1148,7 +1148,7 @@ let SNOW = null, curLevel = null;
 // Mesh levels (Fortress) collide against the level's triangles (TG) and walk a terrain nav grid (EDGE = open directions per cell)
 let TG = null, MODE = 'ffa', KILL_Y = -8, SEA_DEATH = -1.2, LV = null;
 // The new weapon system (range.js fills it in); declared up here because level setup asks it questions from the start
-const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, mine() {}, mineShot() {}, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group(), hpFrac: h => Math.max(0, Math.min(1, h / maxHp(P))), hpRect: () => ({ x: 92, y: 92, s: 92, top: false }) };
+const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group(), hpFrac: h => Math.max(0, Math.min(1, h / maxHp(P))), hpRect: () => ({ x: 92, y: 92, s: 92, top: false }) };
 // Draw mode, the pen and the spray can (art.js fills it in)
 const LAMPS = { after() {} }; // the headlights and flashlights (headlights.js fills it in)
 // Everyone's flashlight (L), as a lamp for headlights.js: from just by your eyes along your aim. Yours follows the camera; others' their head
@@ -1251,7 +1251,7 @@ function levelFortress() {
     // Midas in B. The fort is in the middle for whoever gets there first (the road behind the hill, where Midas used to start, is a free-for-all spawn now)
     teamSpawns: { pirates: [23, 24, 25, 26, 27, 28, 29, 30], midas: [31, 32, 33, 34, 35, 36, 37, 38] },
     // Battery packs and weapons where Austin drew them (the pickup sheet, docs/map-renders/fortress_pickup_map_2026-11-25.png, 2026-11-26): ammo [x, y, z, F],
-    // F 1 for an F pack (grenades, mines, the F tube's rockets), 'R' for Master Rifle rounds, else a D pack
+    // F 1 for an F pack (grenades, the F tube's rockets), 'R' for Master Rifle rounds, else a D pack
     ammo: [
       [0.0, 34, 2.0], [1.1, 34, 2.0, 1],                                    // the courtyard, by the Battery Gun
       [-10.4, 28.3, -3.6, 1],                                               // the cellar, by the Izu
@@ -7248,7 +7248,7 @@ addEventListener('keydown', e => {
   if (VEH.key(e.code)) return; // getting in and out, and the controls you use at the wheel
   if (e.code === 'KeyV') { CTL.third = !CTL.third; $('sthird').checked = CTL.third; saveCtl(); syncMenu(); return; } // first or third person (in a vehicle, V is its own two views)
   if (ART.key(e.code)) return; // draw mode: 1-6 colours, Q pen or spray
-  if (RANGE.key(e.code)) return; // the range's weapon keys (X the knife; F a grenade, right-click while it's out for a mine)
+  if (RANGE.key(e.code)) return; // the range's weapon keys (X the knife; F a grenade)
   if (e.code === 'KeyN') toggleCam();
   if (e.code === 'KeyF' || e.code === 'KeyG') playerNade();
   if (e.code === 'KeyQ') nextWeapon(1);
@@ -8482,7 +8482,7 @@ function applyFx(m) {
     } break;
     case 'co': if (m.id !== NET.myId && MODELS[m.m]) ART.toCorpse(m.id, spawnCorpseAt(m.m, v3(m.p), m.y)); break;
     case 'rk': if (NET.role === 'guest' && Array.isArray(m.o) && Array.isArray(m.d)) launchRocket(ents.find(o => o.id === m.i) || {}, v3(m.o), v3(m.d), WEAPONS.bazooka, true); break;
-    default: if (NET.role === 'guest') RANGE.fx(m); // the host's mines (?dev)
+    default: if (NET.role === 'guest') RANGE.fx(m); // the host's weapon settings
   }
 }
 function updateRoster() {
@@ -8569,8 +8569,6 @@ function onGuestMsg(conn, m) {
     case 'chat': { const x = String(m.x || '').replace(/\s+/g, ' ').trim().slice(0, 120); if (x) { chatLine(r.name, x, false); broadcast({ t: 'chat', n: r.name, x }, conn); } break; }
     case 'cam': r.camOn = !!m.on; break;
     case 'drop': if (WEAPONS[m.id] && Array.isArray(m.p) && m.p.length === 3 && m.p.every(Number.isFinite) && v3(m.p).distanceTo(r.pos) < 12) addPickup(m.id, v3(m.p), { dropped: true, ammo: Math.max(0, Math.min(WEAPONS[m.id].mag * 3, +m.a || 0)), life: RANGE.dropLife() }); break; // a guest threw down a weapon
-    case 'mine': if (r.alive && Array.isArray(m.p) && m.p.length === 3 && m.p.every(Number.isFinite)) RANGE.mine(v3(m.p), r, m.n); break; // a guest set a mine, on the surface m.n faces out of
-    case 'mshot': if (r.alive && Number.isInteger(m.i)) RANGE.mineShot(m.i, r); break; // a guest shot a mine: it goes off
     case 'rkt': { const o = v3(m.o), now = performance.now(); if (o.distanceTo(r.pos) < 6 && now - (r._rkt || 0) > 2500) { r._rkt = now; launchRocket(r, o, v3(m.d), WEAPONS.bazooka); } break; }
     case 'nade': throwNade(r, v3(m.o), v3(m.v), Math.max(0.01, Math.min(m.im ? 15 : NADE_FUSE, +m.f || NADE_FUSE)), !!m.im); break;
     case 'fx': if (m.m && m.m.t !== 'co' && m.m.t !== 'wa' && m.m.t !== 'fd' && m.m.t !== 'cs' && m.m.t !== 'look' && m.m.t !== 'wset') { applyFx(m.m); broadcast(m.m, conn); } break;
