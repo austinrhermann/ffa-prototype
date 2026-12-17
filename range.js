@@ -72,7 +72,9 @@
   // Settings from before each gun had its own crouch (one move.crouch for all): that number goes to every gun that has none
   function upCrouch(o) { const c = o && o.move && o.move.crouch; if (typeof c === 'number' && o.guns) for (const g of Object.values(o.guns)) if (g && g.crouch === undefined) g.crouch = c; }
   const merge = (base, over) => { for (const k in base) if (over && over[k] !== undefined) { if (typeof base[k] === 'object') merge(base[k], over[k]); else if (typeof over[k] === typeof base[k]) base[k] = over[k]; } return base; };
-  const SAVE = 'tse.range.v5', SAVE_X = 'tse.range.cross';
+  // Saved under new names on 2026-12-17, so everyone's saved numbers (and crosshair) gave way to that day's defaults, once; the old ones are cleared
+  const SAVE = 'tse.range.v6', SAVE_X = 'tse.range.cross.v2';
+  try { localStorage.removeItem('tse.range.v5'); localStorage.removeItem('tse.range.cross'); } catch (e) {}
   const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
