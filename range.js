@@ -48,8 +48,8 @@
   // (These numbers from 2026-12-16.)
   const DEFAULTS = {
     guns: {
-      pistol:  { body: 4,  head: 5,  spread: 6,  grow: 4.5, rate: 5.5, clip: 10, count: 1,  reload: 1,   aim: 0.85, moving: 5,    aimMove: 0.95, crouch: 0.5, auto: false, fall: 10, fallMin: 0.25 },
-      carbine: { body: 8,  head: 9,  spread: 23, grow: 19,  rate: 4,   clip: 18, count: 1,  reload: 2,   aim: 0.1,  moving: 3.45, aimMove: 0.9,  crouch: 0.5, auto: false, fall: 95, fallMin: 0.15 },
+      pistol:  { body: 4,  head: 5,  spread: 6,  grow: 4.5, rate: 3.5, clip: 10, count: 1,  reload: 1,   aim: 0.85, moving: 5,    aimMove: 0.95, crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
+      carbine: { body: 8,  head: 9,  spread: 23, grow: 19,  rate: 5,   clip: 18, count: 1,  reload: 2,   aim: 0.1,  moving: 3.45, aimMove: 0.9,  crouch: 0.5, auto: false, fall: 95, fallMin: 0.15 },
       izu:     { body: 6,  head: 5,  spread: 6,  grow: 20,  rate: 12,  clip: 20, count: 1,  reload: 2,   aim: 1,    moving: 5,    aimMove: 1,    crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
       battery: { body: 5,  head: 4,  spread: 30, grow: 20,  rate: 3,   clip: 1,  count: 20, reload: 1.7, aim: 1,    moving: 0.25, aimMove: 1,    crouch: 1,   auto: false, fall: 20, fallMin: 0.15 },
       rifle:   { body: 12, head: 18, spread: 2,  grow: 0,   rate: 1,   clip: 5,  count: 1,  reload: 3,   aim: 0.1,  moving: 4.05, aimMove: 1,    crouch: 0.5, auto: false, fall: 0,  fallMin: 0.25 },
