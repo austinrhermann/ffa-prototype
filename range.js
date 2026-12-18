@@ -213,13 +213,13 @@
     if (DOORS && DOORS.hit && gateSiegeOn()) targets.push(DOORS.hit);
     const bdh = lockedDoorHit(); if (bdh) targets.push(bdh);
     const aimDone = stopAim(); // (stop motion: you hit people where you see them)
-    let gateDmg = 0, bdoorDmg = 0; const vehHit = new Map();
+    let gateDmg = 0, bdoorDmg = 0; const vehHit = new Map(), trEnds = [];
     for (let i = 0; i < g.count; i++) {
       const r = half * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
       const [o, dir] = shotLine(new V3(Math.cos(th) * r, Math.sin(th) * r, -1).normalize().applyQuaternion(q), targets);
       ray.set(o, dir); ray.far = 250;
       const hit = castShot(ray, targets);
-      if (i < 20) tracer(start, hit ? hit.point : o.clone().addScaledVector(dir, 250), w.tracer, w.trW, w.trLife, true);
+      if (i < 20) trEnds.push(hit ? hit.point.clone() : o.clone().addScaledVector(dir, 250));
       if (!hit) continue;
       const ud = hit.object.userData;
       const fk = fallK(g, hit.distance);
@@ -230,6 +230,7 @@
       else if (hit.veh) { vehHit.set(hit.veh, (vehHit.get(hit.veh) || 0) + g.body * fk); impact(hit.point, hit.object); } // a vehicle's body: its health (vehicles.js)
       else { const h = holeFromHit(hit, dir); if (h) holes.push(h); else impact(hit.point, hit.object); }
     }
+    if (trEnds.length) tracers(start, trEnds, w.tracer, w.trW, w.trLife, true); // (all of a shot's tracers in one message, 2026-12-18)
     aimDone(); addHoles(holes);
     if (gateDmg) shootGateAmt(gateDmg); if (bdoorDmg) shootBunker(bdoorDmg);
     for (const [v, d] of vehHit) VEH.damage(v, d * K(), P);
