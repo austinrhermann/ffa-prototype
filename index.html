@@ -4845,14 +4845,28 @@ function tpTightness() {
 const TP_FADE = true, TP_FADE_FAR = 1.3, TP_FADE_NEAR = 0.35, TP_FADE_MIN = 0.12;
 let tpFadeK = 1;
 // Your own body (and what's on it and in its hands) at opacity k: its materials are made its own the first time, so nobody else's fade with it
+// Drawn as one see-through layer (2026-12-18): each of your meshes gets a twin that only fills in the depth, drawn just before it, so only the
+// nearest surface of the body shows through (no arm through the chest, no face through the head), and whatever's behind the body still shows
+const _twinMat = { skin: null, plain: null };
+function twinMat(skinned) {
+  const k = skinned ? 'skin' : 'plain';
+  return _twinMat[k] || (_twinMat[k] = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, skinning: skinned }));
+}
 function tpFade(k) {
   const r = P.rig; if (!r || !r.wrap) return;
   if (k >= 0.999 && r._fadeK === 1) return; r._fadeK = k >= 0.999 ? 1 : k;
-  r.wrap.traverse(o => {
-    if (!o.isMesh || !o.material) return;
-    if (!o.userData.fadeOwn) { o.material = Array.isArray(o.material) ? o.material.map(m => { const c = m.clone(); c.userData.op0 = m.opacity; c.userData.tr0 = m.transparent; c.userData.sd0 = m.side; return c; }) : (() => { const c = o.material.clone(); c.userData.op0 = o.material.opacity; c.userData.tr0 = o.material.transparent; c.userData.sd0 = o.material.side; return c; })(); o.userData.fadeOwn = true; }
-    for (const m of [].concat(o.material)) { const on = k < 0.999; m.transparent = on || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * (on ? k : 1); const sd = on ? THREE.FrontSide : m.userData.sd0; if (m.side !== sd) { m.side = sd; m.needsUpdate = true; } m.depthWrite = true; } // (faded, only the sides facing the camera: no face showing through the back of the head)
-  });
+  const on = k < 0.999, list = []; r.wrap.traverse(o => { if (o.isMesh && o.material && !o.userData.isTwin) list.push(o); });
+  for (const o of list) {
+    if (!o.userData.fadeOwn) { o.material = Array.isArray(o.material) ? o.material.map(m => { const c = m.clone(); c.userData.op0 = m.opacity; c.userData.tr0 = m.transparent; return c; }) : (() => { const c = o.material.clone(); c.userData.op0 = o.material.opacity; c.userData.tr0 = o.material.transparent; return c; })(); o.userData.fadeOwn = true; }
+    if (on && !o.userData.twin) {
+      const t = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, twinMat(true)) : new THREE.Mesh(o.geometry, twinMat(false));
+      if (o.isSkinnedMesh) { t.bindMode = o.bindMode; t.bind(o.skeleton, o.bindMatrix); }
+      t.userData.isTwin = true; t.castShadow = t.receiveShadow = false; t.frustumCulled = false; t.renderOrder = 1; o.add(t); o.userData.twin = t;
+    }
+    if (o.userData.twin) o.userData.twin.visible = on;
+    o.renderOrder = on ? 2 : 0;
+    for (const m of [].concat(o.material)) { m.transparent = on || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * (on ? k : 1); m.depthWrite = !on; }
+  }
 }
 const TP_CRAM_IN = 0.7, TP_CRAM_OUT = 1.15, TP_CRAM_HOLD = 0.35, tpCam = new V3(), _tpS = new V3(), _tpRay = new THREE.Raycaster();
 let tpCram = false, tpCramT = 0;
