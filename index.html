@@ -4850,8 +4850,8 @@ function tpFade(k) {
   if (k >= 0.999 && r._fadeK === 1) return; r._fadeK = k >= 0.999 ? 1 : k;
   r.wrap.traverse(o => {
     if (!o.isMesh || !o.material) return;
-    if (!o.userData.fadeOwn) { o.material = Array.isArray(o.material) ? o.material.map(m => { const c = m.clone(); c.userData.op0 = m.opacity; c.userData.tr0 = m.transparent; return c; }) : (() => { const c = o.material.clone(); c.userData.op0 = o.material.opacity; c.userData.tr0 = o.material.transparent; return c; })(); o.userData.fadeOwn = true; }
-    for (const m of [].concat(o.material)) { const on = k < 0.999; m.transparent = on || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * (on ? k : 1); m.depthWrite = !on; }
+    if (!o.userData.fadeOwn) { o.material = Array.isArray(o.material) ? o.material.map(m => { const c = m.clone(); c.userData.op0 = m.opacity; c.userData.tr0 = m.transparent; c.userData.sd0 = m.side; return c; }) : (() => { const c = o.material.clone(); c.userData.op0 = o.material.opacity; c.userData.tr0 = o.material.transparent; c.userData.sd0 = o.material.side; return c; })(); o.userData.fadeOwn = true; }
+    for (const m of [].concat(o.material)) { const on = k < 0.999; m.transparent = on || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * (on ? k : 1); const sd = on ? THREE.FrontSide : m.userData.sd0; if (m.side !== sd) { m.side = sd; m.needsUpdate = true; } m.depthWrite = true; } // (faded, only the sides facing the camera: no face showing through the back of the head)
   });
 }
 const TP_CRAM_IN = 0.7, TP_CRAM_OUT = 1.15, TP_CRAM_HOLD = 0.35, tpCam = new V3(), _tpS = new V3(), _tpRay = new THREE.Raycaster();
