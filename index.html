@@ -4837,6 +4837,31 @@ function tpTightness() {
   tpTightK.k = Math.max(c((3.2 - (r + l)) / 1.4), c((1.1 - u) / 0.6), c((2.2 - b) / 1.4)); tpTightK.right = r;
   return tpTightK;
 }
+// Where the third-person camera goes (2026-12-18): first out to the shoulder point (right and up, each kept clear of a wall or ceiling right there),
+// then back from that point as far as there's room. Done in that order the head stays off to one side even with the camera pulled right in, instead of
+// filling the screen. With less than TP_CRAM_IN of room behind the shoulder, the view goes first person until there's TP_CRAM_OUT again (held a moment
+// each way, so it doesn't flicker in a doorway)
+const TP_CRAM_IN = 0.7, TP_CRAM_OUT = 1.15, TP_CRAM_HOLD = 0.35, tpCam = new V3(), _tpS = new V3(), _tpRay = new THREE.Raycaster();
+let tpCram = false, tpCramT = 0;
+function tpRoomFrom(o, dir, far) {
+  if (TG) return tgRay(o.x, o.y, o.z, dir.x, dir.y, dir.z, far);
+  _tpRay.set(o, dir); _tpRay.far = far; const h = _tpRay.intersectObjects(W.meshes, false)[0];
+  return h ? h.distance : far;
+}
+function tpPlace(dt) {
+  _tpF.set(0, 0, -1).applyQuaternion(camera.quaternion); _tpR.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  const tt = tpTightness(); tpTight += (tt.k - tpTight) * Math.min(1, dt * 5);
+  const back0 = TP.back + (TP.backTight - TP.back) * tpTight, side0 = TP.side + (TP.sideTight - TP.side) * tpTight, up0 = TP.up + (TP.upTight - TP.up) * tpTight;
+  const back = back0 + (Math.min(TP.backAds, back0) - back0) * adsK, side = Math.min(side0 + (Math.min(TP.sideAds, side0) - side0) * adsK, Math.max(0, tt.right - 0.3));
+  const up = Math.min(up0, Math.max(0, tpRoom(_tpU, up0 + 0.3) - 0.3));
+  _tpH.set(_tpR.x, 0, _tpR.z).normalize(); _tpS.copy(myEye).addScaledVector(_tpH, side).addScaledVector(_tpU, up);
+  _tpO.copy(_tpF).negate();
+  const room = tpRoomFrom(_tpS, _tpO, back + 0.3) - 0.3, d = Math.min(back, Math.max(0, room));
+  tpDist = tpDist < 0 || d < tpDist ? d : tpDist + (d - tpDist) * Math.min(1, dt * 4); // (in at once, so it never sits inside a wall; out gently, so it doesn't pop)
+  tpCam.copy(_tpS).addScaledVector(_tpO, tpDist);
+  const flip = tpCram ? room > TP_CRAM_OUT : room < TP_CRAM_IN;
+  tpCramT = flip ? tpCramT + dt : 0; if (tpCramT >= (tpCram ? TP_CRAM_HOLD : 0.08)) { tpCram = !tpCram; tpCramT = 0; if (!tpCram) tpDist = -1; }
+}
 let bodyOn = false; // your body is drawn (and the floating viewmodel is not): only with the camera well out in front of the head, and never while you aim down the sights
 let playerModelIdx = -1;
 function setPlayerModel(i) {
@@ -7874,7 +7899,9 @@ function updateCamera(dt) {
   const sx = shake > 1e-4 ? (Math.random() - 0.5) * shake : 0, sy = shake > 1e-4 ? (Math.random() - 0.5) * shake : 0;
   camera.rotation.set(P.pitch + punch + sx, P.yaw + sy, sy * 0.5);
   myEye.copy(camera.position);
-  tpOn = !!CTL.third && P.alive && !VEH.riding && !PREGAME && !document.body.classList.contains('titleon');
+  const tpWant = !!CTL.third && P.alive && !VEH.riding && !PREGAME && !document.body.classList.contains('titleon');
+  if (tpWant) tpPlace(dt); else { tpDist = -1; tpTight = 0; tpCram = false; tpCramT = 0; }
+  tpOn = tpWant && !tpCram; // (backed into a corner with no room for the camera behind you: the first-person view until there is, 2026-12-18)
   // (a wall right in front, as on the ladder or up against a parapet: no room for the camera ahead of the head, and from inside it you'd see your own shoulders: the plain gun view instead)
   _fpvDir.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); const fpvRoom = tpRoom(_fpvDir, FPV_FWD + 0.15) - 0.15;
   bodyK += ((FPV_BODY && !tpOn && P.alive && adsK < 0.3 && fpvRoom > FPV_FWD * 0.7 && !(TG && ladderAt(P.pos)) && !VEH.riding && !PREGAME && !document.body.classList.contains('titleon') ? 1 : 0) - bodyK) * Math.min(1, dt * 12); // (not on the start pages: your body and gun would hang in front of the title camera)
@@ -7886,18 +7913,7 @@ function updateCamera(dt) {
     const m = P.rig && P.rig.model; // a short character sees from its own height
     if (m && m.crouchDrop !== undefined) camera.position.y += Math.min(0, m.headY - 0.12 - m.crouchDrop * P.rig.cr - (camera.position.y - P.pos.y)) * bodyK;
   }
-  if (tpOn) { // behind your right shoulder, pulled in where a wall is in the way (shots still leave your eyes at what the crosshair is on: range.js shotLine)
-    _tpF.set(0, 0, -1).applyQuaternion(camera.quaternion); _tpR.set(1, 0, 0).applyQuaternion(camera.quaternion);
-    // In a tight space the camera comes in close over the shoulder, like aiming but without the zoom, so it doesn't push into the walls (2026-12-18)
-    const tt = tpTightness(); tpTight += (tt.k - tpTight) * Math.min(1, dt * 5);
-    const back0 = TP.back + (TP.backTight - TP.back) * tpTight, side0 = TP.side + (TP.sideTight - TP.side) * tpTight, up = TP.up + (TP.upTight - TP.up) * tpTight;
-    const back = back0 + (Math.min(TP.backAds, back0) - back0) * adsK, side = Math.min(side0 + (Math.min(TP.sideAds, side0) - side0) * adsK, Math.max(0, tt.right - 0.35));
-    _tpO.copy(_tpF).multiplyScalar(-back).addScaledVector(_tpR, side).addScaledVector(_tpU, up);
-    const len = _tpO.length(); _tpO.divideScalar(len);
-    const d = Math.min(len, Math.max(0.2, tpRoom(_tpO, len + 0.3) - 0.3));
-    tpDist = tpDist < 0 || d < tpDist ? d : tpDist + (d - tpDist) * Math.min(1, dt * 4); // (in at once, so it never sits inside a wall; out gently, so it doesn't pop)
-    camera.position.copy(myEye).addScaledVector(_tpO, tpDist);
-  } else { tpDist = -1; tpTight = 0; }
+  if (tpOn) camera.position.copy(tpCam); // behind your right shoulder (tpPlace; shots still leave your eyes at what the crosshair is on: range.js shotLine)
   camera.updateMatrixWorld();
   VEH.camera(dt);
 }
