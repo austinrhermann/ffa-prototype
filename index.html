@@ -4841,6 +4841,19 @@ function tpTightness() {
 // then back from that point as far as there's room. Done in that order the head stays off to one side even with the camera pulled right in, instead of
 // filling the screen. With less than TP_CRAM_IN of room behind the shoulder, the view goes first person until there's TP_CRAM_OUT again (held a moment
 // each way, so it doesn't flicker in a doorway)
+// (Fade version, 2026-12-18: instead of going first person, your own body fades out as the camera comes in close: TP_FADE)
+const TP_FADE = true, TP_FADE_FAR = 1.3, TP_FADE_NEAR = 0.35, TP_FADE_MIN = 0.12;
+let tpFadeK = 1;
+// Your own body (and what's on it and in its hands) at opacity k: its materials are made its own the first time, so nobody else's fade with it
+function tpFade(k) {
+  const r = P.rig; if (!r || !r.wrap) return;
+  if (k >= 0.999 && r._fadeK === 1) return; r._fadeK = k >= 0.999 ? 1 : k;
+  r.wrap.traverse(o => {
+    if (!o.isMesh || !o.material) return;
+    if (!o.userData.fadeOwn) { o.material = Array.isArray(o.material) ? o.material.map(m => { const c = m.clone(); c.userData.op0 = m.opacity; c.userData.tr0 = m.transparent; return c; }) : (() => { const c = o.material.clone(); c.userData.op0 = o.material.opacity; c.userData.tr0 = o.material.transparent; return c; })(); o.userData.fadeOwn = true; }
+    for (const m of [].concat(o.material)) { const on = k < 0.999; m.transparent = on || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * (on ? k : 1); m.depthWrite = !on; }
+  });
+}
 const TP_CRAM_IN = 0.7, TP_CRAM_OUT = 1.15, TP_CRAM_HOLD = 0.35, tpCam = new V3(), _tpS = new V3(), _tpRay = new THREE.Raycaster();
 let tpCram = false, tpCramT = 0;
 function tpRoomFrom(o, dir, far) {
@@ -7901,6 +7914,7 @@ function updateCamera(dt) {
   myEye.copy(camera.position);
   const tpWant = !!CTL.third && P.alive && !VEH.riding && !PREGAME && !document.body.classList.contains('titleon');
   if (tpWant) tpPlace(dt); else { tpDist = -1; tpTight = 0; tpCram = false; tpCramT = 0; }
+  if (TP_FADE) tpCram = false;
   tpOn = tpWant && !tpCram; // (backed into a corner with no room for the camera behind you: the first-person view until there is, 2026-12-18)
   // (a wall right in front, as on the ladder or up against a parapet: no room for the camera ahead of the head, and from inside it you'd see your own shoulders: the plain gun view instead)
   _fpvDir.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); const fpvRoom = tpRoom(_fpvDir, FPV_FWD + 0.15) - 0.15;
@@ -7913,6 +7927,7 @@ function updateCamera(dt) {
     const m = P.rig && P.rig.model; // a short character sees from its own height
     if (m && m.crouchDrop !== undefined) camera.position.y += Math.min(0, m.headY - 0.12 - m.crouchDrop * P.rig.cr - (camera.position.y - P.pos.y)) * bodyK;
   }
+  { const want = tpOn && TP_FADE ? Math.max(TP_FADE_MIN, Math.min(1, (tpDist - TP_FADE_NEAR) / (TP_FADE_FAR - TP_FADE_NEAR))) : 1; tpFadeK += (want - tpFadeK) * Math.min(1, dt * 10); tpFade(tpFadeK > 0.995 ? 1 : tpFadeK); }
   if (tpOn) camera.position.copy(tpCam); // behind your right shoulder (tpPlace; shots still leave your eyes at what the crosshair is on: range.js shotLine)
   camera.updateMatrixWorld();
   VEH.camera(dt);
