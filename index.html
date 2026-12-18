@@ -4221,8 +4221,10 @@ function spawnCorpse(e) {
 // What killed them gives the body a shove: along the shot, away from a blast (and up), hardest on whatever was hit.
 // (Harder since 2026-12-18: a shot from the front knocks them over backwards, a stab shoves them away from the knife, and a blast throws them well clear, more the closer it was)
 const pushMsg = e => e.push ? [...arr(e.push.v), e.push.head ? 1 : 0] : null;
-const pushOf = h => Array.isArray(h) && h.length === 4 && h.every(Number.isFinite) ? { v: new V3(h[0], h[1], h[2]).clampLength(0, 14), head: !!h[3] } : null;
-function pushFrom(t, attacker, weapon, head) {
+const pushOf = h => Array.isArray(h) && h.length === 4 && h.every(Number.isFinite) ? { v: new V3(h[0], h[1], h[2]).clampLength(0, 18), head: !!h[3] } : null;
+const PUSH_K = 1.3; // every shove 30% harder (2026-12-18)
+function pushFrom(t, attacker, weapon, head) { const o = pushRaw(t, attacker, weapon, head); if (o) o.v.multiplyScalar(PUSH_K); return o; }
+function pushRaw(t, attacker, weapon, head) {
   const v = new V3(); if (weapon === 'fall') return null;
   if (weapon === 'frag' && BLAST_AT) { v.copy(midPos(t)).sub(BLAST_AT); const d = v.length(); v.setY(0).normalize().multiplyScalar(Math.max(4, 10 - d * 0.8)).setY(Math.max(3, 7 - d * 0.5)); return { v, head: false }; }
   if (!attacker || attacker === t) return null;
