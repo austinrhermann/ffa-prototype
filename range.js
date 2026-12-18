@@ -166,7 +166,7 @@
         const d = e.alive ? ringDmg(gapOf(e)) : 0;
         if (d <= 0 || !seen(e)) continue;
         const kill = e.health - d * K() <= 0;
-        damage(e, d * K(), owner, 'frag', false);
+        BLAST_AT = o; damage(e, d * K(), owner, 'frag', false); BLAST_AT = null;
         if (owner === P && e !== P) hitFeedback(false, kill);
       }
       netFx({ t: 'bm', p: arr(pos), s: fxS });
@@ -212,6 +212,7 @@
     // A shut gate and the bunker's door (while it's locked) take damage from anyone's bullets: each pellet's body damage times DOOR_K, as one hit on the door per shot
     if (DOORS && DOORS.hit && gateSiegeOn()) targets.push(DOORS.hit);
     const bdh = lockedDoorHit(); if (bdh) targets.push(bdh);
+    const aimDone = stopAim(); // (stop motion: you hit people where you see them)
     let gateDmg = 0, bdoorDmg = 0; const vehHit = new Map();
     for (let i = 0; i < g.count; i++) {
       const r = half * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
@@ -229,7 +230,7 @@
       else if (hit.veh) { vehHit.set(hit.veh, (vehHit.get(hit.veh) || 0) + g.body * fk); impact(hit.point, hit.object); } // a vehicle's body: its health (vehicles.js)
       else { const h = holeFromHit(hit, dir); if (h) holes.push(h); else impact(hit.point, hit.object); }
     }
-    addHoles(holes);
+    aimDone(); addHoles(holes);
     if (gateDmg) shootGateAmt(gateDmg); if (bdoorDmg) shootBunker(bdoorDmg);
     for (const [v, d] of vehHit) VEH.damage(v, d * K(), P);
     let kill = false;
@@ -564,7 +565,15 @@
     const key = live() ? keep.join() + '|' + g.b.join() : '';
     if (r.gearKey === key) return;
     r.gearKey = key;
+    if (key) { const got = r.gearKeep && r.gearHand === g.cur ? keep.find(id => !r.gearKeep.includes(id)) : null; r.gearKeep = keep; r.gearHand = g.cur; if (got && r.worn.some(o => o.name.slice(5) === got) && (e !== P || tpOn)) stowAct(r, got); } // (picked up with the hands full: put away)
     if (r.gear) { if (r.gear.parent) r.gear.parent.remove(r.gear); r.gear = null; }
+    // What's modelled onto the body (Worn_<gun>, Worn_D1..4, Worn_F1..2, the backpack) is only shown or hidden; anything else carried is hung on below
+    const worn = new Set(r.worn.map(o => o.name.slice(5))), count = { D: g.b[1] | 0, F: g.b[2] | 0 };
+    for (const o of r.worn) {
+      const n = o.name.slice(5), bat = /^([DF])(\d)$/.exec(n);
+      o.userData.on = n === 'backpack' || !!key && (bat ? +bat[2] <= count[bat[1]] : keep.includes(n));
+      o.visible = o.userData.on && (e !== P || tpOn); // (never on your own back in first person: updateSelfView)
+    }
     if (!key) return;
     const sp = r.root.getObjectByName('DEF-Spine1'), up = r.upper && r.upper.find(u => u.b === sp); if (!sp || !up) return;
     // The spine's rest pose, once: gear hangs in the body's own frame (forward +z, up +y), from the spine joint
@@ -580,15 +589,15 @@
     const headY = r.model.headY || 1.7, backY = headY * 0.78 - r.gearY, beltY = headY * 0.56 - r.gearY; // (by proportion: the characters differ in size)
     const gun = id => { const w = WEAPONS[id], m = centeredClone(w.scene, w.yaw); m.traverse(o => { if (o.isMesh) o.castShadow = true; }); return m; };
     // Back: barrels up, flat side out, crossed when there are two
-    const back = keep.filter(id => id !== 'pistol'), slots = back.length === 1 ? [[0, 0.15]] : [[0.06, 0.4], [-0.06, -0.4], [0, 0]];
+    const behind = worn.has('backpack') ? 0.17 : 0, back = keep.filter(id => id !== 'pistol' && !worn.has(id)), slots = back.length === 1 ? [[0, 0.15]] : [[0.06, 0.4], [-0.06, -0.4], [0, 0]];
     back.slice(0, 3).forEach((id, i) => {
       const m = gun(id), [x, roll] = slots[i];
       m.quaternion.copy(_q1.setFromAxisAngle(_ax.z, roll)).multiply(_q2.setFromAxisAngle(_ax.y, Math.PI / 2)).multiply(_q3.setFromAxisAngle(_ax.x, Math.PI / 2));
-      m.position.set(x, backY, -0.19 - i * 0.03); body.add(m);
+      m.position.set(x, backY, -0.19 - behind - i * 0.03); body.add(m);
     });
-    if (keep.includes('pistol')) { const m = gun('pistol'); m.rotation.x = -Math.PI / 2; m.position.set(-0.23, beltY - 0.05, 0.03); body.add(m); }
+    if (keep.includes('pistol') && !worn.has('pistol')) { const m = gun('pistol'); m.rotation.x = -Math.PI / 2; m.position.set(-0.23, beltY - 0.05, 0.03); body.add(m); }
     // Belt: the batteries round the back, A then D then F then rifle rounds
-    const list = []; ['A', 'D', 'F', 'R'].forEach((k, j) => { for (let n = 0; n < Math.min(4, g.b[j] | 0); n++) list.push(k); });
+    const list = []; ['A', 'D', 'F', 'R'].forEach((k, j) => { if (worn.has(k + '1')) return; for (let n = 0; n < Math.min(4, g.b[j] | 0); n++) list.push(k); });
     const arc = Math.min(1.4, list.length * 0.16);
     list.forEach((k, i) => {
       const mat = gearMat[k] || (gearMat[k] = toonMat({ color: new THREE.Color(COL[k]).getHex() }));
@@ -909,6 +918,7 @@
     handItem: () => (cur < HANDS ? heldU[cur] : null),
     handsUsed: () => held.filter(Boolean).length,
     paint: () => (slot().kind === 'spray' && P.alive ? slot().c : -1), // the colour of the spray can in your hands
+    cookOn: () => cooking >= 0, // a grenade in hand with the pin out
     lightOn: () => false, // (no flashlights since 2026-12-11)
     keyUp() { return false; },
     key(code) {

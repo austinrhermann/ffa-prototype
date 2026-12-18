@@ -9,10 +9,10 @@ One level, the fort (`levelFortress` in `index.html`), with the start flow below
 - **Title page.** The splash (`splash.png`) and a loading bar on black. Once the fort is in, the black fades to a slow orbit of it (±5°; `TITLE_CAMS`), and the host gets **host a new game**.
 - **Host Options** (the host only, yellow card):
   - **Time of Day**: Day, Dusk or Night (`TIMES` in `index.html`). Everyone in the game, and invited friends still on the start page, get the host's lighting. **Fine-tune lighting** opens the sun, shadow and sky sliders (also in Settings, host only). Every page load starts from Day.
-  - **Game Type**: Team battle (Midas against the Pirates) or Free for all.
+  - **Game Type**: Team battle (Team A in red against Team B in yellow) or Free for all.
   - **Bots**: No (the default), or Easy / Medium / Hard. With bots on, they fill the game up to 8 players (4 a side in a team battle).
   - **Copy invite link.**
-- **Your character** (everyone, white card): your name (remembered in your browser) and the 8 characters, 4 a side. A character someone else picked shows their name and can't be taken. **Go!** goes in once you have a name and a character.
+- **Your character** (everyone, white card): your name (remembered in your browser) and, in a team battle, the two sides, each with the names of who's on it. **Go!** goes in once you have a name and a side (in a free for all, just a name).
 - **Pause** (Esc) shows the same two cards; changes take effect on **Go!** (a new game type or bot setting starts a new round).
 - **Sun and moon**: with the look, the sky shows one of them, exactly where the level's light comes from (`SUN_DIR`, the look's `az` and `el`, which are the renders' sun lamp the fort's shadows were baked from): a big yellow sun by day and at dusk, a smaller blue crescent moon at night (`updateSkyDiscs`).
 - **Headlights** (`headlights.js`): at Dusk and Night, every vehicle with someone aboard lights the way ahead (the truck and the jeeps two lamps, the motorcycle one). Each lamp's cone has its own little shadow map, so it stops at walls and people. In daylight they're off and cost nothing.
@@ -25,7 +25,43 @@ One level, the fort (`levelFortress` in `index.html`), with the start flow below
 
 Invited friends skip the title page and connect straight away, so they see the picks live. **Main menu** on the pause screen goes back to the title page; a host leaving ends the game for everyone who joined.
 
+## Stop motion and 24 frames a second
+
+Characters are drawn at 12 poses a second (`ANIM` in `index.html`) and the whole game 24 times a second (`PIC_FPS`). While playing, `\` switches the 24 off (full frame rate) and back on; the characters stay at 12. The browser remembers it, and only you see it.
+
+- Only the drawing of characters steps (`stopApply` and `stopRestore`, either side of `renderWorld`): the game, its collisions and what it sends to others run as ever. Your own first-person hands step too, held against the camera, so the gun stays where you aim.
+- Bodies still glide between poses. `ANIM.move` makes them hold their place too, so feet stay planted; a running body is then drawn up to a step behind where it really is, and your own shots are tested against the bodies as drawn (`stopAim`).
+- The game runs at full speed under the 24 (`picDue`): the last picture stays up in between. Muzzle flashes and tracers wait to age until they've been in a picture, so none are missed. The text and meters over the picture aren't slowed.
+
+## Animations from Blender
+
+`clips.js` holds the animations made in James's CloudRig file, written by `tools/export_clips.py` (how to run it is at the top): Idle, Walk, Run, Crouch, Sneak (the three gaits also as sidesteps, Left and Right), Jump, Fall, Land and Land Hard, and for the hands Recoil, Reload, Grenade, Throw, Toss and three Holsters, at 12 poses a second. They replace the old posing in code (`playRig`, `poseUpper`).
+
+- **The whole body plays the clip and the aim goes on top.** The chest, head and free arm turn with the aim after the clip; the gun arm is carried by its shoulder but stays exactly on the aim. A gun held in both hands keeps both hands. In first person your own arms and chest don't play it, only your legs.
+- **Walk, Run and Sneak go by distance covered**, so planted feet don't slide. The exporter measures how far a loop travels from the foot on the ground. Backwards plays it in reverse; going mostly sideways plays the sidestep, with the legs turned the rest of the way.
+- **Jump goes by how fast you're rising or falling**, so its eight poses fit a hop or a full jump. A long drop turns into Fall. Landing on the spot plays Land, or Land Hard after a long drop (faster than 12 m/s), slower and deeper the harder it was. Landing on the move mixes the stride with the sneak for a moment, longer after a long drop. It only looks slower: movement speed doesn't change.
+- **The weapon clips move the hands, the chest and the head only** (`actPose`, over whatever the body is doing). Recoil is the difference from its last pose, scaled per gun (`KICK`); Reload is stretched over the gun's reload time and the left hand finds that gun's own battery slot. Swap is Holster forwards with the old gun, then backwards with the new one (`HOLSTER` says which holster). A gun picked up with both hands full is put away by the left hand. Bots throw with the left hand.
+- **Aiming is worked out, not a clip**: the gun comes up until its own sights (`SIGHT`) are at his eye, and his head tips onto it. None of this plays in your own first-person arms.
+- What others are doing (aiming, reloading, a grenade in hand, throwing) is sent as `ax`, see `actFlags`.
+- Turning on the spot, the feet stay put until the body has turned about 37 degrees, then catch up.
+- Only the poses made in Blender are shown, nothing in between (with `ANIM.step` off, the game smooths between them).
+- After a new export, raise the `?v=` on `clips.js` in `index.html`.
+
+**Bodies fall as rag dolls** (`DOLL`, `dollStart`, `dollStep`, `dollPose`): fourteen weights joined by rods, starting in the pose and at the speed they died with, pushed by what killed them (`pushFrom`), falling onto the level's own triangles. They hold themselves out stiffly until they're down (`D_HOLD`, `DOLL.stiff`, `DOLL.calm`). They settle in a second or two and are then left alone. Each machine works out its own, so they can land slightly differently.
+
+**Worn gear sways by itself** (`SWAY` and `swayGear`): each thing hangs from a point on a spring, so steps, landings, stops and turns swing it. How far, how fast and how soon it settles are set per item in `SWAY`; `SWAY_K` turns all of it up or down. Nothing has to be animated for it.
+
 ## Characters
+
+**Everyone plays as the same new body**, `models/Pirate_Base.glb` (`BASE_CHAR` in `index.html`), James's base character. In a free for all it wears the dark jacket it comes with; in a team battle Team A wears `models/Pirate_Base_TeamA.jpg` (red) and Team B `models/Pirate_Base_TeamB.jpg` (yellow). Both are temporary: paint over the body's own texture at the same size and replace the file (`TEAM_SKINS`, `skinTeams`). The code still calls the sides `midas` (Team A) and `pirates` (Team B), and so do the older notes below; the old characters aren't in the game any more. `tools/build_base_character.py` builds the body from `Base_Pirate_v1.blend` (James's CloudRig file, which is only read); run it again whenever the file changes:
+
+```sh
+"/Applications/Blender 5.3.app/Contents/MacOS/Blender" -b "<Base_Pirate_v1.blend>" --python tools/build_base_character.py -- models/Pirate_Base.glb
+```
+
+What he carries is modelled onto the body (`Worn_*`, from the Accessories collection) and only shown or hidden (`gear()` in `range.js`): the Pistol, Carbine, Izu and Battery Gun while they're not in his hands, four D batteries (from the top down) and two F batteries. The Master Rifle and the F tube have no place on him yet, so they still hang on his back the old way. The guns in his hands are still the game's own models.
+
+The rest of this section is about the old bodies. They are still in `models/`, but nothing loads them.
 
 Seven characters and the Midas carbine come from the Blender asset library (`00_Exports`, T-pose Rigify rigs). `tools/build_characters.py` turns them into the game GLBs (body, head and worn gear skinned to the DEF- bones; handheld guns, mortar and shield left out):
 
@@ -135,7 +171,7 @@ The **Fortress** level (`?level=fortress`, the default) is James's hilltop fort 
 - **The Computer** in the tower room: press **E** next to it for the radar, a map with everyone on it (it no longer works the gate).
 - **No doors** (since 2026-11-21): the gate's passage, the tower doorway, the bunker and the cellar door into the fort are all open for good. The gate's two doors are gone; its shape in the set is out of play every round (`setGate(true)`), so there's no gate health and no siege. Before, it had doors that could be shut, shot down and shut again; the tower door could be locked and broken down; the bunker door locked.
 - **Leaning out**: press up against the parapet on the wall walk (or the tower room's front window) and look down, and your head goes out over the edge. Once you're out you can look left, right and up without pulling back in; step back from the wall to come in.
-- **The roof**: in the computer room, walk up to the back window and press **E** to climb out onto a small balcony. A ladder beside the window goes up to the roof. E at the window climbs back in. Bots don't follow you up.
+- **The roof**: in the computer room, walk into the back window and you're carried out and up the ladder; walk off the roof's edge at the ladder and you're carried back down into the room. You're turned about on the way, so walking on takes you onto the roof or into the room (`walkRoofClimb`). A clear way leads past the props from the ladder to the front edge. Bots don't follow you up.
 - An invisible fence runs along the rim of the valley between the fort and the hill so bots stay on the road side.
 - The bots find their way on a walking map of every floor the host builds when the level loads (it leaves out anywhere a body wouldn't fit at head or waist height, such as along the side of a staircase).
 - White health boxes in the courtyard, on the wall walk, in the back corridor and in the tower room.
