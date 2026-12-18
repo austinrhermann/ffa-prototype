@@ -535,7 +535,7 @@
   const hpEl = document.createElement('canvas'); hpEl.id = 'rhp';
   const hudEl = document.createElement('canvas'); hudEl.id = 'rhud';
   document.body.append(panel, hpEl, hudEl); ($('hud') || document.body).append(cross);
-  let adsT = 0; const CROSS_WAIT = 0.3, CROSS_FADE = 0.25;
+  let adsT = 0; const CROSS_WAIT = 0.1, CROSS_FADE = 0.3;
   let crossR = 0, crossV = 0, hitT = 0, hitCol = '#fff', killT = 0, crossCss = '';
   cross.innerHTML = '<i></i><i></i>'; // the kill X's two strokes
   // A health circle over each player's head (and over their name when it shows), so you can see who's hurt
