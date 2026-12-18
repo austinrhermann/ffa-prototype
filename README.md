@@ -9,10 +9,10 @@ One level, the fort (`levelFortress` in `index.html`), with the start flow below
 - **Title page.** The splash (`splash.png`) and a loading bar on black. Once the fort is in, the black fades to a slow orbit of it (±5°; `TITLE_CAMS`), and the host gets **host a new game**.
 - **Host Options** (the host only, yellow card):
   - **Time of Day**: Day, Dusk or Night (`TIMES` in `index.html`). Everyone in the game, and invited friends still on the start page, get the host's lighting. **Fine-tune lighting** opens the sun, shadow and sky sliders (also in Settings, host only). Every page load starts from Day.
-  - **Game Type**: Team battle (Midas against the Pirates) or Free for all.
+  - **Game Type**: Team battle (Team A in red against Team B in yellow) or Free for all.
   - **Bots**: No (the default), or Easy / Medium / Hard. With bots on, they fill the game up to 8 players (4 a side in a team battle).
   - **Copy invite link.**
-- **Your character** (everyone, white card): your name (remembered in your browser) and the 8 characters, 4 a side. A character someone else picked shows their name and can't be taken. **Go!** goes in once you have a name and a character.
+- **Your character** (everyone, white card): your name (remembered in your browser) and, in a team battle, the two sides, each with the names of who's on it. **Go!** goes in once you have a name and a side (in a free for all, just a name).
 - **Pause** (Esc) shows the same two cards; changes take effect on **Go!** (a new game type or bot setting starts a new round).
 - **Sun and moon**: with the look, the sky shows one of them, exactly where the level's light comes from (`SUN_DIR`, the look's `az` and `el`, which are the renders' sun lamp the fort's shadows were baked from): a big yellow sun by day and at dusk, a smaller blue crescent moon at night (`updateSkyDiscs`).
 - **Headlights** (`headlights.js`): at Dusk and Night, every vehicle with someone aboard lights the way ahead (the truck and the jeeps two lamps, the motorcycle one). Each lamp's cone has its own little shadow map, so it stops at walls and people. In daylight they're off and cost nothing.
@@ -53,7 +53,7 @@ Characters are drawn at 12 poses a second (`ANIM` in `index.html`) and the whole
 
 ## Characters
 
-**Every character is now the same new body**, `models/Pirate_Base.glb` (`BASE_CHAR` in `index.html`), under the eight old names. It is a first look at James's new base character before it has animations: the game still poses it in code, as it did the old ones. `tools/build_base_character.py` builds it from `Base_Pirate_v1.blend` (James's CloudRig file, which is only read); run it again whenever the file changes:
+**Everyone plays as the same new body**, `models/Pirate_Base.glb` (`BASE_CHAR` in `index.html`), James's base character. In a free for all it wears the dark jacket it comes with; in a team battle Team A wears `models/Pirate_Base_TeamA.jpg` (red) and Team B `models/Pirate_Base_TeamB.jpg` (yellow). Both are temporary: paint over the body's own texture at the same size and replace the file (`TEAM_SKINS`, `skinTeams`). The code still calls the sides `midas` (Team A) and `pirates` (Team B), and so do the older notes below; the old characters aren't in the game any more. `tools/build_base_character.py` builds the body from `Base_Pirate_v1.blend` (James's CloudRig file, which is only read); run it again whenever the file changes:
 
 ```sh
 "/Applications/Blender 5.3.app/Contents/MacOS/Blender" -b "<Base_Pirate_v1.blend>" --python tools/build_base_character.py -- models/Pirate_Base.glb

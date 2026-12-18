@@ -154,7 +154,7 @@ body.guest .hostonly{display:none!important}
 #lookcard .row button{flex:1;padding:10px 6px;font-size:14px}
 #charcard{width:280px}
 #teams{margin-bottom:12px}
-#teams button[data-team=midas].on{background:#4aa8ff;color:#000}
+#teams button[data-team=midas].on{background:#e5484d;color:#000}
 #teams button[data-team=pirates].on{background:#f2c230;color:#000}
 #charcard label{display:block;font-size:14px;opacity:.85;margin-bottom:6px}
 #charcard input,#charcard select{width:100%;box-sizing:border-box;padding:9px 10px;margin-bottom:12px;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:4px;font:15px system-ui,sans-serif}
@@ -259,8 +259,7 @@ body.newmenu .menu{width:min(100%,980px);align-items:stretch}
 #startup-error:not([hidden]){display:grid}
 #startup-error p{max-width:480px;line-height:1.5}
 body.newmenu #setdiff{display:none!important}
-/* Your character: a white card with your name and every character in two groups, one per side. A character someone else
-   has picked carries their name and can't be picked (unless every one is taken) */
+/* Your character: a white card with your name and, in a team battle, the two sides, each with the names of who's on it */
 body.newmenu #charcard{width:min(600px,100%);background:#f7f7f7;color:#111;padding:30px 36px 28px;border-radius:3px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 body.newmenu #charcard p,body.newmenu #charcard small{text-shadow:none}
 body.newmenu #charcard h2,body.newmenu #setteam,body.newmenu #setchar,body.newmenu #cprev{display:none!important}
@@ -273,14 +272,11 @@ body.newmenu #charcard input#pname:focus{outline:none;border-bottom-color:#d4ae3
 body.newmenu #cpick{display:flex;gap:34px;flex-wrap:wrap}
 .cteam h3{margin:0 0 8px;font:700 18px/1 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#111}
 .cteam h3 i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:-1px}
-.ctiles{display:grid;grid-template-columns:repeat(2,94px);gap:12px}
-#charcard .ctile{position:relative;width:94px;height:108px;padding:0;background:#dadada;border:0;border-radius:0;overflow:hidden;cursor:pointer;color:#111}
+#charcard .ctile{display:block;position:relative;width:150px;height:174px;padding:0;background:#dadada;border:0;border-radius:0;overflow:hidden;cursor:pointer;color:#111}
+#charcard .ctile:disabled{cursor:default;opacity:1;background:#dadada}
 #charcard .ctile:hover{background:#cfcfcf}
 .ctile img{display:block;width:100%;height:100%;object-fit:cover}
-.ctile .ctag{position:absolute;left:0;right:0;bottom:0;padding:6px 5px;background:#000;color:#fff;font:600 12px/1 system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ctile .ctag:empty{display:none}
-#charcard .ctile.taken{cursor:not-allowed}
-.ctile.taken img{filter:grayscale(1);opacity:.5}
+.cnames{width:150px;min-height:17px;margin-top:8px;font:600 13px/1.3 system-ui,sans-serif;color:#111;overflow-wrap:anywhere}
 #charcard .ctile.mine{outline:3px solid #d4ae3c;outline-offset:2px}
 #charcard .ctile:focus-visible{outline:2px solid #111;outline-offset:2px}
 body.newmenu .cfoot{display:flex;align-items:center;gap:16px;margin-top:24px}
@@ -319,9 +315,8 @@ body.newmenu #charcard .crow label,body.newmenu #charcard .clabel{font-size:17px
 body.newmenu #charcard .clabel{margin-bottom:8px}
 body.newmenu #charcard input#pname{padding:4px 8px;font-size:17px}
 body.newmenu #cpick{gap:8px 18px}
-.ctiles{--tw:clamp(56px,calc((100vh - 240px) * .43),128px);grid-template-columns:repeat(4,var(--tw));gap:6px} /* as big as two rows allow */
-#charcard .ctile{width:var(--tw);height:calc(var(--tw) * 1.16)}
-.ctile .ctag{padding:3px 2px;font-size:10px}
+#charcard .ctile,.cnames{--tw:clamp(96px,calc((100vh - 220px) * .8),150px);width:var(--tw)}
+#charcard .ctile{height:calc(var(--tw) * 1.16)}
 body.newmenu .cfoot{margin-top:12px}
 #charcard #joingo{padding:11px 36px;font-size:17px}
 #charcard #startover{padding:9px 22px;font-size:15px}
@@ -334,7 +329,7 @@ body.newmenu #charcard #chatbox>label{font-size:17px}
 #fshint{display:none;position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:31;max-width:calc(100vw - 32px);box-sizing:border-box;padding:7px 8px 7px 14px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font:500 13px/1.3 system-ui,sans-serif;align-items:center;gap:10px}
 body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
 #fshint button{flex:none;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font:600 15px/1 system-ui,sans-serif;cursor:pointer}
-@media (max-width:420px){.ctiles{grid-template-columns:repeat(2,76px)}#charcard .ctile{width:76px;height:88px}body.newmenu #charcard{padding:22px 18px}}
+@media (max-width:420px){#charcard .ctile,.cnames{width:120px}#charcard .ctile{height:139px}body.newmenu #charcard{padding:22px 18px}}
 </style>
 </head>
 <body>
@@ -419,7 +414,7 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
       <dt>R</dt><dd>Reload: a fresh battery (it also reloads by itself when the clip runs dry)</dd>
       <dt>1–3, wheel</dt><dd>Pick one of your three weapons</dd>
       <dt>X</dt><dd>Knife: a quick stab without putting your gun away</dd>
-      <dt>F</dt><dd>Grenade: hold to cook, let go to throw. Right click while it's out turns it into a mine, stuck to the floor, wall or ceiling you're looking at when you let go (each takes an F battery). Shoot a mine to set it off</dd>
+      <dt>F</dt><dd>Grenade: hold to cook, let go to throw (each takes an F battery)</dd>
       <dt>V</dt><dd>First or third person</dd>
       <dt>Q</dt><dd>Drop what's in your hands (you carry three, plus the knife)</dd>
       <dt>E</dt><dd>Use whatever is in front of you (the computer, a door)</dd>
@@ -478,7 +473,7 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
   <div class="crow"><label for="pname">Name</label><input id="pname" type="text" maxlength="16" placeholder="You" autocomplete="off" spellcheck="false"></div>
   <div class="clabel">Choose your player:</div>
   <div id="cpick"></div>
-  <div id="setteam"><label>Team</label><div class="seg" id="teams"><button type="button" data-team="midas" class="on">Midas</button><button type="button" data-team="pirates">Pirates</button></div></div>
+  <div id="setteam"><label>Team</label><div class="seg" id="teams"><button type="button" data-team="midas" class="on">Team A</button><button type="button" data-team="pirates">Team B</button></div></div>
   <div id="setchar"><label for="schar">Character</label><select id="schar"></select></div>
   <canvas id="cprev" width="240" height="280"></canvas>
   <div class="cfoot"><button type="button" id="joingo" disabled>Go!</button><button type="button" id="startover" class="hostonly">Start over</button></div>
@@ -611,7 +606,7 @@ renderer.domElement.addEventListener('webglcontextlost', e => {
   GAME_STARTUP.fail('Graphics were interrupted. Reload the game to reconnect. If this happens again, close other tabs and apps first.');
 });
 function setPixelRatio() { renderer.setPixelRatio(dynPR()); renderer.setSize(innerWidth, innerHeight); }
-const renderWorld = () => renderer.render(scene, camera);
+const renderWorld = () => { skinTeams(); renderer.render(scene, camera); };
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9db4c8);
@@ -1150,7 +1145,7 @@ let SNOW = null, curLevel = null;
 // Mesh levels (Fortress) collide against the level's triangles (TG) and walk a terrain nav grid (EDGE = open directions per cell)
 let TG = null, MODE = 'ffa', KILL_Y = -8, SEA_DEATH = -1.2, LV = null;
 // The new weapon system (range.js fills it in); declared up here because level setup asks it questions from the start
-const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, mine() {}, mineShot() {}, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group(), hpFrac: h => Math.max(0, Math.min(1, h / maxHp(P))), hpRect: () => ({ x: 92, y: 92, s: 92, top: false }) };
+const RANGE = { on: false, hot: false, hotDown() {}, hotUp() {}, quickKnife() {}, keyUp() { return false; }, giveItem() { return false; }, loseItem() {}, items: () => [], handItem: () => null, handsUsed: () => 0, paint: () => -1, lightOn: () => false, panelOpen: false, onLevel() {}, kit() {}, update() {}, after() {}, updateGun() {}, next() {}, key() { return false; }, tab() { return false; }, boom() {}, solid() { return false; }, speedK() { return 1; }, life: 40, fx() {}, cfg: () => null, doorHp: (kind, base) => base, bats: () => [0, 0, 0, 0], botW: id => WEAPONS[id], knifeDmg: back => (back ? 100 : 55), give() { return false; }, addBats() { return 0; }, packWait: () => 30, weaponWait: () => 25, ammoOf: () => null, packMesh: () => new THREE.Group(), hpFrac: h => Math.max(0, Math.min(1, h / maxHp(P))), hpRect: () => ({ x: 92, y: 92, s: 92, top: false }) };
 // Draw mode, the pen and the spray can (art.js fills it in)
 const LAMPS = { after() {} }; // the headlights and flashlights (headlights.js fills it in)
 // Everyone's flashlight (L), as a lamp for headlights.js: from just by your eyes along your aim. Yours follows the camera; others' their head
@@ -1253,7 +1248,7 @@ function levelFortress() {
     // Midas in B. The fort is in the middle for whoever gets there first (the road behind the hill, where Midas used to start, is a free-for-all spawn now)
     teamSpawns: { pirates: [23, 24, 25, 26, 27, 28, 29, 30], midas: [31, 32, 33, 34, 35, 36, 37, 38] },
     // Battery packs and weapons where Austin drew them (the pickup sheet, docs/map-renders/fortress_pickup_map_2026-11-25.png, 2026-11-26): ammo [x, y, z, F],
-    // F 1 for an F pack (grenades, mines, the F tube's rockets), 'R' for Master Rifle rounds, else a D pack
+    // F 1 for an F pack (grenades, the F tube's rockets), 'R' for Master Rifle rounds, else a D pack
     ammo: [
       [0.0, 34, 2.0], [1.1, 34, 2.0, 1],                                    // the courtyard, by the Battery Gun
       [-10.4, 28.3, -3.6, 1],                                               // the cellar, by the Izu
@@ -3441,8 +3436,8 @@ function switchLevel(id) {
 }
 // Start screen and results show the rules
 function updateGoal() {
-  $('goal').textContent = (GAME_TEAMS ? `Team free for all: Midas against the Pirates. Pick your side under Your character. The first team to ${KILL_LIMIT} kills wins. Friendly fire is on for everyone, but the bots never go after their own side, and killing a teammate takes a kill off your team.` : `First to ${KILL_LIMIT} kills wins.`) +
-    ' Fight in and around the fort. There\'s a jeep and a motorcycle by each side\'s spawn, and a motorcycle on the mountain between them (E to get in). The gate starts shut with a health bar: bullets and blasts from anyone wear it down, and the Midas bots shoot it until it gives way, and once it is open you can shut it again with E at the door (30 seconds after it was broken). The computer up in the tower room shows everyone on a map and opens or shuts the gate.';
+  $('goal').textContent = (GAME_TEAMS ? `Team battle: Team A (red) against Team B (yellow). Pick your side under Your character. The first team to ${KILL_LIMIT} kills wins. Friendly fire is on for everyone, but the bots never go after their own side, and killing a teammate takes a kill off your team.` : `First to ${KILL_LIMIT} kills wins.`) +
+    ' Fight in and around the fort. There\'s a jeep and a motorcycle by each side\'s spawn, and a motorcycle on the mountain between them (E to get in). The gate starts shut with a health bar: bullets and blasts from anyone wear it down, and Team A\'s bots shoot it until it gives way, and once it is open you can shut it again with E at the door (30 seconds after it was broken). The computer up in the tower room shows everyone on a map and opens or shuts the gate.';
   $('mtitle').textContent = 'Fortress Free-For-All';
 }
 
@@ -3452,13 +3447,32 @@ function makeEntity(name, isPlayer) {
     onGround: false, respawnT: 0, ammo: MAG, reserve: START_RES, nades: 2, reloading: 0 };
 }
 // ---------- Character models (from the Blender soldier files) ----------
-// Four Midas, then four Pirates. For now they are all James's new base character (tools/build_base_character.py), under the old names; the
-// old bodies are still in models/ (Soldier_2_heavy, Soldier_3_thin, Soldier_4_bigframe, Soldier_5_smallframe, Pirate_Zeli, _Veto, _Reke, _Heigo)
+// Everyone is James's new base character (tools/build_base_character.py), one model a side so each side can wear its own shirt: a plain one in
+// free for all (the dark jacket it comes with), the team's in a team battle (skinTeams). The old bodies are still in models/
 const BASE_CHAR = 'Pirate_Base';
-const MODEL_DEFS = ['Eli', 'Beto', 'Zeke', 'Deigo', 'Zeli', 'Veto', 'Reke', 'Heigo'].map(label => [BASE_CHAR, label]);
-const SOLDIER_COUNT = 4;
+const MODEL_DEFS = ['Team A', 'Team B'].map(label => [BASE_CHAR, label]); // (by side: TEAM_MODEL)
 const SUN_GRIDS = {}; // level sun grids by file (loadModels)
 const MODELS = [];
+// The team shirts: each side's body has a texture of its own, and its picture is changed (not its material, which your own body and the fallen have copies of)
+const TEAM_SKINS = ['Pirate_Base_TeamA.jpg', 'Pirate_Base_TeamB.jpg'];
+const teamImgs = Promise.all(TEAM_SKINS.map(f => new Promise(res => { const img = new Image(); img.onload = () => res(img); img.onerror = () => { console.warn('No team texture ' + f); res(null); }; img.src = 'models/' + f; })));
+async function dressTeams() {
+  const imgs = await teamImgs;
+  MODELS.forEach((m, i) => {
+    let mat = null; m.scene.traverse(o => {
+      if (!o.isMesh || !o.material.map || o.material.name !== 'Material') return; // (the body's; what he carries has its own)
+      if (!mat) { mat = o.material.clone(); mat.name = o.material.name; mat.map = o.material.map.clone(); mat.map.needsUpdate = true; }
+      o.material = mat;
+    });
+    if (!mat || !imgs[i]) return;
+    const t = { image: imgs[i] }; shrinkTex(t); m.skin = { tex: mat.map, plain: mat.map.image, team: t.image };
+  });
+  skinTeams();
+}
+function skinTeams() {
+  const on = GAME_TEAMS && MODE === 'ffa';
+  for (const m of MODELS) { const k = m.skin, im = k && (on ? k.team : k.plain); if (k && k.tex.image !== im) { k.tex.image = im; k.tex.needsUpdate = true; } }
+}
 const LEG_BONES = { thighL: 'DEF-Thigh_1L', thighR: 'DEF-Thigh_1R', kneeL: 'DEF-Knee_1L', kneeR: 'DEF-Knee_1R' };
 function b64ToBuf(str) { const bin = atob(str), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
 function prepScene(sc) {
@@ -3989,7 +4003,7 @@ function loadModels() {
       sockets = {}; // The fixture socket needs the weapon geometry, which loads alongside the characters.
     }
     return { label, scene: sc, headY: hp.y, muzzle, gunDir, gunHand, gunBoneInv, wristParent, gunBoneName, sway, tpose, poses, sockets, procHold };
-  }))).then(ms => { MODELS.push(...ms); });
+  }))).then(ms => { MODELS.push(...ms); return dressTeams(); });
   const dbat = parseGLB('Dbattery').then(sc => { DBAT_MODEL = homeModel(sc, true); }).catch(() => {}); // (before the guns: the Laser Pistol's battery is one)
   const weps = dbat.then(() => Promise.all(Object.values(WEAPONS).filter(w => w.key).map(w => parseGLB(w.key).then(sc => {
     if (w.key === 'Master_Rifle') sc.traverse(o => { if (o.isMesh) o.material = new THREE.MeshPhongMaterial({ color: 0xd4a52a, specular: 0xfff1b8, shininess: 70, emissive: 0x2a1c00, side: o.material.side }); });
@@ -5135,8 +5149,8 @@ function fpvReload(r) {
   placeWorld(fresh, hand, Qf);
 }
 
-// Team free for all (levels with teams: true): Midas against the Pirates. Friendly fire is on; bots only hunt the other side.
-const TEAMS = { midas: { name: 'Midas', color: '#4aa8ff' }, pirates: { name: 'Pirates', color: '#f2c230' } }; // (Midas blue, Pirates yellow since 2026-11-26; the other way round before)
+// Team battle: Team A against Team B (called midas and pirates in the code, from the characters they used to be). Friendly fire is on; bots only hunt the other side.
+const TEAMS = { midas: { name: 'Team A', color: '#e5484d' }, pirates: { name: 'Team B', color: '#f2c230' } }; // (their shirts: red and yellow)
 let GAME_TEAMS = true; // the host's Game Type: Team battle (true) or Free for all
 const teamsOn = () => !!LV && GAME_TEAMS;
 const sameTeam = (a, b) => a !== b && teamsOn() && !!a.team && a.team === b.team;
@@ -5163,7 +5177,7 @@ const BOT_DEFS = [['Viper', 0xd9534f], ['Nomad', 0x4fa3d9], ['Rook', 0xf0ad4e], 
     'Kestrel', 'Bolt', 'Saber', 'Tundra', 'Ember', 'Grim', 'Lynx', 'Orbit', 'Quake', 'Shade', 'Torque', 'Vex', 'Warden', 'Zero', 'Cinder'].map(n => [n, 0])];
 const bots = [];
 let ents = [P];
-// plan: one entry per bot, its team ('midas' / 'pirates', or undefined without teams). Each side's bots go round its four characters.
+// plan: one entry per bot, its team ('midas' / 'pirates', or undefined without teams). Each side's bots wear its shirt.
 let botSig = '', botN = 0;
 function buildBots(plan) {
   bots.forEach(b => scene.remove(b.mesh)); bots.length = 0; botN = 0; botSig = botKind();
@@ -5186,7 +5200,7 @@ function makeBot(team) {
     const i = botN++, used = new Set(bots.map(b => b.name)), def = BOT_DEFS.find(([n]) => !used.has(n));
     const name = def ? def[0] : 'Bot ' + (i + 1);
     const b = makeEntity(name, false); b.id = 'b' + i; b.bot = true; b.team = team;
-    b.mesh = makeBotMesh(b, (team === 'pirates' ? SOLDIER_COUNT : 0) + i % SOLDIER_COUNT); b.mesh.visible = false; scene.add(b.mesh);
+    b.mesh = makeBotMesh(b, team === 'pirates' ? 1 : 0); b.mesh.visible = false; scene.add(b.mesh);
     b.ai = freshBrain(BOT_STYLE_IDS[Math.random() * BOT_STYLE_IDS.length | 0]);
     return b;
   }
@@ -5218,7 +5232,7 @@ function respawn(e) {
   // Players look toward the middle of the map
   const look = Math.atan2(s.x, s.z);
   if (e.isRemote) {
-    e.yaw = e.yawV = look + Math.PI; e.target.copy(s); e.mesh.visible = true; e.spawnSeq++;
+    e.yaw = e.yawV = look + Math.PI; e.target.copy(s); e.line = null; e.mesh.visible = true; e.spawnSeq++; // (drawn at the spawn till their next position: updateRemotes)
     const inv = ['pistol'];
     e.inv = inv.slice(); e.ammoBy = {}; for (const id of inv) e.ammoBy[id] = { mag: WEAPONS[id].mag, res: ammoStart(id) };
     e.wpn = inv[0]; setRigWeapon(e.rig, e.wpn);
@@ -5584,7 +5598,7 @@ function botCheat(text) {
     else { const k = keys.reduce((a, b) => count(b) > count(a) ? b : a); if (!count(k)) break; BOT_EXTRA[k] = (BOT_EXTRA[k] || 0) - 1; done++; }
   }
   fitBots();
-  const tally = GAME_TEAMS ? ` (Midas ${bots.filter(b => b.team === 'midas').length}, Pirates ${bots.filter(b => b.team === 'pirates').length})` : '';
+  const tally = GAME_TEAMS ? ` (Team A ${bots.filter(b => b.team === 'midas').length}, Team B ${bots.filter(b => b.team === 'pirates').length})` : '';
   note(done ? `Cheat: ${add ? 'added' : 'removed'} ${done} bot${done === 1 ? '' : 's'}, ${bots.length} now${tally}` : `Cheat: no bots to ${add ? 'add' : 'remove'}`, 3);
   return true;
 }
@@ -5772,7 +5786,7 @@ function endMatch(w) {
   sTone([523, 659, 784, 1047], 0.14, 'square', 0.12);
   const tm = teamsOn() && w.team ? w.team : null;
   const title = tm ? `${TEAMS[tm].name} win` : `${statName(w)} wins`; // (the winner's own screen says "You win")
-  const sub = tm ? `Midas ${teamKills('midas')}  ·  Pirates ${teamKills('pirates')}` : `First to ${KILL_LIMIT} kills`;
+  const sub = tm ? `Team A ${teamKills('midas')}  ·  Team B ${teamKills('pirates')}` : `First to ${KILL_LIMIT} kills`;
   const list = [...ents].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths), rows = list.map(statRow);
   // On the roof: the top four by kills, whichever side they're on (the top scorer in the middle; each tag in its own side's colour)
   const champs = list.slice(0, 4).map(e => [e.id, statName(e), statModel(e), statGun(e), teamsOn() ? (e === P ? myTeam : e.team) || '' : '']);
@@ -7674,7 +7688,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyV') { CTL.third = !CTL.third; $('sthird').checked = CTL.third; saveCtl(); syncMenu(); return; } // first or third person (in a vehicle, V is its own two views)
   if (picKey(e.code)) return;
   if (ART.key(e.code)) return; // draw mode: 1-6 colours, Q pen or spray
-  if (RANGE.key(e.code)) return; // the range's weapon keys (X the knife; F a grenade, right-click while it's out for a mine)
+  if (RANGE.key(e.code)) return; // the range's weapon keys (X the knife; F a grenade)
   if (e.code === 'KeyN') toggleCam();
   if (e.code === 'KeyF' || e.code === 'KeyG') playerNade();
   if (e.code === 'KeyQ') nextWeapon(1);
@@ -7910,7 +7924,7 @@ function updateHUD(dt) {
   if (P.nades !== hud.nades) { hud.nades = P.nades; $('nades').innerHTML = '<i></i>'.repeat(P.nades); }
   {
     const leader = ents.reduce((a, b) => (b.kills > a.kills ? b : a));
-    setText('top', MODE === 'drive' ? 'Test Drive' : MODE === 'range' ? 'Shooting Range' : teamsOn() ? `First team to ${KILL_LIMIT}   ·   Midas ${teamKills('midas')}  Pirates ${teamKills('pirates')}   ·   You (${P.team ? TEAMS[P.team].name : ''}) ${P.kills}/${P.deaths}` : `First to ${KILL_LIMIT}   ·   Leader: ${leader.name} ${leader.kills}   ·   You ${P.kills}/${P.deaths}`);
+    setText('top', MODE === 'drive' ? 'Test Drive' : MODE === 'range' ? 'Shooting Range' : teamsOn() ? `First team to ${KILL_LIMIT}   ·   Team A ${teamKills('midas')}  Team B ${teamKills('pirates')}   ·   You (${P.team ? TEAMS[P.team].name : ''}) ${P.kills}/${P.deaths}` : `First to ${KILL_LIMIT}   ·   Leader: ${leader.name} ${leader.kills}   ·   You ${P.kills}/${P.deaths}`);
     $('top').classList.remove('alert');
   }
   hitT -= dt; setStyle('hit', 'opacity', hitT > 0 ? 1 : 0);
@@ -7928,10 +7942,17 @@ function updateHUD(dt) {
   const bd = $('board');
   setStyle('board', 'display', boardOpen ? 'block' : 'none');
   if (boardOpen) {
+    const net = NET.role === 'guest' || remotes.length > 0; // (a ping column only with other people in)
     const rows = [...ents].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths)
-      .map(e => `<tr class="${e.isPlayer ? 'me' : ''}"><td${e.team && teamsOn() ? ` style="color:${TEAMS[e.team].color}"` : ''}>${esc(e.name)}</td><td>${e.kills}</td><td>${e.deaths}</td></tr>`).join('');
-    bd.innerHTML = `<table><tr><th>Player</th><th>Kills</th><th>Deaths</th></tr>${rows}</table>`;
+      .map(e => `<tr class="${e.isPlayer ? 'me' : ''}"><td${e.team && teamsOn() ? ` style="color:${TEAMS[e.team].color}"` : ''}>${esc(e.name)}</td><td>${e.kills}</td><td>${e.deaths}</td>${net ? `<td>${pingText(e)}</td>` : ''}</tr>`).join('');
+    bd.innerHTML = `<table><tr><th>Player</th><th>Kills</th><th>Deaths</th>${net ? '<th>Ping</th>' : ''}</tr>${rows}</table>`;
   }
+}
+
+// A person's ping to the host on the scoreboard (the host's own: 'host'; bots: nothing)
+function pingText(e) {
+  const g = e.isPlayer ? (NET.role === 'guest' ? NET.ping : -1) : e.ping;
+  return g === -1 ? 'host' : Number.isFinite(g) && g > 0 ? Math.round(g) + ' ms' : '';
 }
 
 // ---------- Touch ----------
@@ -8102,20 +8123,14 @@ function initPreview() {
   $('schar').onchange = () => refreshPreview();
   if (params.has('posecheck')) chooseMode('arena');
 }
-// The character grid: Midas the four soldiers; Pirates their four repainted counterparts.
-// In a team battle you pick from your own side's
-const TEAM_CHARS_NEW = { midas: [0, 1, 2, 3], pirates: [4, 5, 6, 7] };
-function syncChars() {
-  const sel = $('schar'), teams = TEAM_CHARS_NEW;
-  const ok = GAME_TEAMS && teams[myTeam] ? teams[myTeam].filter(i => MODELS[i]) : MODELS.map((m, i) => i);
-  const want = ok.includes(+sel.value) ? +sel.value : ok[0];
-  if (sel.options.length === ok.length && [...sel.options].every((o, k) => +o.value === ok[k])) { sel.value = want; return; }
-  sel.length = 0; ok.forEach(i => sel.add(new Option(MODELS[i].label, i))); sel.value = want;
-}
+// The model goes with the side you're on
+const TEAM_MODEL = { midas: 0, pirates: 1 };
+function syncChars() { $('schar').value = TEAM_MODEL[myTeam]; }
 // The preview shows the character you picked
 function refreshPreview() {
-  if (MODELS.length) syncChars();
-  setPreview(+$('schar').value);
+  if (!MODELS.length) return;
+  syncChars(); setPreview(+$('schar').value);
+  if (prev && pickerTeams !== GAME_TEAMS) buildPicker();
   pickerChanged();
 }
 function setPreview(i) {
@@ -8294,54 +8309,51 @@ function renderHost() {
   $('hbotnote').textContent = BOT_LEVEL ? `Bots fill the empty places, up to ${BOT_FILL} players${GAME_TEAMS ? ` (${TEAM_BOTS} a side)` : ''}.` : 'Only people, no bots.';
 }
 // Go! leaves the menu: it needs a name and a character (and the level loaded)
-const canGo = () => READY && PICKED && !!$('pname').value.trim() && !$('play').disabled && (NET.role !== 'guest' || !!(NET.conn && NET.conn.open));
+const picked = () => PICKED || !GAME_TEAMS; // (free for all: there's nothing to choose)
+const canGo = () => READY && picked() && !!$('pname').value.trim() && !$('play').disabled && (NET.role !== 'guest' || !!(NET.conn && NET.conn.open));
 function syncGo() {
   const b = $('joingo'), loading = !READY || $('play').disabled;
   b.disabled = !canGo();
   b.textContent = loading && READY ? $('play').textContent : 'Go!';
-  b.title = NET.role === 'guest' && !(NET.conn && NET.conn.open) ? 'Connect to the host first' : !$('pname').value.trim() ? 'Type your name first' : !PICKED ? 'Choose your player first' : '';
+  b.title = NET.role === 'guest' && !(NET.conn && NET.conn.open) ? 'Connect to the host first' : !$('pname').value.trim() ? 'Type your name first' : !picked() ? 'Choose your team first' : '';
 }
 // The character grid
 const myKey = () => NET.role === 'host' ? 'h' : (NET.peer && NET.peer.id) || '-';
 const myPickName = () => ($('pname').value.trim() || (NET.role === 'host' ? 'Host' : 'Guest')).slice(0, 16);
 function hostPicks() {
   const l = [];
-  if (PICKED) l.push([+$('schar').value, myPickName(), 'h']);
+  if (picked()) l.push([+$('schar').value, myPickName(), 'h']);
   for (const r of remotes) if (r.conn) l.push([r.modelIdx, r.name, r.conn.peer]);
   for (const [c, p] of LOBBY) if (p.model >= 0) l.push([p.model, p.name, c.peer]);
   return l;
 }
-const takenBy = (i, key) => PICKS.find(e => e[0] === i && e[2] !== key);
-const allTaken = key => MODELS.every((m, i) => takenBy(i, key));
-const blocked = (i, key) => !!takenBy(i, key) && !allTaken(key); // once every character is taken, later players double up
+let pickerTeams = null; // the game type the tiles were made for
 function buildPicker() {
   if (params.has('posecheck') || !prev) return;
-  const was = +$('schar').value, thumbs = [];
+  const was = +$('schar').value, thumbs = []; pickerTeams = GAME_TEAMS; skinTeams();
+  const lit = new THREE.HemisphereLight(0xffffff, 0x999999, 1.1), lights = prev.sc.children.filter(o => o.isLight && o.visible); // (lit evenly, whatever the level's light is)
+  lights.forEach(l => { l.visible = false; }); prev.sc.add(lit);
   for (let i = 0; i < MODELS.length; i++) { // portraits from the preview renderer
     setPreview(i); prev.rig.wrap.rotation.y = 0.35; animRig(prev.rig, 0, 0, false, 0);
     prev.r.render(prev.sc, prev.cam); thumbs[i] = prev.r.domElement.toDataURL('image/png');
   }
+  prev.sc.remove(lit); lights.forEach(l => { l.visible = true; });
   setPreview(was);
   const box = $('cpick'); box.textContent = '';
-  for (const t of ['midas', 'pirates']) {
-    const list = TEAM_CHARS_NEW[t].filter(i => MODELS[i]); if (!list.length) continue;
-    const g = document.createElement('div'); g.className = 'cteam';
-    g.innerHTML = `<h3><i style="background:${TEAMS[t].color}"></i>${TEAMS[t].name}</h3><div class="ctiles"></div>`;
-    for (const i of list) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'ctile'; b.dataset.i = i; b.setAttribute('aria-label', MODELS[i].label); b.title = MODELS[i].label;
-      b.innerHTML = `<img alt="" src="${thumbs[i]}"><span class="ctag"></span>`;
-      b.onclick = () => pick(i);
-      g.querySelector('.ctiles').append(b);
-    }
+  for (const t of GAME_TEAMS ? ['midas', 'pirates'] : [myTeam]) { // (free for all: just the one, as you'll look)
+    const i = TEAM_MODEL[t], g = document.createElement('div'); g.className = 'cteam';
+    g.innerHTML = `${GAME_TEAMS ? `<h3><i style="background:${TEAMS[t].color}"></i>${TEAMS[t].name}</h3>` : ''}<button type="button" class="ctile"><img alt="" src="${thumbs[i]}"></button><div class="cnames"></div>`;
+    const b = g.querySelector('.ctile'); b.dataset.i = i; b.setAttribute('aria-label', GAME_TEAMS ? TEAMS[t].name : 'Your character'); b.disabled = !GAME_TEAMS;
+    b.onclick = () => pick(i);
     box.append(g);
   }
   pickerChanged();
 }
 function pick(i) {
-  if (!MODELS[i] || blocked(i, myKey())) return;
-  const t = TEAM_CHARS_NEW.pirates.includes(i) ? 'pirates' : 'midas';
+  if (!MODELS[i]) return;
+  const t = i === TEAM_MODEL.pirates ? 'pirates' : 'midas';
   if (t !== myTeam) { const b = document.querySelector(`#teams button[data-team="${t}"]`); if (b) b.onclick(); }
-  PICKED = true; syncChars(); $('schar').value = i; refreshPreview();
+  PICKED = true; refreshPreview();
   if (NET.role === 'guest' && NET.joined) { if (NET.conn && NET.conn.open) NET.conn.send({ t: 'hello', name: myPickName(), model: i, tm: myTeam }); } // in the game: the host shows it now
   else if (NET.role === 'guest') lobbySend(true);
 }
@@ -8353,24 +8365,23 @@ function renderPicker() {
   if (NET.role === 'host') PICKS = hostPicks();
   const key = myKey(), me = PICKED ? +$('schar').value : -1;
   $('cpick').querySelectorAll('.ctile').forEach(b => {
-    const i = +b.dataset.i, other = takenBy(i, key), mine = i === me;
-    b.classList.toggle('mine', mine); b.classList.toggle('taken', !!other && !mine);
-    b.setAttribute('aria-pressed', mine); b.setAttribute('aria-disabled', !mine && blocked(i, key));
-    b.querySelector('.ctag').textContent = mine ? myPickName() : other ? other[1] : '';
+    const i = +b.dataset.i, mine = GAME_TEAMS && i === me;
+    b.classList.toggle('mine', mine); b.setAttribute('aria-pressed', mine);
+    const names = PICKS.filter(e => e[2] !== key && (!GAME_TEAMS || e[0] === i)).map(e => e[1]); if (mine) names.unshift(myPickName());
+    b.nextElementSibling.textContent = names.join(', '); // who's on that side (in a free for all, who else is in)
   });
   syncGo();
 }
-// Host: tell every connection (players and the ones still on the start page) who has which character
+// Host: tell every connection (players and the ones still on the start page) who is on which side
 function sendPicks() {
   if (NET.role !== 'host') return;
   PICKS = hostPicks(); renderPicker();
   const m = { t: 'picks', l: PICKS, lv: selLevel, tg: GAME_TEAMS, look: LOOK }; // (the look: guests on the start page see the host's)
   for (const c of [...remotes.map(r => r.conn), ...LOBBY.keys()]) if (c && c.open) try { c.send(m); } catch (e) {}
 }
-function onLobby(conn, m) { // a guest on the start page: its name and the character it wants (refused if someone has it)
+function onLobby(conn, m) { // a guest on the start page: its name and the side it wants
   const name = String(m.name || 'Guest').slice(0, 16), want = m.model | 0, cur = LOBBY.get(conn) || { model: -1 };
-  PICKS = hostPicks();
-  const ok = m.model >= 0 && !!MODELS[want] && !blocked(want, conn.peer);
+  const ok = m.model >= 0 && !!MODELS[want];
   LOBBY.set(conn, { name, model: ok ? want : m.model < 0 ? -1 : cur.model, seen: performance.now() });
   sendPicks();
 }
@@ -8379,7 +8390,7 @@ function lobbySend(force) {
   if (NET.role !== 'guest' || NET.go || NET.joined || !NET.conn || !NET.conn.open) return;
   if (!force && performance.now() - lastLobby < 1500) return;
   lastLobby = performance.now();
-  NET.conn.send({ t: 'lobby', name: myPickName(), model: PICKED ? +$('schar').value : -1 });
+  NET.conn.send({ t: 'lobby', name: myPickName(), model: picked() ? +$('schar').value : -1 });
 }
 function onPicks(m) {
   PICKS = (Array.isArray(m.l) ? m.l : []).filter(Array.isArray).map(e => [e[0] | 0, String(e[1] || '').slice(0, 16), String(e[2] || '')]);
@@ -8388,9 +8399,8 @@ function onPicks(m) {
   if (!NET.joined && m.look) useLook(m.look);
   if (MODELS.length && !NET.joined && !NET.go) {
     const me = +$('schar').value, rec = PICKS.find(e => e[2] === myKey());
-    if (PICKED && blocked(me, myKey())) { PICKED = false; note('Someone else just took that character', 2.5); }
-    if (PICKED && (!rec || rec[0] !== me || rec[1] !== myPickName())) lobbySend();
-    else if (!PICKED && rec) lobbySend();
+    if (picked() && (!rec || rec[0] !== me || rec[1] !== myPickName())) lobbySend();
+    else if (!picked() && rec) lobbySend();
   }
   renderPicker();
 }
@@ -8430,12 +8440,12 @@ function syncMenu() {
   document.querySelectorAll('.tog[data-for]').forEach(b => { const on = $(b.dataset.for).checked; b.textContent = b.dataset[on ? 'on' : 'off']; b.classList.toggle('on', on); });
 }
 syncMenu();
-// Team free for all: pick Midas or the Pirates (bots even the sides out; a guest tells the host)
+// Team battle: pick Team A or Team B (bots even the sides out; a guest tells the host)
 document.querySelectorAll('#teams button').forEach(b => b.onclick = () => {
   const was = P.team; myTeam = P.team = b.dataset.team;
   if (was !== P.team && NET.role === 'host' && READY && P.alive) respawn(P); // start on the new side
   document.querySelectorAll('#teams button').forEach(x => x.classList.toggle('on', x === b));
-  refreshPreview(); // your side's characters
+  refreshPreview(); // your side's shirt
   if (NET.role === 'guest' && NET.conn && NET.conn.open && NET.joined) NET.conn.send({ t: 'hello', name: P.name, model: playerModelIdx, tm: myTeam });
 });
 // Look panel: opens over the paused game with the scene showing through
@@ -8878,10 +8888,51 @@ const params = new URLSearchParams(location.search);
 // Test switch: ?test (or &test) turns on changes still being tried out before they go to everyone:
 // shots pass through the Fortress's invisible valley fence, and bodies fade out after 15 s
 const TEST = params.has('test');
-const NET = { role: params.get('join') ? 'guest' : 'host', hostId: params.get('join'), peer: null, conn: null, myId: 'h', joined: false, sendT: 0, nextRid: 1, spawnSeq: 0 };
+const NET = { role: params.get('join') ? 'guest' : 'host', hostId: params.get('join'), peer: null, conn: null, fast: null, myId: 'h', joined: false, sendT: 0, snT: 0, nextRid: 1, spawnSeq: 0, ping: 0, psAt: -1e9, hostClock: null }; // (hostClock: a guest's, from startGuest)
 if (NET.role === 'guest') document.body.classList.add('guest');
 P.id = 'h';
 const remotes = [], replicas = new Map(), gNades = [];
+// ----- Other people's movement, quick and smooth (2026-12-17) -----
+// Positions go NET_HZ times a second on a second, unreliable channel (the 'fast' one): a lost one isn't sent again, since a newer one is
+// already on its way, so nothing waits behind it (on the reliable channel, one lost message holds up everything after it). Each is stamped
+// with the sender's clock (ms), and the others are drawn a moment in the past (lineDelay), between two positions actually received, rather
+// than chasing the newest one (until now: 20 a second on the reliable channel, and a lerp toward the latest, about 70 ms behind and uneven).
+// With no fast channel (an older copy of the game at the other end) the reliable messages bring them, stamped the same way.
+const NET_HZ = 30, SN_DT = 0.05; // positions a second; the full snapshot (health, scores, pickups, ...) every SN_DT s, as before
+const netClock = () => ({ off: null, jit: 0, at: 0 });
+// A message stamped ts (the sender's clock) arrived: off, our clock minus theirs plus the quickest trip lately; jit, how much slower than that they tend to be
+function clockSeen(c, ts) {
+  const now = performance.now(), o = now - ts;
+  if (c.off === null || o < c.off || now - c.at > 5000) c.off = o; // (after 5 s of nothing: start over)
+  else c.off += Math.min(o - c.off, (now - c.at) * 0.001); // (creeps up 1 ms a second, to follow the trips getting slower)
+  c.jit += (o - c.off - c.jit) * 0.1; c.at = now;
+}
+// How far in the past (ms) to draw what a sender sends: a message's gap, and room for the slow trips
+const lineDelay = c => Math.max(35, Math.min(200, 1000 / NET_HZ + c.jit * 2 + 5));
+// The sender's time to draw them at now (null till a stamped message has come)
+const lineNow = c => (c && c.off !== null ? performance.now() - c.off - lineDelay(c) : null);
+// e.line: the positions received, oldest first, each with its stamp
+function linePush(e, ts, x, y, z, yaw, pitch) {
+  const L = e.line || (e.line = []);
+  if (L.length && ts <= L[L.length - 1].ts) return; // (old news: the fast channel can bring them out of order)
+  L.push({ ts, p: new V3(x, y, z), y: yaw, pt: pitch });
+  while (L.length > 2 && L[1].ts < ts - 1000) L.shift();
+}
+// Put e where it was at the sender's time t: between the positions either side, or on past the newest at its speed (100 ms at most) when the
+// next is late. A jump of over 6 m (a spawn, a teleport) isn't slid across. False when there's nothing to go on
+function lineAt(e, t) {
+  const L = e.line; if (t === null || !L || !L.length) return false;
+  let b = 0; while (b < L.length && L[b].ts < t) b++;
+  if (b === 0) { const s = L[0]; e.pos.copy(s.p); e.yaw = s.y; e.pitch = s.pt; return true; }
+  const past = b === L.length, i = past ? L.length - 1 : b, a = L[i - 1], c = L[i];
+  if (!a) { e.pos.copy(c.p); e.yaw = c.y; e.pitch = c.pt; return true; }
+  const gap = c.ts - a.ts, jump = a.p.distanceToSquared(c.p) > 36;
+  if (gap <= 0 || jump) { e.pos.copy(c.p); e.yaw = c.y; e.pitch = c.pt; if (jump) e.vel.set(0, 0, 0); return true; }
+  const f = past ? 1 + (gap < 250 ? Math.min(t - c.ts, 100) / gap : 0) : (t - a.ts) / gap;
+  e.pos.lerpVectors(a.p, c.p, f); e.yaw = a.y + wrap(c.y - a.y) * Math.min(f, 1); e.pitch = a.pt + (c.pt - a.pt) * Math.min(f, 1);
+  e.vel.subVectors(c.p, a.p).multiplyScalar(1000 / gap);
+  return true;
+}
 const ICE = { config: { iceServers: [
   { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:global.stun.twilio.com:3478' },
   { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
@@ -8920,12 +8971,12 @@ function applyFx(m) {
     } break;
     case 'co': if (m.id !== NET.myId && MODELS[m.m]) { const e = ents.find(o => o.id === m.id); ART.toCorpse(m.id, spawnCorpseAt(m.m, v3(m.p), m.y, e && e.rig, Array.isArray(m.v) ? v3(m.v) : null, pushOf(m.h))); } break;
     case 'rk': if (NET.role === 'guest' && Array.isArray(m.o) && Array.isArray(m.d)) launchRocket(ents.find(o => o.id === m.i) || {}, v3(m.o), v3(m.d), WEAPONS.bazooka, true); break;
-    default: if (NET.role === 'guest') RANGE.fx(m); // the host's mines (?dev)
+    default: if (NET.role === 'guest') RANGE.fx(m); // the host's weapon settings
   }
 }
 function updateRoster() {
   const el = $('roster'); if (!el) return;
-  el.textContent = remotes.length ? `In game: ${remotes.map(r => r.name).join(', ')}` : 'Send this link to friends. They join with their own name and character.';
+  el.textContent = remotes.length ? `In game: ${remotes.map(r => r.name).join(', ')}` : 'Send this link to friends. They join with their own name.';
   if (LOBBY) { sendPicks(); fitBots(); } // the grid's names, and bots make room for people (or fill in for them)
 }
 
@@ -8940,6 +8991,14 @@ function startHost() {
   });
   peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
   peer.on('connection', conn => {
+    if (conn.metadata && conn.metadata.fast) { // a guest's second, unreliable channel: their movement comes in on it, everyone's positions go out
+      const who = () => remotes.find(x => x.conn.peer === conn.peer);
+      conn.on('open', () => { const r = who(); if (r) r.fast = conn; });
+      conn.on('data', m => { const r = who(); if (!r || !m || m.t !== 'st') return; r.fast = conn; r.seen = performance.now(); guestState(r, m); });
+      const gone = () => { for (const r of remotes) if (r.fast === conn) r.fast = null; };
+      conn.on('close', gone); conn.on('error', gone);
+      return;
+    }
     conn.on('data', m => onGuestMsg(conn, m));
     conn.on('close', () => removeRemote(conn));
     conn.on('error', () => removeRemote(conn));
@@ -8957,7 +9016,7 @@ function onGuestMsg(conn, m) {
   let r = remotes.find(x => x.conn === conn);
   if (r) r.seen = performance.now();
   if (m.t === 'bye') { removeRemote(conn); try { conn.close(); } catch (e) {} return; }
-  if (m.t === 'ping') { const l = LOBBY.get(conn); if (l) l.seen = performance.now(); if (conn.open) conn.send({ t: 'pong' }); return; }
+  if (m.t === 'ping') { const l = LOBBY.get(conn); if (l) l.seen = performance.now(); if (conn.open) conn.send({ t: 'pong', c: m.c }); return; } // (c: their clock when they sent it, for their ping)
   if (m.t === 'lobby') { if (!r) onLobby(conn, m); return; }
   if (m.t === 'hello') {
     if (!MODELS.length) return;
@@ -8986,30 +9045,11 @@ function onGuestMsg(conn, m) {
   }
   if (!r) return;
   switch (m.t) {
-    case 'st':
-      r.lit = !!m.fl; // their flashlight
-      if (m.sh !== undefined) r.shots = Math.max(0, m.sh | 0); // the trigger pulls it counts itself (for its accuracy at the end)
-      if (m.s !== r.spawnSeq || !r.alive) break;
-      r.target.set(m.p[0], m.p[1], m.p[2]); r.vel.set(m.v[0], m.v[1], m.v[2]);
-      r.yaw = m.yaw + Math.PI; r.pitch = m.pitch; r.h = m.h === CROUCH_H ? CROUCH_H : STAND_H;
-      if (m.w !== r.wpn && WEAPONS[m.w]) { r.wpn = m.w; setRigWeapon(r.rig, m.w); }
-      r.ax = m.ax & 15; // aiming, reloading, a grenade in hand, throwing (actFlags)
-      r.art = Math.max(0, Math.min(3, m.ar | 0)); r.artC = Math.max(0, Math.min(5, m.ac | 0)); // draw mode: 1 the pen, 2 the spray can, and its colour
-      if (Array.isArray(m.bt)) r.gBats = m.bt.slice(0, 4).map(x => Math.max(0, Math.min(9, x | 0))); // their batteries, to show on their belt
-      if (m.inv) {
-        r.inv = Object.keys(m.inv).filter(k => WEAPONS[k]); r.ammoBy = {};
-        for (const k of r.inv) r.ammoBy[k] = { mag: +m.inv[k][0] || 0, res: +m.inv[k][1] || 0 };
-        if (r.ammoBy[r.wpn]) { r.ammo = r.ammoBy[r.wpn].mag; r.reserve = r.ammoBy[r.wpn].res; }
-      }
-      r.nades = m.n | 0;
-      VEH.remoteState(r, m.vs);
-      break;
+    case 'st': guestState(r, m); break;
     case 'hit': { const t = ents.find(e => e.id === m.id); if (t && (r.alive || t === r)) damage(t, Math.min(999, Math.max(0, +m.amt || 0)), r, ICON[m.w] ? m.w : 'gun', !!m.head); break; }
     case 'chat': { const x = String(m.x || '').replace(/\s+/g, ' ').trim().slice(0, 120); if (x) { chatLine(r.name, x, false); broadcast({ t: 'chat', n: r.name, x }, conn); } break; }
     case 'cam': r.camOn = !!m.on; break;
     case 'drop': if (WEAPONS[m.id] && Array.isArray(m.p) && m.p.length === 3 && m.p.every(Number.isFinite) && v3(m.p).distanceTo(r.pos) < 12) addPickup(m.id, v3(m.p), { dropped: true, ammo: Math.max(0, Math.min(WEAPONS[m.id].mag * 3, +m.a || 0)), life: RANGE.dropLife() }); break; // a guest threw down a weapon
-    case 'mine': if (r.alive && Array.isArray(m.p) && m.p.length === 3 && m.p.every(Number.isFinite)) RANGE.mine(v3(m.p), r, m.n); break; // a guest set a mine, on the surface m.n faces out of
-    case 'mshot': if (r.alive && Number.isInteger(m.i)) RANGE.mineShot(m.i, r); break; // a guest shot a mine: it goes off
     case 'rkt': { const o = v3(m.o), now = performance.now(); if (o.distanceTo(r.pos) < 6 && now - (r._rkt || 0) > 2500) { r._rkt = now; launchRocket(r, o, v3(m.d), WEAPONS.bazooka); } break; }
     case 'nade': throwNade(r, v3(m.o), v3(m.v), Math.max(0.01, Math.min(m.im ? 15 : NADE_FUSE, +m.f || NADE_FUSE)), !!m.im); break;
     case 'fx': if (m.m && m.m.t !== 'co' && m.m.t !== 'wa' && m.m.t !== 'fd' && m.m.t !== 'cs' && m.m.t !== 'look' && m.m.t !== 'wset') { applyFx(m.m); broadcast(m.m, conn); } break;
@@ -9022,10 +9062,33 @@ function onGuestMsg(conn, m) {
     default: VEH.onGuestMsg(r, m);
   }
 }
+// A guest's own state (NET_HZ a second, on either channel): where they are, their aim, what they carry
+function guestState(r, m) {
+  const ts = typeof m.ts === 'number' && Number.isFinite(m.ts) ? m.ts : null; // (an older copy of the game sends no stamp)
+  if (ts !== null) { if (ts <= (r.stTs || -Infinity)) return; r.stTs = ts; } // (old news: the fast channel can bring them out of order)
+  r.lit = !!m.fl; // their flashlight
+  if (Number.isFinite(m.pg)) r.ping = Math.max(0, Math.min(9999, m.pg | 0)); // their ping to us (the scoreboard)
+  if (m.sh !== undefined) r.shots = Math.max(0, m.sh | 0); // the trigger pulls it counts itself (for its accuracy at the end)
+  if (m.s !== r.spawnSeq || !r.alive) return;
+  r.target.set(m.p[0], m.p[1], m.p[2]); r.vel.set(m.v[0], m.v[1], m.v[2]);
+  r.yaw = m.yaw + Math.PI; r.pitch = m.pitch; r.h = m.h === CROUCH_H ? CROUCH_H : STAND_H;
+  if (ts !== null) { clockSeen(r.clock || (r.clock = netClock()), ts); linePush(r, ts, m.p[0], m.p[1], m.p[2], r.yaw, r.pitch); }
+  if (m.w !== r.wpn && WEAPONS[m.w]) { r.wpn = m.w; setRigWeapon(r.rig, m.w); }
+  r.ax = m.ax & 15; // aiming, reloading, a grenade in hand, throwing (actFlags)
+  r.art = Math.max(0, Math.min(3, m.ar | 0)); r.artC = Math.max(0, Math.min(5, m.ac | 0)); // draw mode: 1 the pen, 2 the spray can, and its colour
+  if (Array.isArray(m.bt)) r.gBats = m.bt.slice(0, 4).map(x => Math.max(0, Math.min(9, x | 0))); // their batteries, to show on their belt
+  if (m.inv) {
+    r.inv = Object.keys(m.inv).filter(k => WEAPONS[k]); r.ammoBy = {};
+    for (const k of r.inv) r.ammoBy[k] = { mag: +m.inv[k][0] || 0, res: +m.inv[k][1] || 0 };
+    if (r.ammoBy[r.wpn]) { r.ammo = r.ammoBy[r.wpn].mag; r.reserve = r.ammoBy[r.wpn].res; }
+  }
+  r.nades = m.n | 0;
+  VEH.remoteState(r, m.vs);
+}
 function removeRemote(conn) {
   if (LOBBY.delete(conn)) sendPicks();
   const i = remotes.findIndex(x => x.conn === conn); if (i < 0) return;
-  const r = remotes[i]; remotes.splice(i, 1);
+  const r = remotes[i]; remotes.splice(i, 1); if (r.fast) { try { r.fast.close(); } catch (e) {} r.fast = null; }
   scene.remove(r.mesh); const k = ents.indexOf(r); if (k >= 0) ents.splice(k, 1);
   note(`${r.name} left`, 2); updateRoster(); closeVoice(conn.peer); VEH.onLeave(r);
 }
@@ -9044,16 +9107,29 @@ function dropSilentRemotes() {
 function updateRemotes(dt) {
   for (const r of remotes) {
     if (!r.alive) { r.respawnT -= dt; if (r.respawnT <= 0) respawn(r); continue; }
-    r.pos.lerp(r.target, Math.min(1, dt * 14));
+    if (lineAt(r, lineNow(r.clock))) r.yawV = r.yaw; // (where they were a moment ago, as sent: no more smoothing on top)
+    else r.pos.lerp(r.target, Math.min(1, dt * 14));
     r.mesh.position.copy(r.pos); r.mesh.rotation.set(0, smoothYaw(r, dt), 0); // (upright: a vehicle seat tilts the body with the vehicle)
     r.onGround = Math.abs(r.vel.y) < 1;
     actsFor(r); if (VEH.rides(r.id)) clipOff(r.rig); else animRig(r.rig, dt, Math.hypot(r.vel.x, r.vel.z), r.h < STAND_H, r.pitch, travelDir(r.rig, r.vel), airOf(r, dt)); crouchHit(r); stepSound(r, dt); // (sitting in a vehicle: it poses them, VEH.after)
     updateNameTag(r);
   }
 }
+// Where everyone is, for the fast channel: [id, x, y, z, yaw, pitch, stamp]. A guest goes on as they sent it, not as drawn here (that's a
+// moment in the past already), stamped with when they sent it on this clock
+function posSnap() {
+  const now = +performance.now().toFixed(1), e = [];
+  for (const o of ents) {
+    if (!o.alive) continue;
+    const s = o.isRemote && o.line && o.line.length && o.clock && o.clock.off !== null ? o.line[o.line.length - 1] : null;
+    if (s) e.push([o.id, +s.p.x.toFixed(2), +s.p.y.toFixed(2), +s.p.z.toFixed(2), +s.y.toFixed(3), +s.pt.toFixed(2), +Math.min(now, s.ts + o.clock.off).toFixed(1)]);
+    else e.push([o.id, +o.pos.x.toFixed(2), +o.pos.y.toFixed(2), +o.pos.z.toFixed(2), +(o.isPlayer ? o.yaw + Math.PI : o.yaw).toFixed(3), +o.pitch.toFixed(2), now]);
+  }
+  return { t: 'ps', ts: now, e };
+}
 function snapshot() {
   return {
-    t: 'sn', lim: KILL_LIMIT, over: matchOver, pv: PROX_VOICE,
+    t: 'sn', ts: +performance.now().toFixed(1), lim: KILL_LIMIT, over: matchOver, pv: PROX_VOICE,
     gh: LV && LV.gate ? Math.ceil(GATE.hp) : null, gl: LV && LV.gate ? Math.ceil(gateLock) : null,
     gt: LV && LV.gate ? (gateOpen() ? 1 : 0) : null, // the fort's gate
     e: ents.map(e => ({
@@ -9061,6 +9137,7 @@ function snapshot() {
       p: arr(e.pos), y: +(e.isPlayer ? e.yaw + Math.PI : e.yaw).toFixed(3), pt: +e.pitch.toFixed(2), ax: actFlags(e), c: e.h < STAND_H ? 1 : 0, a: e.alive, w: e.isPlayer ? curW : e.wpn,
       hp: Math.ceil(e.health), k: e.kills, d: e.deaths, tm: e.team || null,
       cm: e.isPlayer ? (CAM.stream ? 1 : 0) : (e.camOn ? 1 : 0),
+      pg: e.isPlayer ? -1 : e.isRemote ? (e.ping === undefined ? null : e.ping) : null, // ping to the host (-1: the host)
       ar: e.isPlayer ? ART.state() : e.art | 0, ac: e.isPlayer ? ART.colour() : e.artC | 0, // drawing: the pen (1) or the spray can (2), and its colour
       fl: (e.isPlayer ? RANGE.lightOn() : e.isRemote ? e.lit : e.alive && (nightOn() || darkNear(e.pos, 0.5))) ? 1 : 0, // flashlights (the bots' are on at dusk and night, and in a dark place)
       iv: (e.isPlayer ? P.inv : e.inv) || [], bt: e.isPlayer ? RANGE.bats() : e.isRemote ? e.gBats || [0, 0, 0, 0] : [0, 0, e.nades | 0, 0], // what they carry, to show on them
@@ -9080,7 +9157,7 @@ function snapshot() {
 // ----- Guest -----
 function startGuest() {
   // Detach first: close/error callbacks from a previous attempt must not overwrite this attempt's state.
-  const old = NET.peer; NET.peer = null; NET.conn = null; NET.joined = false;
+  const old = NET.peer; NET.peer = null; NET.conn = null; NET.fast = null; NET.joined = false; NET.ping = 0; NET.psAt = -1e9; NET.hostClock = netClock();
   clearInterval(NET.beat); clearTimeout(NET.connectTimer);
   if (old) old.destroy();
   for (const id of Object.keys(VOICE.calls)) closeVoice(id);
@@ -9103,8 +9180,8 @@ function startGuest() {
       NET.beat = setInterval(() => {
         if (NET.peer !== peer) return;
         if (performance.now() - NET.hostSeen > 30000) { fail('The host stopped responding. Keep their game open, then retry.'); return; }
-        if (conn.open) conn.send({ t: 'ping' });
-      }, 2000); // a timer, not the frame loop; pong also detects silent mobile connection loss
+        if (conn.open) conn.send({ t: 'ping', c: +performance.now().toFixed(1) });
+      }, 1000); // a timer, not the frame loop; pong also detects silent mobile connection loss, and gives our ping
       syncGo();
     });
     conn.on('data', m => { if (NET.peer === peer) { NET.hostSeen = performance.now(); onHostMsg(m); } });
@@ -9119,8 +9196,27 @@ function startGuest() {
     fail(e.type === 'peer-unavailable' ? 'Host not found. Ask them for a fresh invite link.' : 'Connection problem (' + e.type + '). Retry, or try another network.');
   });
 }
+// The fast channel to the host (once we're in): positions both ways, NET_HZ a second, never waiting on a lost one
+function openFast() {
+  const peer = NET.peer; if (!peer || NET.fast) return;
+  const f = peer.connect(NET.hostId, { reliable: false, serialization: 'json', metadata: { fast: 1 } }); NET.fast = f;
+  f.on('data', m => { if (NET.peer === peer && NET.fast === f && m && m.t === 'ps') { NET.hostSeen = performance.now(); onPositions(m); } });
+  const gone = () => { if (NET.fast !== f) return; NET.fast = null; setTimeout(() => { if (NET.peer === peer && NET.joined) openFast(); }, 3000); }; // (try again: meanwhile the reliable channel carries them)
+  f.on('close', gone); f.on('error', gone);
+}
+// Positions are coming on the fast channel (an older host never sends them): the snapshot's then only for the rest
+const fastLive = () => performance.now() - NET.psAt < 1000;
+function onPositions(m) {
+  if (!Array.isArray(m.e) || !Number.isFinite(m.ts)) return;
+  NET.psAt = performance.now(); clockSeen(NET.hostClock, m.ts);
+  for (const d of m.e) {
+    if (!Array.isArray(d) || d.length < 7 || d[0] === NET.myId) continue;
+    const r = replicas.get(d[0]); if (!r || !r.alive || !d.slice(1, 7).every(Number.isFinite)) continue;
+    linePush(r, d[6], d[1], d[2], d[3], d[4], d[5]); r.target.set(d[1], d[2], d[3]);
+  }
+}
 function guestConnectionFailed(message) {
-  const peer = NET.peer; NET.peer = null; NET.conn = null; NET.joined = false; NET.go = false;
+  const peer = NET.peer; NET.peer = null; NET.conn = null; NET.fast = null; NET.joined = false; NET.go = false;
   clearInterval(NET.beat); clearTimeout(NET.connectTimer);
   if (peer) peer.destroy();
   P.alive = false;
@@ -9137,7 +9233,7 @@ function onHostMsg(m) {
   if (!m || typeof m !== 'object') return;
   switch (m.t) {
     case 'welcome':
-      NET.myId = m.id; P.id = m.id; NET.joined = true; if (typeof m.tg === 'boolean') GAME_TEAMS = m.tg; KILL_LIMIT = m.lim; matchOver = !!m.over;
+      NET.myId = m.id; P.id = m.id; NET.joined = true; openFast(); if (typeof m.tg === 'boolean') GAME_TEAMS = m.tg; KILL_LIMIT = m.lim; matchOver = !!m.over;
       if (m.ws) RANGE.fx({ t: 'wset', s: m.ws }); // the host's weapon settings
       if (m.look) useLook(m.look); // and sky
       NET.wantLevel = m.level; NET.holeQ = []; ART.hold(); // the holes and paint that come after the welcome ('hl', 'pl') wait here until the level is in
@@ -9153,6 +9249,7 @@ function onHostMsg(m) {
     case 'pl': ART.joinLog(m); break; // the paint so far, after the welcome
     case 'hl': if (Array.isArray(m.h)) m.h.slice(0, HOLE_CHUNK).forEach(h => { if (NET.holeQ) NET.holeQ.push(h); else addSentHole(h); }); break; // the holes so far, after the welcome
     case 'sn': applySnapshot(m); break;
+    case 'pong': if (Number.isFinite(m.c)) { const rtt = performance.now() - m.c; if (rtt >= 0 && rtt < 30000) NET.ping = NET.ping ? NET.ping * 0.7 + rtt * 0.3 : rtt; P.ping = Math.round(NET.ping); } break;
     case 'spawn': NET.spawnSeq = m.n; guestSpawn(v3(m.p), m.y); break;
     case 'died':
       P.alive = false; P.health = 0; P.push = pushOf(m.h); sDeath();
@@ -9175,7 +9272,7 @@ function onHostMsg(m) {
       if (typeof m.tg === 'boolean' && m.tg !== GAME_TEAMS) { GAME_TEAMS = m.tg; updateGoal(); refreshPreview(); } // the host may have changed the game type
       if (!locked && $('overlay').style.display === 'none') { if (isTouch) setPlaying(true); else setAway(true); }
       break;
-    case 'picks': onPicks(m); break; // the start page: who has which character, the host's level and game type
+    case 'picks': onPicks(m); break; // the start page: who is on which side, the host's level and game type
     default: if (!VEH.onHostMsg(m)) applyFx(m);
   }
 }
@@ -9184,7 +9281,8 @@ function applySnapshot(s) {
   if (s.gt !== null && s.gt !== undefined) setGate(!!s.gt);
   if (s.gh !== null && s.gh !== undefined) GATE.hp = +s.gh;
   if (s.gl !== null && s.gl !== undefined) gateLock = +s.gl || 0;
-  const seen = new Set();
+  const seen = new Set(), ts = Number.isFinite(s.ts) ? s.ts : null, fast = fastLive();
+  if (ts !== null && !fast) clockSeen(NET.hostClock, ts);
   for (const d of s.e) {
     if (d.i === NET.myId) { if (d.tm) P.team = d.tm; P.health = d.hp; P.kills = d.k; P.deaths = d.d; if (!d.a) P.alive = false; continue; }
     seen.add(d.i);
@@ -9197,10 +9295,14 @@ function applySnapshot(s) {
       r.pos.copy(r.target); r.mesh = makeBotMesh(r, mi); scene.add(r.mesh);
       replicas.set(d.i, r); ents.push(r);
     }
-    r.prev.copy(r.target); r.target.set(d.p[0], d.p[1], d.p[2]);
-    r.vel.copy(r.target).sub(r.prev).multiplyScalar(20);
-    if (r.vel.length() > 25) r.vel.set(0, 0, 0);
-    if (d.a && !r.alive) { r.pos.copy(r.target); r.yawV = d.y; quietRig(r.rig); }
+    if (d.a && !r.alive) { r.line = null; r.target.set(d.p[0], d.p[1], d.p[2]); r.pos.copy(r.target); r.yawV = d.y; quietRig(r.rig); } // (back from the dead: no sliding from where they fell)
+    if (ts !== null && !fast) linePush(r, ts, d.p[0], d.p[1], d.p[2], d.y, +d.pt || 0); // (on the fast channel, positions come there)
+    if (ts === null) { // an older host: as before
+      r.prev.copy(r.target); r.target.set(d.p[0], d.p[1], d.p[2]);
+      r.vel.copy(r.target).sub(r.prev).multiplyScalar(20);
+      if (r.vel.length() > 25) r.vel.set(0, 0, 0);
+    }
+    r.ping = d.pg === -1 ? -1 : Number.isFinite(d.pg) ? d.pg : undefined;
     Object.assign(r, { ax: d.ax & 15, name: d.n, yaw: d.y, pitch: +d.pt || 0, h: d.c ? CROUCH_H : STAND_H, kills: d.k, deaths: d.d, health: d.hp, alive: d.a, team: d.tm || undefined, camOn: !!d.cm, art: Math.max(0, Math.min(3, d.ar | 0)), artC: Math.max(0, Math.min(5, d.ac | 0)) });
     r.mesh.visible = d.a;
     if (d.w && d.w !== r.wpn && WEAPONS[d.w]) { r.wpn = d.w; setRigWeapon(r.rig, d.w); }
@@ -9228,7 +9330,8 @@ function applySnapshot(s) {
 function updateReplicas(dt, now) {
   for (const r of replicas.values()) {
     if (!r.alive) continue;
-    r.pos.lerp(r.target, Math.min(1, dt * 14));
+    if (lineAt(r, lineNow(NET.hostClock))) r.yawV = r.yaw; // (where they were a moment ago, as sent: no more smoothing on top)
+    else r.pos.lerp(r.target, Math.min(1, dt * 14));
     r.mesh.position.copy(r.pos); r.mesh.rotation.set(0, smoothYaw(r, dt), 0); // (upright: a vehicle seat tilts the body with the vehicle)
     r.onGround = Math.abs(r.vel.y) < 1;
     actsFor(r); if (VEH.rides(r.id)) clipOff(r.rig); else animRig(r.rig, dt, Math.hypot(r.vel.x, r.vel.z), r.h < STAND_H, r.pitch, travelDir(r.rig, r.vel), airOf(r, dt)); crouchHit(r); stepSound(r, dt); // (sitting in a vehicle: it poses them, VEH.after)
@@ -9245,12 +9348,17 @@ function showGuestResults(m) {
   if (document.pointerLockElement) document.exitPointerLock(); else setPlaying(false);
 }
 function netTick(dt) {
-  NET.sendT -= dt; if (NET.sendT > 0) return; NET.sendT = 0.05;
-  if (NET.role === 'host') { if (remotes.length) broadcast(snapshot()); }
-  else if (NET.conn && NET.conn.open && NET.joined) {
+  if ((NET.sendT -= dt) > 0) return; NET.sendT = Math.max(0, NET.sendT + 1 / NET_HZ); // (NET_HZ a second, on average, at any frame rate)
+  const sn = (NET.snT -= 1 / NET_HZ) <= 0; if (sn) NET.snT += SN_DT;
+  if (NET.role === 'host') {
+    if (sn && remotes.length) broadcast(snapshot());
+    const fast = remotes.filter(r => r.fast && r.fast.open);
+    if (fast.length) { const m = posSnap(); for (const r of fast) r.fast.send(m); }
+  } else if (NET.conn && NET.conn.open && NET.joined) {
     syncAmmo();
-    NET.conn.send({
-      t: 'st', s: NET.spawnSeq, fl: RANGE.lightOn() ? 1 : 0, sh: P.shots | 0, p: arr(P.pos), v: arr(P.vel), yaw: +P.yaw.toFixed(3), pitch: +P.pitch.toFixed(3), ax: actFlags(P), h: P.h, w: curW, n: P.nades, bt: RANGE.bats(), ar: ART.state(), ac: ART.colour(),
+    const ch = NET.fast && NET.fast.open && fastLive() ? NET.fast : NET.conn; // (the fast channel once the host's positions come on it: the host understands it)
+    ch.send({
+      t: 'st', ts: +performance.now().toFixed(1), pg: Math.round(NET.ping), s: NET.spawnSeq, fl: RANGE.lightOn() ? 1 : 0, sh: P.shots | 0, p: arr(P.pos), v: arr(P.vel), yaw: +P.yaw.toFixed(3), pitch: +P.pitch.toFixed(3), ax: actFlags(P), h: P.h, w: curW, n: P.nades, bt: RANGE.bats(), ar: ART.state(), ac: ART.colour(),
       inv: Object.fromEntries((P.inv || []).map(id => [id, [P.ammoBy[id].mag, P.ammoBy[id].res]])), vs: VEH.myState(),
     });
   }
@@ -9412,7 +9520,7 @@ function updateCamGrid() {
   }
 }
 if (NET.role === 'host') { startHost(); setInterval(dropSilentRemotes, 1000); }
-else startGuest(); // a guest connects straight away, to see who has which character
+else { if (Math.random() < 0.5) myTeam = P.team = 'pirates'; startGuest(); } // (a side to be on if a free for all turns into a team battle) a guest connects straight away, to see who is on which side
 // Leaving (closing the tab, navigating away): say goodbye and close the connections, so nobody is left looking at a frozen
 // avatar and camera tile. If the goodbye never makes it out, the host's silence check catches it.
 addEventListener('pagehide', () => {
@@ -9944,6 +10052,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=62"></script>
+<script src="range.js?v=63"></script>
 </body>
 </html>
