@@ -219,7 +219,7 @@
       const [o, dir] = shotLine(new V3(Math.cos(th) * r, Math.sin(th) * r, -1).normalize().applyQuaternion(q), targets);
       ray.set(o, dir); ray.far = 250;
       const hit = castShot(ray, targets);
-      if (i < 4) tracer(start, hit ? hit.point : o.clone().addScaledVector(dir, 250), w.tracer, w.trW, w.trLife, true);
+      if (i < 20) tracer(start, hit ? hit.point : o.clone().addScaledVector(dir, 250), w.tracer, w.trW, w.trLife, true);
       if (!hit) continue;
       const ud = hit.object.userData;
       const fk = fallK(g, hit.distance);

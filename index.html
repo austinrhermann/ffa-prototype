@@ -6694,7 +6694,7 @@ function botShoot(b, t, dist) {
     let aim = seen.part ? seen.p.clone() : new V3(t.pos.x, t.pos.y + (hd ? t.h - 0.1 : t.h * 0.65), t.pos.z);
     if (!hit) aim = botMiss(start, tv && Math.random() < 0.5 ? new V3(tv.pos.x + (Math.random() - 0.5) * 1.2, tv.pos.y + (tv.kind === 'motorcycle' ? 0.6 : 1.4) + (Math.random() - 0.5) * 0.8, tv.pos.z + (Math.random() - 0.5) * 1.2)
       : aim.add(new V3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.6)), marks, vHit);
-    if (i < 3) tracer(start, aim, w.tracer, w.trW, w.trLife);
+    if (i < 15) tracer(start, aim, w.tracer, w.trW, w.trLife); // (5x the Battery Gun's tracers, 2026-12-18: 3 until then; 4 for players, now 20)
     if (hit) { total += (hd ? (w.botHead || w.head) : w.dmg) * falloffAt(w, dist); head = head || hd; }
   }
   addHoles(marks);
@@ -10194,6 +10194,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=70"></script>
+<script src="range.js?v=71"></script>
 </body>
 </html>
