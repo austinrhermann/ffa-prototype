@@ -421,7 +421,7 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
       <dt>M</dt><dd>Mute or unmute your mic</dd>
       <dt>N</dt><dd>Turn your camera on or off</dd>
       <dt>Enter</dt><dd>Chat with everyone in the game</dd>
-      <dt>\</dt><dd>24 frames a second, or full frame rate</dd>
+      <dt>\</dt><dd>Full frame rate, or 24 frames a second</dd>
       <dt>Tab</dt><dd>Scoreboard (the host: weapon settings, with the scores)</dd>
       <dt>Esc</dt><dd>Pause and settings</dd>
     </dl>
@@ -7672,12 +7672,12 @@ function setGfx(lv) {
 $('sgfx').value = GFX.lv; $('ogfx').textContent = GFX_NAMES[GFX.lv - 1];
 $('sgfx').oninput = e => setGfx(+e.target.value);
 $('sthird').checked = !!CTL.third; $('sthird').onchange = e => { CTL.third = e.target.checked; saveCtl(); }; // View: first or third person
-// The look: characters at 12 poses a second (ANIM) in a game drawn 24 times a second (PIC_FPS). \ while playing draws it at full speed instead, and back; that's remembered
+// The look: characters at 12 poses a second (ANIM) in a game drawn at the full frame rate. \ while playing draws the whole game 24 times a second instead (PIC_FPS), and back; that's remembered
 const ANIM = { step: true, fps: 12, hands: true, move: false }, PIC_FPS = 24; // hands: your own first-person body steps too; move: bodies hold their place between poses as well, instead of gliding
-for (const k of ['stop', 'stopFps', 'stopHands', 'pic', 'picFps']) delete CTL[k]; // (the old tuning settings, gone since 2026-12-16)
+for (const k of ['stop', 'stopFps', 'stopHands', 'pic', 'picFps', 'fullFps']) delete CTL[k]; // (the old tuning settings, gone since 2026-12-16)
 function picKey(code) {
   if (code !== 'Backslash') return false;
-  CTL.fullFps = !CTL.fullFps; saveCtl(); note(CTL.fullFps ? 'Full frame rate' : PIC_FPS + ' frames a second', 2); return true;
+  CTL.pic24 = !CTL.pic24; saveCtl(); note(CTL.pic24 ? PIC_FPS + ' frames a second' : 'Full frame rate', 2); return true;
 }
 // Hints: a short prompt the moment it matters, shown once per browser and then never again (a few times, before 2026-12-07)
 const HINTS = (() => { try { return JSON.parse(localStorage.getItem('tse.hints') || '{}'); } catch (e) { return {}; } })(), hintSeen = new Set();
@@ -9953,11 +9953,11 @@ function swayGear(dt) {
   }
 }
 // ---------- The whole game's frame rate ----------
-// The picture is only drawn PIC_FPS times a second (\ while playing turns that off and on), and the last one stays up in between. The game runs on underneath at full
+// Full, unless \ while playing turned on PIC_FPS: then the picture is only drawn that many times a second, and the last one stays up in between. The game runs on underneath at full
 // speed. The short effects wait to age until they've been in a picture, so no flash or tracer is missed.
 const PIC = { n: -1, w: 0, h: 0, fx: 0, flash: false };
 function picDue(now) {
-  if (CTL.fullFps) return true;
+  if (!CTL.pic24) return true;
   const n = Math.floor(now * PIC_FPS / 1000), c = renderer.domElement;
   const due = n !== PIC.n || c.width !== PIC.w || c.height !== PIC.h; // (a canvas that changed size is blank until it's drawn again)
   PIC.n = n; return due;
@@ -10051,7 +10051,7 @@ function loop(now) {
   updateHoverTags(dt);
   updatePlayerRig(dt);
   renderPreview(dt);
-  { const wait = !CTL.fullFps && !KC.on; updateFx(wait ? 0 : dt + PIC.fx); PIC.fx = wait ? PIC.fx + dt : 0; } updateHealFx(dt); // (the kill cam ages its own)
+  { const wait = !!CTL.pic24 && !KC.on; updateFx(wait ? 0 : dt + PIC.fx); PIC.fx = wait ? PIC.fx + dt : 0; } updateHealFx(dt); // (the kill cam ages its own)
   updateGate(dt);
   updateTowerDoorVis(dt);
   updateLockDoor(dt);
