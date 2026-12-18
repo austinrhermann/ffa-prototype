@@ -56,7 +56,7 @@
     },
     blast: { max: 20, ring: 0.5, show: false }, // max: damage in the centre ring; ring: width of each ring (m); show: draw them where a blast goes off
     throw: { fuse: 2.25 },                   // seconds from pulling the pin (hold to cook)
-    tube: { launch: 40, reload: 1.6, slow: 1 }, // launch: how hard it lobs the shell (the grenade throw is 25); slow: your speed while you carry it
+    tube: { launch: 32, reload: 1.6, slow: 1 }, // launch: how hard it lobs the shell (the grenade throw is 25); slow: your speed while you carry it
     knife: { front: 4, back: 20, reach: 2 }, // (back: a stab in the back kills, all of everyone's health)
     move: { walk: 5, run: 15.5, jump: 12 }, // spread added walking, running, in the air (crouching: each gun's crouch)
     targets: { strafe: 0.5, heal: 3 },       // strafe: lane dummies pace side to side at this speed (m/s); heal: your damage wears off after this long
@@ -78,6 +78,7 @@
   const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
   // (2026-12-18 playtest: the Pistol keeps half its walking spread, was 5; you carry at most 4 D and 2 F, was 8 and 4. Numbers saved at the old defaults take the new ones.)
   if (S.guns.pistol.moving === 5) S.guns.pistol.moving = DEFAULTS.guns.pistol.moving;
+  if (S.tube.launch === 40) S.tube.launch = DEFAULTS.tube.launch; // (the F tube's shell 20% slower, 2026-12-18)
   if (S.ammo.D.max === 8) S.ammo.D.max = DEFAULTS.ammo.D.max; if (S.ammo.F.max === 4) S.ammo.F.max = DEFAULTS.ammo.F.max;
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
@@ -534,6 +535,7 @@
   const hpEl = document.createElement('canvas'); hpEl.id = 'rhp';
   const hudEl = document.createElement('canvas'); hudEl.id = 'rhud';
   document.body.append(panel, hpEl, hudEl); ($('hud') || document.body).append(cross);
+  let adsT = 0; const CROSS_WAIT = 0.3, CROSS_FADE = 0.25;
   let crossR = 0, crossV = 0, hitT = 0, hitCol = '#fff', killT = 0, crossCss = '';
   cross.innerHTML = '<i></i><i></i>'; // the kill X's two strokes
   // A health circle over each player's head (and over their name when it shows), so you can see who's hurt
@@ -977,7 +979,9 @@
       else if (crossR < 2.5) css = `${dsp};width:5px;height:5px;background:${col};border:0`;
       else { const d = (2 * crossR).toFixed(1) + 'px'; css = `${dsp};width:${d};height:${d};background:none;border:1.5px solid ${col}`; }
       // Only while aiming down the sights: it fades in as the sights come up and out as they go down (a hit or a kill still shows, 2026-12-18)
-      const crossK = Math.max(adsK > 0.02 ? adsK : 0, hitT > 0 || killT > 0 ? 1 : 0);
+      // (2026-12-18: later still: it waits until the sights have been up CROSS_WAIT s, then fades in over CROSS_FADE s; it goes as the sights come down)
+      adsT = adsK > 0.5 ? adsT + dt : 0;
+      const crossK = Math.max(Math.min(adsK, Math.max(0, Math.min(1, (adsT - CROSS_WAIT) / CROSS_FADE))), hitT > 0 || killT > 0 ? 1 : 0);
       css += `;opacity:${(S.cross.opacity / 100 * crossK).toFixed(2)}`;
       if (css !== crossCss) { crossCss = css; cross.style.cssText = css; } // (only when it changes: a style write every frame makes the page redo its layout)
       for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t -= dt; f.m.material.opacity = Math.min(0.9, f.t / 1.2); if (f.t <= 0) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); } }

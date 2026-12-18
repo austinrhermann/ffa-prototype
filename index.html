@@ -4818,7 +4818,7 @@ function updateHoverTags(dt) {
 const FPV_BODY = new URLSearchParams(location.search).get('fpv') !== 'vm', FPV_FWD = 0.25;
 let bodyK = 0;
 let tpOn = false; // third person (Settings > View): the camera sits behind your shoulder and your whole body and gun are drawn like anyone else's
-const TP = { back: 2.6, side: 0.55, up: 0.2, backAds: 1.5, sideAds: 0.42, backTight: 1.25, sideTight: 0.3, upTight: 0.08 }; // (Tight: in a hallway, a stairwell or under a low ceiling, 2026-12-18)
+const TP = { back: 2.6, side: 0.55, up: 0.2, backAds: 1.5, sideAds: 0.42, backTight: 1.15, sideTight: 0.5, upTight: 0.4 }; // (Tight: in a hallway, a stairwell or under a low ceiling, 2026-12-18)
 const _tpF = new V3(), _tpR = new V3(), _tpO = new V3(), _tpU = new V3(0, 1, 0), _tpH = new V3();
 let tpTight = 0, tpDist = -1; // tpTight: 0 in the open, 1 in a tight space (eased); tpDist: how far behind you the camera is (pulls in at once, eases back out)
 // How tight it is around you: the room to each side and overhead from your eyes, and behind. Also returns the room to your right, so the shoulder offset never reaches into a wall you're hugging
@@ -5505,7 +5505,7 @@ function fxTexture(spec, key) {
   return t;
 }
 for (const [id, f] of Object.entries(GUN_FX)) { f.flash.tex = fxTexture(f.flash, id + 'flash'); f.smoke.tex = fxTexture(f.smoke, id + 'smoke'); }
-const puffs = [], PUFF_MAX = 300;
+const puffs = [], PUFF_MAX = 600; // (300 until the F tube's thicker trail, 2026-12-18)
 const puffPool = { add: [], norm: [] };
 function _puff(tex, p, size, life, opts) {
   if (KC && KC.noPuff) return; // (an explosion played again in the kill cam: its puffs come from KC.pl)
@@ -6058,12 +6058,12 @@ function throwNade(owner, origin, vel, fuse = NADE_FUSE, impact = false) {
 }
 // An F tube shell's smoke trail: a puff every TRAIL_GAP metres along its flight, from where the last one went to p (works at any frame or update rate;
 // a jump of more than 12 m is a different shell, so no puffs are laid across it). Returns where the trail got to.
-const TRAIL_GAP = 0.7;
+const TRAIL_GAP = 0.23; // (a third of 0.7: three times as thick, 2026-12-18)
 function shellTrail(last, p) {
   if (!last || last.distanceTo(p) > 12) return p.clone();
   const d = p.distanceTo(last); if (d < TRAIL_GAP) return last;
   const step = _tmpTr.copy(p).sub(last).normalize().multiplyScalar(TRAIL_GAP), at = last.clone();
-  for (let n = Math.floor(d / TRAIL_GAP); n > 0; n--) { at.add(step); _puff(GUN_FX.bazooka.smoke.tex, at, 0.45 + Math.random() * 0.2, 1.6 + Math.random() * 0.6, { color: 0xd8d4cc, grow: 1.4, rise: 0.3, opacity: 0.55, spin: 1 }); }
+  for (let n = Math.floor(d / TRAIL_GAP); n > 0; n--) { at.add(step); _puff(GUN_FX.bazooka.smoke.tex, at, 0.9 + Math.random() * 0.4, 1.6 + Math.random() * 0.6, { color: 0xd8d4cc, grow: 1.4, rise: 0.3, opacity: 0.55, spin: 1 }); }
   return at;
 }
 const _tmpTr = new V3();
@@ -10133,6 +10133,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=66"></script>
+<script src="range.js?v=67"></script>
 </body>
 </html>
