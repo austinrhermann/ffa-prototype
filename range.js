@@ -579,13 +579,18 @@
     }
     if (!key) return;
     const sp = r.root.getObjectByName('DEF-Spine1'), up = r.upper && r.upper.find(u => u.b === sp); if (!sp || !up) return;
-    // The spine's rest pose, once: gear hangs in the body's own frame (forward +z, up +y), from the spine joint
+    // The spine's rest pose, once: gear hangs in the body's own frame (forward +z, up +y), from the spine joint.
+    // Worked out with the whole skeleton in its bind pose, so it doesn't matter what the body was doing at the time: only the spine was
+    // reset until 2026-12-18, so a character first seen mid-jump, crouched, seated or falling as a rag doll kept that offset, and
+    // what hung on their back (the F tube) floated over them
     if (!r.gearM) {
-      const pos = sp.position.clone(), q = sp.quaternion.clone();
-      sp.position.copy(up.pos); sp.quaternion.copy(up.rest); r.wrap.updateMatrixWorld(true);
+      let sk = null; r.root.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
+      const bones = sk ? sk.skeleton.bones : [sp], saved = bones.map(b => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
+      if (sk) sk.skeleton.pose(); else { sp.position.copy(up.pos); sp.quaternion.copy(up.rest); }
+      r.wrap.updateMatrixWorld(true);
       const rel = new THREE.Matrix4().copy(r.wrap.matrixWorld).invert().multiply(sp.matrixWorld), at = new V3().setFromMatrixPosition(rel);
       r.gearM = rel.clone().invert().multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)); r.gearY = at.y;
-      sp.position.copy(pos); sp.quaternion.copy(q); r.wrap.updateMatrixWorld(true);
+      bones.forEach((b, i) => { b.position.copy(saved[i][0]); b.quaternion.copy(saved[i][1]); b.scale.copy(saved[i][2]); }); r.wrap.updateMatrixWorld(true);
     }
     const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.copy(r.gearM);
     const body = new THREE.Group(); body.rotation.y = RIG_TURN; holder.add(body); // turned with the body
