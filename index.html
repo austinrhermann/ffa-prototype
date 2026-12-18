@@ -1153,7 +1153,7 @@ const cellPos = n => { const i = n % N; return new V3(cx(i % GW), nodeH(n), cz((
 const OVER = new Float32Array(N);
 const SPAWN_SETS = { pirates: [], midas: [] }; // team free for all: where each side starts (level teamSpawns, by index into spawns)
 const WALK = [], SPAWNS = [], AMMO_SPOTS = [], STATIC_PICKUPS = [];
-const MAX_NADES = 3;
+const MAX_NADES = 2; // (a bot's grenades, as a player's F batteries: 2 since 2026-12-18, was 3)
 let SNOW = null, curLevel = null;
 // Mesh levels (Fortress) collide against the level's triangles (TG) and walk a terrain nav grid (EDGE = open directions per cell)
 let TG = null, MODE = 'ffa', KILL_Y = -8, SEA_DEATH = -1.2, LV = null;
@@ -4818,8 +4818,18 @@ function updateHoverTags(dt) {
 const FPV_BODY = new URLSearchParams(location.search).get('fpv') !== 'vm', FPV_FWD = 0.25;
 let bodyK = 0;
 let tpOn = false; // third person (Settings > View): the camera sits behind your shoulder and your whole body and gun are drawn like anyone else's
-const TP = { back: 2.6, side: 0.55, up: 0.2, backAds: 1.5, sideAds: 0.42 };
-const _tpF = new V3(), _tpR = new V3(), _tpO = new V3(), _tpU = new V3(0, 1, 0);
+const TP = { back: 2.6, side: 0.55, up: 0.2, backAds: 1.5, sideAds: 0.42, backTight: 1.25, sideTight: 0.3, upTight: 0.08 }; // (Tight: in a hallway, a stairwell or under a low ceiling, 2026-12-18)
+const _tpF = new V3(), _tpR = new V3(), _tpO = new V3(), _tpU = new V3(0, 1, 0), _tpH = new V3();
+let tpTight = 0, tpDist = -1; // tpTight: 0 in the open, 1 in a tight space (eased); tpDist: how far behind you the camera is (pulls in at once, eases back out)
+// How tight it is around you: the room to each side and overhead from your eyes, and behind. Also returns the room to your right, so the shoulder offset never reaches into a wall you're hugging
+const tpTightK = { k: 0, right: 9 };
+function tpTightness() {
+  _tpH.set(_tpR.x, 0, _tpR.z).normalize(); const r = tpRoom(_tpH, 1.8); _tpH.negate(); const l = tpRoom(_tpH, 1.8);
+  _tpH.set(-_tpF.x, 0, -_tpF.z).normalize(); const b = tpRoom(_tpH, 2.6), u = tpRoom(_tpU, 1.4);
+  const c = v => Math.max(0, Math.min(1, v));
+  tpTightK.k = Math.max(c((3.2 - (r + l)) / 1.4), c((1.1 - u) / 0.6), c((2.2 - b) / 1.4)); tpTightK.right = r;
+  return tpTightK;
+}
 let bodyOn = false; // your body is drawn (and the floating viewmodel is not): only with the camera well out in front of the head, and never while you aim down the sights
 let playerModelIdx = -1;
 function setPlayerModel(i) {
@@ -6046,6 +6056,17 @@ function throwNade(owner, origin, vel, fuse = NADE_FUSE, impact = false) {
   if (impact) m.scale.setScalar(1.5);
   nades.push({ owner, pos: origin.clone(), vel, t: fuse, mesh: m, impact, spin: new V3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 14) });
 }
+// An F tube shell's smoke trail: a puff every TRAIL_GAP metres along its flight, from where the last one went to p (works at any frame or update rate;
+// a jump of more than 12 m is a different shell, so no puffs are laid across it). Returns where the trail got to.
+const TRAIL_GAP = 0.7;
+function shellTrail(last, p) {
+  if (!last || last.distanceTo(p) > 12) return p.clone();
+  const d = p.distanceTo(last); if (d < TRAIL_GAP) return last;
+  const step = _tmpTr.copy(p).sub(last).normalize().multiplyScalar(TRAIL_GAP), at = last.clone();
+  for (let n = Math.floor(d / TRAIL_GAP); n > 0; n--) { at.add(step); _puff(GUN_FX.bazooka.smoke.tex, at, 0.45 + Math.random() * 0.2, 1.6 + Math.random() * 0.6, { color: 0xd8d4cc, grow: 1.4, rise: 0.3, opacity: 0.55, spin: 1 }); }
+  return at;
+}
+const _tmpTr = new V3();
 function boom(pos, owner, R, maxD, selfK = 1, src) { return RANGE.boom(pos, owner, src); } // blasts: damage in rings (range.js)
 function explode(n) {
   if (NET.role === 'guest') { if (n.owner === P && NET.conn && NET.conn.open) NET.conn.send({ t: 'nade', o: arr(n.pos), v: [0, 0, 0], f: 0.01 }); return; }
@@ -6072,6 +6093,7 @@ function updateNades(dt) {
       if (n.t <= 0) break;
     }
     n.mesh.position.copy(n.pos);
+    if (n.impact) n.trail = shellTrail(n.trail, n.pos);
     if (n.spin && n.mesh.isGroup) { const sp = n.vel.length() > 1.5 ? 1 : 0; n.mesh.rotation.x += n.spin.x * dt * sp; n.mesh.rotation.y += n.spin.y * dt * sp; n.mesh.rotation.z += n.spin.z * dt * sp; }
     n.t -= dt;
     if (n.t <= 0) { explode(n); scene.remove(n.mesh); nades.splice(i, 1); }
@@ -7850,10 +7872,16 @@ function updateCamera(dt) {
   }
   if (tpOn) { // behind your right shoulder, pulled in where a wall is in the way (shots still leave your eyes at what the crosshair is on: range.js shotLine)
     _tpF.set(0, 0, -1).applyQuaternion(camera.quaternion); _tpR.set(1, 0, 0).applyQuaternion(camera.quaternion);
-    _tpO.copy(_tpF).multiplyScalar(-(TP.back + (TP.backAds - TP.back) * adsK)).addScaledVector(_tpR, TP.side + (TP.sideAds - TP.side) * adsK).addScaledVector(_tpU, TP.up);
+    // In a tight space the camera comes in close over the shoulder, like aiming but without the zoom, so it doesn't push into the walls (2026-12-18)
+    const tt = tpTightness(); tpTight += (tt.k - tpTight) * Math.min(1, dt * 5);
+    const back0 = TP.back + (TP.backTight - TP.back) * tpTight, side0 = TP.side + (TP.sideTight - TP.side) * tpTight, up = TP.up + (TP.upTight - TP.up) * tpTight;
+    const back = back0 + (Math.min(TP.backAds, back0) - back0) * adsK, side = Math.min(side0 + (Math.min(TP.sideAds, side0) - side0) * adsK, Math.max(0, tt.right - 0.35));
+    _tpO.copy(_tpF).multiplyScalar(-back).addScaledVector(_tpR, side).addScaledVector(_tpU, up);
     const len = _tpO.length(); _tpO.divideScalar(len);
-    camera.position.copy(myEye).addScaledVector(_tpO, Math.min(len, Math.max(0.2, tpRoom(_tpO, len + 0.25) - 0.25)));
-  }
+    const d = Math.min(len, Math.max(0.2, tpRoom(_tpO, len + 0.3) - 0.3));
+    tpDist = tpDist < 0 || d < tpDist ? d : tpDist + (d - tpDist) * Math.min(1, dt * 4); // (in at once, so it never sits inside a wall; out gently, so it doesn't pop)
+    camera.position.copy(myEye).addScaledVector(_tpO, tpDist);
+  } else { tpDist = -1; tpTight = 0; }
   camera.updateMatrixWorld();
   VEH.camera(dt);
 }
@@ -8936,7 +8964,7 @@ const TEST = params.has('test');
 const NET = { role: params.get('join') ? 'guest' : 'host', hostId: params.get('join'), peer: null, conn: null, fast: null, myId: 'h', joined: false, sendT: 0, snT: 0, nextRid: 1, spawnSeq: 0, ping: 0, psAt: -1e9, hostClock: null }; // (hostClock: a guest's, from startGuest)
 if (NET.role === 'guest') document.body.classList.add('guest');
 P.id = 'h';
-const remotes = [], replicas = new Map(), gNades = [];
+const remotes = [], replicas = new Map(), gNades = [], _tmpNd = new V3();
 // ----- Other people's movement, quick and smooth (2026-12-17) -----
 // Positions go NET_HZ times a second on a second, unreliable channel (the 'fast' one): a lost one isn't sent again, since a newer one is
 // already on its way, so nothing waits behind it (on the reliable channel, one lost message holds up everything after it). Each is stamped
@@ -9191,7 +9219,7 @@ function snapshot() {
     am: ammoBoxes.map(a => (a.active ? 1 : 0)),
     bg: BAGS.map(b => [b.key, b.kind, b.n, +b.pos.x.toFixed(2), +b.pos.y.toFixed(2), +b.pos.z.toFixed(2), Math.round(b.age)]), // batteries the dead dropped (and how long they've been down)
     hl: HEALS.map(h => (h.active ? 1 : 0)),
-    nd: nades.map(n => arr(n.pos)),
+    nd: nades.map(n => (n.impact ? arr(n.pos).concat(1) : arr(n.pos))), // (1: an F tube shell)
     vh: VEH.netSnapshot(),
     td: LV && LV.towerDoor ? ['open', 'closed', 'broken'].indexOf(TDOOR.state) : null,
     dr: levelSheds().map(sh => (sh.open ? 1 : 0)), // the shed and cellar doors
@@ -9369,8 +9397,16 @@ function applySnapshot(s) {
   s.am.forEach((a, i) => { if (ammoBoxes[i]) { ammoBoxes[i].active = !!a; ammoBoxes[i].mesh.visible = !!a; } });
   if (Array.isArray(s.bg)) syncBags(s.bg);
   (s.hl || []).forEach((a, i) => { if (HEALS[i] && HEALS[i].active !== !!a) setHeal(HEALS[i], !!a); });
-  while (gNades.length < s.nd.length) { const m = new THREE.Mesh(nadeGeo, nadeMat); scene.add(m); gNades.push(m); }
-  gNades.forEach((m, i) => { m.visible = i < s.nd.length; if (m.visible) m.position.set(s.nd[i][0], s.nd[i][1], s.nd[i][2]); });
+  // The host's grenades, drawn as the F battery they are (they were plain green balls until 2026-12-18), an F tube shell bigger and trailing smoke
+  while (gNades.length < s.nd.length) { const m = NADE_MODEL ? nadeMesh() : new THREE.Mesh(nadeGeo, nadeMat); m.userData.spin = new V3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 14); scene.add(m); gNades.push(m); }
+  gNades.forEach((m, i) => {
+    const on = i < s.nd.length; if (!on) { m.visible = false; m.userData.trail = null; return; }
+    const q = s.nd[i], tube = q[3] === 1, was = m.visible; m.visible = true;
+    _tmpNd.set(q[0], q[1], q[2]); const mv = was ? _tmpNd.distanceTo(m.position) : 0;
+    if (m.isGroup && mv > 0.05) { const k = Math.min(1, mv) * 0.05; m.rotation.x += m.userData.spin.x * k; m.rotation.y += m.userData.spin.y * k; m.rotation.z += m.userData.spin.z * k; }
+    m.scale.setScalar(tube ? 1.5 : 1); m.position.copy(_tmpNd);
+    if (tube) { if (!was) m.userData.trail = null; m.userData.trail = shellTrail(m.userData.trail, _tmpNd); } else m.userData.trail = null;
+  });
 }
 function updateReplicas(dt, now) {
   for (const r of replicas.values()) {
@@ -10097,6 +10133,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=64"></script>
+<script src="range.js?v=65"></script>
 </body>
 </html>

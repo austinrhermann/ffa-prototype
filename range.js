@@ -48,7 +48,7 @@
   // (These numbers from 2026-12-16.)
   const DEFAULTS = {
     guns: {
-      pistol:  { body: 4,  head: 5,  spread: 6,  grow: 4.5, rate: 3.5, clip: 10, count: 1,  reload: 1,   aim: 0.85, moving: 5,    aimMove: 0.95, crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
+      pistol:  { body: 4,  head: 5,  spread: 6,  grow: 4.5, rate: 3.5, clip: 10, count: 1,  reload: 1,   aim: 0.85, moving: 2.5,    aimMove: 0.95, crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
       carbine: { body: 8,  head: 9,  spread: 23, grow: 19,  rate: 5,   clip: 18, count: 1,  reload: 2,   aim: 0.1,  moving: 3.45, aimMove: 0.9,  crouch: 0.5, auto: false, fall: 95, fallMin: 0.15 },
       izu:     { body: 6,  head: 5,  spread: 6,  grow: 20,  rate: 12,  clip: 20, count: 1,  reload: 2,   aim: 1,    moving: 5,    aimMove: 1,    crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
       battery: { body: 5,  head: 4,  spread: 30, grow: 20,  rate: 3,   clip: 1,  count: 20, reload: 1.7, aim: 1,    moving: 0.25, aimMove: 1,    crouch: 1,   auto: false, fall: 20, fallMin: 0.15 },
@@ -62,7 +62,7 @@
     targets: { strafe: 0.5, heal: 3 },       // strafe: lane dummies pace side to side at this speed (m/s); heal: your damage wears off after this long
     cross: { ease: 0.2, opacity: 15 },       // ease: how long the crosshair circle takes to catch up with the spread (s); opacity: 0-100 (yours alone: the host's value isn't sent on)
     // Batteries in a pack and the most you can carry, by type; packs (and weapons nobody has) come back after respawn seconds
-    ammo: { A: { pack: 4, max: 4 }, D: { pack: 4, max: 8 }, F: { pack: 2, max: 4 }, R: { pack: 1, max: 2 }, respawn: 5, infinite: false }, // (A: no longer used; R: rifle clips of 5, and only the rifle itself brings them)
+    ammo: { A: { pack: 4, max: 4 }, D: { pack: 4, max: 4 }, F: { pack: 2, max: 2 }, R: { pack: 1, max: 2 }, respawn: 5, infinite: false }, // (A: no longer used; R: rifle clips of 5, and only the rifle itself brings them)
     // In a game: you spawn with the Pistol and the Carbine loaded, startD D batteries and startF F batteries; packs come back after packs seconds (rifle
     // rounds after rifle), weapons on their spots after weapons seconds. dropD, dropF: the most of each the dead drop (half what they carried, rounded up; all of it until 2026-11-21)
     game: { startD: 4, startF: 2, dropD: 2, dropF: 1, dropLife: 20, packs: 30, rifle: 60, weapons: 25, life: 20, gateHp: 900, doorHp: 240 }, // life: everyone's health; gateHp, doorHp: the fort's gate and the bunker door
@@ -76,6 +76,9 @@
   const SAVE = 'tse.range.v6', SAVE_X = 'tse.range.cross.v2';
   try { localStorage.removeItem('tse.range.v5'); localStorage.removeItem('tse.range.cross'); } catch (e) {}
   const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
+  // (2026-12-18 playtest: the Pistol keeps half its walking spread, was 5; you carry at most 4 D and 2 F, was 8 and 4. Numbers saved at the old defaults take the new ones.)
+  if (S.guns.pistol.moving === 5) S.guns.pistol.moving = DEFAULTS.guns.pistol.moving;
+  if (S.ammo.D.max === 8) S.ammo.D.max = DEFAULTS.ammo.D.max; if (S.ammo.F.max === 4) S.ammo.F.max = DEFAULTS.ammo.F.max;
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
   if (S.knife.back === 20) S.knife.back = LIFE0; // a knife from behind saved at the old full health still kills
@@ -968,7 +971,9 @@
       if (killT > 0) css = dsp + ';width:0;height:0;background:none;border:0'; // the X stands in for the circle
       else if (crossR < 2.5) css = `${dsp};width:5px;height:5px;background:${col};border:0`;
       else { const d = (2 * crossR).toFixed(1) + 'px'; css = `${dsp};width:${d};height:${d};background:none;border:1.5px solid ${col}`; }
-      css += `;opacity:${S.cross.opacity / 100}`;
+      // Only while aiming down the sights: it fades in as the sights come up and out as they go down (a hit or a kill still shows, 2026-12-18)
+      const crossK = Math.max(adsK > 0.02 ? adsK : 0, hitT > 0 || killT > 0 ? 1 : 0);
+      css += `;opacity:${(S.cross.opacity / 100 * crossK).toFixed(2)}`;
       if (css !== crossCss) { crossCss = css; cross.style.cssText = css; } // (only when it changes: a style write every frame makes the page redo its layout)
       for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t -= dt; f.m.material.opacity = Math.min(0.9, f.t / 1.2); if (f.t <= 0) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); } }
       const s = slot();
