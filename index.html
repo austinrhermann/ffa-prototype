@@ -1153,7 +1153,7 @@ const cellPos = n => { const i = n % N; return new V3(cx(i % GW), nodeH(n), cz((
 const OVER = new Float32Array(N);
 const SPAWN_SETS = { pirates: [], midas: [] }; // team free for all: where each side starts (level teamSpawns, by index into spawns)
 const WALK = [], SPAWNS = [], AMMO_SPOTS = [], STATIC_PICKUPS = [];
-const MAX_NADES = 3;
+const MAX_NADES = 2; // (a bot's grenades, as a player's F batteries: 2 since 2026-12-18, was 3)
 let SNOW = null, curLevel = null;
 // Mesh levels (Fortress) collide against the level's triangles (TG) and walk a terrain nav grid (EDGE = open directions per cell)
 let TG = null, MODE = 'ffa', KILL_Y = -8, SEA_DEATH = -1.2, LV = null;
@@ -1463,11 +1463,12 @@ function levelNewMap() {
     // (2026-12-10, for James's joined set: every spawn has ground under it and no drop of 3 m or more within 2 m. One in the south-east was past a cliff edge, the
     // farthest spawn from everyone, so whoever died kept respawning there and falling again)
     spawns: [[-2.3, 34, 1.6], [-0.2, 34, 1.4], [-7, 37.6, -1], [4, 37.6, 4.3], [-0.6, 37.6, -6.7], [1.4, 37.6, -6.7], [5.8, 37.6, 2.6], [4.4, 44.4, 4.7],
-      [-15, 23.7, 37], [-10, 24, 47], [7, 34, 36], [32.8, 38.2, 52.1], [31, 2, 9], [-36.5, 28.7, 42], [8.9, 45, 77.4], [-6, 52.9, 106], [14, 24, 55], [-10.5, 29, 19],
+      [-15, 23.7, 37], [-10, 24, 47], [7, 34, 36], [32.8, 38.2, 52.1], [31, 2, 9], [-36.5, 28.7, 42], [8.9, 45, 77.4], [14, 24, 55], // ([-6, 52.9, 106], on the mountain-top at the far south, taken out 2026-12-18: no way down from it)
+      [-10.5, 29, 19],
       // the Pirates, by the bunker in the south-west, and Midas, in the south-east
       [-31.8, 31.5, 78], [-33, 31.5, 81], [-36, 31.6, 82.2], [-36.4, 31.5, 79.5], [-42.2, 32.1, 78], [-34.7, 31.5, 77.5], [-32, 31.8, 73.8], [-34, 31.4, 76],
       [36.8, 27.3, 88.6], [36.5, 27.3, 91.2], [34, 27.2, 92.2], [31, 27.2, 91], [29.8, 27.2, 88], [31, 27.2, 85], [34, 27.3, 83.8], [37, 27.3, 85]],
-    teamSpawns: { pirates: [18, 19, 20, 21, 22, 23, 24, 25], midas: [26, 27, 28, 29, 30, 31, 32, 33] },
+    teamSpawns: { pirates: [17, 18, 19, 20, 21, 22, 23, 24], midas: [25, 26, 27, 28, 29, 30, 31, 32] },
     ammo: [[0.0, 34, 2.0], [1.1, 34, 2.0, 1], [0.35, 37.5, -5.9, 1], [1.5, 37.5, -5.9], [-2.9, 37.5, 3.4, 1], [-3.7, 37.5, 4.0], [6.25, 44.5, 2.5, 1], [5.85, 44.5, 3.45], [5.15, 47.9, 1.1],
       [-7.6, 34, -1.9], [14.8, 24, 55, 1], [30, 2, 9.5], [8.8, 45.5, 77, 1], [-4.2, 52.9, 97.1], [34, 37.9, 53, 1], [-35.7, 28.9, 41.1]],
     heals: [[1.9, 34, 1.9], [-4.3, 37.5, 4.4], [1.0, 37.5, -5.3], [6.1, 44.5, 2.6], [-13, 24.5, 37], [6.1, 33, 38.6], [32, 2, 9], [-36.3, 31.7, 84], [36, 27.3, 86]],
@@ -4218,15 +4219,18 @@ function spawnCorpse(e) {
   ART.toCorpse(e.id, spawnCorpseAt(mi, e.pos, e.yaw, e.rig, e.vel, e.push)); // the paint on them goes down with them
   netFx({ t: 'co', id: e.id, m: mi, p: arr(e.pos), y: +e.yaw.toFixed(3), v: arr(e.vel), h: pushMsg(e) });
 }
-// What killed them gives the body a shove: along the shot, away from a blast (and up), hardest on whatever was hit
+// What killed them gives the body a shove: along the shot, away from a blast (and up), hardest on whatever was hit.
+// (Harder since 2026-12-18: a shot from the front knocks them over backwards, a stab shoves them away from the knife, and a blast throws them well clear, more the closer it was)
 const pushMsg = e => e.push ? [...arr(e.push.v), e.push.head ? 1 : 0] : null;
-const pushOf = h => Array.isArray(h) && h.length === 4 && h.every(Number.isFinite) ? { v: new V3(h[0], h[1], h[2]).clampLength(0, 12), head: !!h[3] } : null;
-function pushFrom(t, attacker, weapon, head) {
+const pushOf = h => Array.isArray(h) && h.length === 4 && h.every(Number.isFinite) ? { v: new V3(h[0], h[1], h[2]).clampLength(0, 32), head: !!h[3] } : null;
+const PUSH_K = 1.3; // every shove 30% harder (2026-12-18)
+function pushFrom(t, attacker, weapon, head) { const o = pushRaw(t, attacker, weapon, head); if (o) o.v.multiplyScalar(PUSH_K); return o; }
+function pushRaw(t, attacker, weapon, head) {
   const v = new V3(); if (weapon === 'fall') return null;
-  if (weapon === 'frag' && BLAST_AT) { v.copy(midPos(t)).sub(BLAST_AT); const d = v.length(); v.setY(0).normalize().multiplyScalar(Math.max(2.5, 7 - d)).setY(Math.max(2, 5 - d * 0.6)); return { v, head: false }; }
+  if (weapon === 'frag' && BLAST_AT) { v.copy(midPos(t)).sub(BLAST_AT); const d = v.length(); v.setY(0).normalize().multiplyScalar(Math.max(6, 15 / PUSH_K - d * 1.2)).setY(Math.max(4, 10 / PUSH_K - d * 0.6)); return { v, head: false }; } // (a blast throws them a long way: 15 m/s out and 10 up at its centre, after PUSH_K, 2026-12-18)
   if (!attacker || attacker === t) return null;
   v.copy(t.pos).sub(attacker.pos); const d = v.length(), gun = curOf(attacker); v.setY(v.y * 0.3); if (v.lengthSq() < 1e-4) return null;
-  v.normalize().multiplyScalar(weapon === 'gun' ? gun === 'shotgun' ? Math.max(1.8, 5 - d * 0.2) : gun === 'rifle' ? 3.4 : 1.9 : weapon === 'knife' ? 1.3 : 4); return { v, head: !!head };
+  v.normalize().multiplyScalar(weapon === 'gun' ? gun === 'shotgun' ? Math.max(2.6, 7 - d * 0.25) : gun === 'rifle' ? 5 : 3.2 : weapon === 'knife' ? 2.2 : 4); return { v, head: !!head };
 }
 let BLAST_AT = null; // where the blast that's doing the damage is (range.js)
 function spawnCorpseAt(mi, pos, yaw, from, vel, push) { // from: the rig whose pose it starts in
@@ -4282,13 +4286,16 @@ function dollStart(c) { // c.r as it's posed now; c.vel: how it was moving; c.hi
     d.q[i].copy(x).addScaledVector(u, -DOLL.h);
   });
 }
+const _v6 = new V3();
 function dollStep(c) {
   const d = c.d, p = d.p, q = d.q, h = DOLL.h, n = p.length; const grip = Math.min(0.9, DOLL.grip + Math.max(0, c.t - 0.8) * 0.5); // (the longer it lies, the heavier)
   const drag = Math.exp(-DOLL.air * h);
   for (const [a, b] of d.rod) { const A = q[a], B = q[b], k = DOLL.calm * 0.5; for (const x of ['x', 'y', 'z']) { const dv = ((p[b][x] - B[x]) - (p[a][x] - A[x])) * k; A[x] -= dv; B[x] += dv; } } // (neighbours move together)
   for (let i = 0; i < n; i++) {
     const x = p[i], o = q[i], vx = (x.x - o.x) * drag, vy = (x.y - o.y) * drag - DOLL.g * h * h, vz = (x.z - o.z) * drag; o.copy(x);
-    const l = Math.hypot(vx, vy, vz), m = l > 0.1 ? 0.1 / l : 1; x.x += vx * m; x.y += vy * m; x.z += vz * m; // (never further in a step than a limb is thick)
+    const l = Math.hypot(vx, vy, vz), m = l > 0.25 ? 0.25 / l : 1; x.x += vx * m; x.y += vy * m; x.z += vz * m; // (at most 30 m/s: 12 until 2026-12-18, when blasts started throwing bodies hard)
+    // Moving further in a step than the weight is thick, it could pass through a thin wall between one step and the next: stop it short of whatever is in the way
+    if (TG && !c.flat && l * m > D_RAD[i]) { const s = l * m, hd = tgRay(o.x, o.y, o.z, vx * m / s, vy * m / s, vz * m / s, s + D_RAD[i]); if (hd < s + D_RAD[i]) x.copy(o).addScaledVector(_v6.set(vx * m / s, vy * m / s, vz * m / s), Math.max(0, hd - D_RAD[i])); }
   }
   const fwd = _v5.copy(p[0]).sub(p[1]).cross(_v4.copy(p[2]).add(p[3]).sub(p[0]).sub(p[1])).normalize(); // the way the hips face
   const stiff = DOLL.stiff * Math.max(0, 1 - Math.max(0, c.t - 0.5) * 1.6);
@@ -4818,8 +4825,70 @@ function updateHoverTags(dt) {
 const FPV_BODY = new URLSearchParams(location.search).get('fpv') !== 'vm', FPV_FWD = 0.25;
 let bodyK = 0;
 let tpOn = false; // third person (Settings > View): the camera sits behind your shoulder and your whole body and gun are drawn like anyone else's
-const TP = { back: 2.6, side: 0.55, up: 0.2, backAds: 1.5, sideAds: 0.42 };
-const _tpF = new V3(), _tpR = new V3(), _tpO = new V3(), _tpU = new V3(0, 1, 0);
+const TP = { back: 2.6, side: 0.55, up: 0.2, backAds: 1.5, sideAds: 0.42, backTight: 1.15, sideTight: 0.6, upTight: 0.5 }; // (Tight: in a hallway, a stairwell or under a low ceiling, 2026-12-18)
+const _tpF = new V3(), _tpR = new V3(), _tpO = new V3(), _tpU = new V3(0, 1, 0), _tpH = new V3();
+let tpTight = 0, tpDist = -1; // tpTight: 0 in the open, 1 in a tight space (eased); tpDist: how far behind you the camera is (pulls in at once, eases back out)
+// How tight it is around you: the room to each side and overhead from your eyes, and behind. Also returns the room to your right, so the shoulder offset never reaches into a wall you're hugging
+const tpTightK = { k: 0, right: 9 };
+function tpTightness() {
+  _tpH.set(_tpR.x, 0, _tpR.z).normalize(); const r = tpRoom(_tpH, 1.8); _tpH.negate(); const l = tpRoom(_tpH, 1.8);
+  _tpH.set(-_tpF.x, 0, -_tpF.z).normalize(); const b = tpRoom(_tpH, 2.6), u = tpRoom(_tpU, 1.4);
+  const c = v => Math.max(0, Math.min(1, v));
+  tpTightK.k = Math.max(c((3.2 - (r + l)) / 1.4), c((1.1 - u) / 0.6), c((2.2 - b) / 1.4)); tpTightK.right = r;
+  return tpTightK;
+}
+// Where the third-person camera goes (2026-12-18): first out to the shoulder point (right and up, each kept clear of a wall or ceiling right there),
+// then back from that point as far as there's room. Done in that order the head stays off to one side even with the camera pulled right in, instead of
+// filling the screen. With less than TP_CRAM_IN of room behind the shoulder, the view goes first person until there's TP_CRAM_OUT again (held a moment
+// each way, so it doesn't flicker in a doorway)
+// (Fade version, 2026-12-18: instead of going first person, your own body fades out as the camera comes in close: TP_FADE)
+const TP_FADE = true, TP_FADE_FAR = 1.3, TP_FADE_NEAR = 0.35, TP_FADE_MIN = 0.3; // (0.12 until 2026-12-18: almost gone)
+let tpFadeK = 1;
+// Your own body (and what's on it and in its hands) at opacity k: its materials are made its own the first time, so nobody else's fade with it
+// Drawn as one see-through layer (2026-12-18): each of your meshes gets a twin that only fills in the depth, drawn just before it, so only the
+// nearest surface of the body shows through (no arm through the chest, no face through the head), and whatever's behind the body still shows
+const _twinMat = { skin: null, plain: null };
+function twinMat(skinned) {
+  const k = skinned ? 'skin' : 'plain';
+  return _twinMat[k] || (_twinMat[k] = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, transparent: true, skinning: skinned }));
+}
+function tpFade(k) {
+  const r = P.rig; if (!r || !r.wrap) return;
+  if (k >= 0.999 && r._fadeK === 1) return; r._fadeK = k >= 0.999 ? 1 : k;
+  const on = k < 0.999, list = []; r.wrap.traverse(o => { if (o.isMesh && o.material && !o.userData.isTwin) list.push(o); });
+  for (const o of list) {
+    if (!o.userData.fadeOwn) { o.material = Array.isArray(o.material) ? o.material.map(m => { const c = m.clone(); c.userData.op0 = m.opacity; c.userData.tr0 = m.transparent; return c; }) : (() => { const c = o.material.clone(); c.userData.op0 = o.material.opacity; c.userData.tr0 = o.material.transparent; return c; })(); o.userData.fadeOwn = true; }
+    if (on && !o.userData.twin) {
+      const t = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, twinMat(true)) : new THREE.Mesh(o.geometry, twinMat(false));
+      if (o.isSkinnedMesh) { t.bindMode = o.bindMode; t.bind(o.skeleton, o.bindMatrix); }
+      t.userData.isTwin = true; t.castShadow = t.receiveShadow = false; t.frustumCulled = false; t.renderOrder = 1; o.add(t); o.userData.twin = t;
+    }
+    if (o.userData.twin) o.userData.twin.visible = on;
+    o.renderOrder = on ? 2 : 0;
+    for (const m of [].concat(o.material)) { m.transparent = on || m.userData.tr0; m.opacity = (m.userData.op0 ?? 1) * (on ? k : 1); m.depthWrite = !on; }
+  }
+}
+const TP_CRAM_IN = 0.7, TP_CRAM_OUT = 1.15, TP_CRAM_HOLD = 0.35, tpCam = new V3(), _tpS = new V3(), _tpRay = new THREE.Raycaster();
+let tpCram = false, tpCramT = 0;
+function tpRoomFrom(o, dir, far) {
+  if (TG) return tgRay(o.x, o.y, o.z, dir.x, dir.y, dir.z, far);
+  _tpRay.set(o, dir); _tpRay.far = far; const h = _tpRay.intersectObjects(W.meshes, false)[0];
+  return h ? h.distance : far;
+}
+function tpPlace(dt) {
+  _tpF.set(0, 0, -1).applyQuaternion(camera.quaternion); _tpR.set(1, 0, 0).applyQuaternion(camera.quaternion);
+  const tt = tpTightness(); tpTight += (tt.k - tpTight) * Math.min(1, dt * 5);
+  const back0 = TP.back + (TP.backTight - TP.back) * tpTight, side0 = TP.side + (TP.sideTight - TP.side) * tpTight, up0 = TP.up + (TP.upTight - TP.up) * tpTight;
+  const back = back0 + (Math.min(TP.backAds, back0) - back0) * adsK, side = Math.min(side0 + (Math.min(TP.sideAds, side0) - side0) * adsK, Math.max(0, tt.right - 0.3));
+  const up = Math.min(up0, Math.max(0, tpRoom(_tpU, up0 + 0.3) - 0.3));
+  _tpH.set(_tpR.x, 0, _tpR.z).normalize(); _tpS.copy(myEye).addScaledVector(_tpH, side).addScaledVector(_tpU, up);
+  _tpO.copy(_tpF).negate();
+  const room = tpRoomFrom(_tpS, _tpO, back + 0.3) - 0.3, d = Math.min(back, Math.max(0, room));
+  tpDist = tpDist < 0 || d < tpDist ? d : tpDist + (d - tpDist) * Math.min(1, dt * 4); // (in at once, so it never sits inside a wall; out gently, so it doesn't pop)
+  tpCam.copy(_tpS).addScaledVector(_tpO, tpDist);
+  const flip = tpCram ? room > TP_CRAM_OUT : room < TP_CRAM_IN;
+  tpCramT = flip ? tpCramT + dt : 0; if (tpCramT >= (tpCram ? TP_CRAM_HOLD : 0.08)) { tpCram = !tpCram; tpCramT = 0; if (!tpCram) tpDist = -1; }
+}
 let bodyOn = false; // your body is drawn (and the floating viewmodel is not): only with the camera well out in front of the head, and never while you aim down the sights
 let playerModelIdx = -1;
 function setPlayerModel(i) {
@@ -5226,8 +5295,15 @@ function freshBrain(style) {
     style, cover: Math.random() < BOT_STYLES[style].cover, crouchHold: 0, jumpCd: 0, coverCd: 0, repathT: 0, boardT: 0 };
 }
 
+// A spawn that's cut off from the rest of the walking map (a pit you can't climb out of) is never used, 2026-12-18: you had to die to get out.
+// Checked against the walking map's joined-up parts (FN.comp) once it's built; until then every spawn counts
+function spawnJoined(s) {
+  if (!FN.comp || !FN.nodes.length) return true;
+  if (s._fc !== FN.comp) { s._fc = FN.comp; const k = fortNode(s); s._ok = k === null || FN.comp[k] === FN.mainComp; if (!s._ok) console.warn('Spawn cut off from the map, not used:', arr(s)); }
+  return s._ok;
+}
 function pickSpawn(e) {
-  const pool = teamsOn() && e.team && SPAWN_SETS[e.team].length ? SPAWN_SETS[e.team] : SPAWNS;
+  const all = teamsOn() && e.team && SPAWN_SETS[e.team].length ? SPAWN_SETS[e.team] : SPAWNS, joined = all.filter(spawnJoined), pool = joined.length ? joined : all;
   let best = pool[0], bd = -1;
   for (const s of pool) {
     let md = 999;
@@ -5247,7 +5323,7 @@ function respawn(e) {
   if (e.isRemote) {
     e.yaw = e.yawV = look + Math.PI; e.target.copy(s); e.line = null; e.mesh.visible = true; e.spawnSeq++; // (drawn at the spawn till their next position: updateRemotes)
     const inv = ['pistol'];
-    e.inv = inv.slice(); e.ammoBy = {}; for (const id of inv) e.ammoBy[id] = { mag: WEAPONS[id].mag, res: ammoStart(id) };
+    e.inv = inv.slice(); e.ammoBy = {}; for (const id of inv) e.ammoBy[id] = { mag: magOf(id), res: ammoStart(id) };
     e.wpn = inv[0]; setRigWeapon(e.rig, e.wpn);
     sendTo(e, { t: 'spawn', p: arr(s), y: look, n: e.spawnSeq });
   } else if (e.isPlayer) { e.yaw = look; e.pitch = 0; e.viewY = s.y + 1.6; $('msg').textContent = ''; initPlayerWeapons(); }
@@ -5302,6 +5378,8 @@ function _tracer(a, b, color = 0xffe08a, w = 0.02, life = 0.12, own = false) {
   scene.add(m); if (own && life <= 0.2) camera.attach(m);
   fx.push({ o: m, life, max: life, pool: 'tracer' });
 }
+// Several tracers from one muzzle (a Battery Gun blast) in one message: b is the ends, flattened [x, y, z, x, y, z, ...]
+function tracers(a, ends, c = 0xffe08a, w = 0.02, l = 0.12, own = false) { for (const e of ends) _tracer(a, e, c, w, l, own); netFx({ t: 'trs', a: arr(a), b: ends.flatMap(arr), c, w, l, i: own ? P.id : undefined }); }
 function tracer(a, b, c = 0xffe08a, w = 0.02, l = 0.12, own = false) { _tracer(a, b, c, w, l, own); netFx({ t: 'tr', a: arr(a), b: arr(b), c, w, l, i: own ? P.id : undefined }); } // (i: your own shot, which everyone else starts at the gun in your character's hands)
 // Where a shot's mark goes: a door that swings takes it with it (on the door's own hinge), so it isn't left hanging in the doorway once the door opens or is shot open
 function impactParent(obj, p) {
@@ -5495,7 +5573,7 @@ function fxTexture(spec, key) {
   return t;
 }
 for (const [id, f] of Object.entries(GUN_FX)) { f.flash.tex = fxTexture(f.flash, id + 'flash'); f.smoke.tex = fxTexture(f.smoke, id + 'smoke'); }
-const puffs = [], PUFF_MAX = 300;
+const puffs = [], PUFF_MAX = 600; // (300 until the F tube's thicker trail, 2026-12-18)
 const puffPool = { add: [], norm: [] };
 function _puff(tex, p, size, life, opts) {
   if (KC && KC.noPuff) return; // (an explosion played again in the kill cam: its puffs come from KC.pl)
@@ -6046,6 +6124,17 @@ function throwNade(owner, origin, vel, fuse = NADE_FUSE, impact = false) {
   if (impact) m.scale.setScalar(1.5);
   nades.push({ owner, pos: origin.clone(), vel, t: fuse, mesh: m, impact, spin: new V3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 14) });
 }
+// An F tube shell's smoke trail: a puff every TRAIL_GAP metres along its flight, from where the last one went to p (works at any frame or update rate;
+// a jump of more than 12 m is a different shell, so no puffs are laid across it). Returns where the trail got to.
+const TRAIL_GAP = 0.33; // (30% fewer puffs than 0.23, 2026-12-18)
+function shellTrail(last, p) {
+  if (!last || last.distanceTo(p) > 12) return p.clone();
+  const d = p.distanceTo(last); if (d < TRAIL_GAP) return last;
+  const step = _tmpTr.copy(p).sub(last).normalize().multiplyScalar(TRAIL_GAP), at = last.clone();
+  for (let n = Math.floor(d / TRAIL_GAP); n > 0; n--) { at.add(step); _puff(GUN_FX.bazooka.smoke.tex, at, 0.9 + Math.random() * 0.4, 1.6 + Math.random() * 0.6, { color: 0xd8d4cc, grow: 1.4, rise: 0.3, opacity: 0.55, spin: 1 }); }
+  return at;
+}
+const _tmpTr = new V3();
 function boom(pos, owner, R, maxD, selfK = 1, src) { return RANGE.boom(pos, owner, src); } // blasts: damage in rings (range.js)
 function explode(n) {
   if (NET.role === 'guest') { if (n.owner === P && NET.conn && NET.conn.open) NET.conn.send({ t: 'nade', o: arr(n.pos), v: [0, 0, 0], f: 0.01 }); return; }
@@ -6072,6 +6161,7 @@ function updateNades(dt) {
       if (n.t <= 0) break;
     }
     n.mesh.position.copy(n.pos);
+    if (n.impact) n.trail = shellTrail(n.trail, n.pos);
     if (n.spin && n.mesh.isGroup) { const sp = n.vel.length() > 1.5 ? 1 : 0; n.mesh.rotation.x += n.spin.x * dt * sp; n.mesh.rotation.y += n.spin.y * dt * sp; n.mesh.rotation.z += n.spin.z * dt * sp; }
     n.t -= dt;
     if (n.t <= 0) { explode(n); scene.remove(n.mesh); nades.splice(i, 1); }
@@ -6387,7 +6477,9 @@ function nextWeapon(dir) {
 }
 function curOf(e) { return e.isPlayer ? curW : e.wpn; }
 function syncE(e) { const id = curOf(e); if (e.ammoBy && e.ammoBy[id]) { e.ammoBy[id].mag = e.ammo; e.ammoBy[id].res = e.reserve; } }
-const ammoCap = id => WEAPONS[id].maxRes, ammoGain = id => WEAPONS[id].mag, ammoStart = id => WEAPONS[id].startRes;
+// A clip is the weapon settings' clip (range.js botW), as a player's is: bots and guests filled the game's old magazines until 2026-12-18 (the Battery Gun's 2 shots, not 1)
+const magOf = id => (RANGE && RANGE.botW ? RANGE.botW(id) : WEAPONS[id]).mag;
+const ammoCap = id => WEAPONS[id].maxRes, ammoGain = id => magOf(id), ammoStart = id => WEAPONS[id].startRes;
 function needsAmmo(e) { if (!e.inv) return false; syncE(e); return e.inv.some(id => e.ammoBy[id].res < ammoCap(id)); }
 function giveAmmoAll(e) {
   syncE(e);
@@ -6400,13 +6492,13 @@ function botSelect(b, id) {
   setRigWeapon(b.rig, id);
 }
 function botInitWeapons(b) {
-  b.ammo = WEAPONS.pistol.mag; b.reserve = WEAPONS.pistol.startRes;
-  b.inv = ['pistol', 'carbine']; b.ammoBy = { pistol: { mag: b.ammo, res: b.reserve }, carbine: { mag: WEAPONS.carbine.mag, res: WEAPONS.carbine.startRes } }; b.wpn = 'pistol';
+  b.ammo = magOf('pistol'); b.reserve = WEAPONS.pistol.startRes;
+  b.inv = ['pistol', 'carbine']; b.ammoBy = { pistol: { mag: b.ammo, res: b.reserve }, carbine: { mag: magOf('carbine'), res: WEAPONS.carbine.startRes } }; b.wpn = 'pistol';
   botSelect(b, 'carbine'); // the Pistol and the Carbine, like everyone
   if (LOBBY_GUN) botForce(b, LOBBY_GUN);
 }
 function botForce(b, id) { // the lobby cheat: this gun in hand
-  if (!b.inv.includes(id)) { b.inv.push(id); b.ammoBy[id] = { mag: WEAPONS[id].mag, res: WEAPONS[id].startRes }; }
+  if (!b.inv.includes(id)) { b.inv.push(id); b.ammoBy[id] = { mag: magOf(id), res: WEAPONS[id].startRes }; }
   botSelect(b, id);
 }
 function botChooseWeapon(b, dist) {
@@ -6427,7 +6519,7 @@ function giveWeapon(e, id, ammo) {
   }
   const w = WEAPONS[id]; syncE(e);
   if (!e.inv.includes(id)) {
-    const mag = ammo === undefined ? w.mag : Math.min(w.mag, ammo), res = ammo === undefined ? ammoStart(id) : Math.min(ammoCap(id), ammo - mag);
+    const mag = ammo === undefined ? magOf(id) : Math.min(magOf(id), ammo), res = ammo === undefined ? ammoStart(id) : Math.min(ammoCap(id), ammo - mag);
     e.inv.push(id); e.ammoBy[id] = { mag, res };
     if (e.isPlayer) { selectWeapon(id); note(`Picked up ${w.name}`, 1.5); if (e.inv.length > 1) setTimeout(() => hint('swap', 'Q or 1–6 switches weapon'), 1600); } else if (e.isRemote) { e.wpn = id; sendTo(e, { t: 'give', id, ammo }); } else botSelect(e, id);
     return true;
@@ -6595,7 +6687,7 @@ function botShoot(b, t, dist) {
   muzzleFx(b.wpn, start, seen.p.clone().sub(start).normalize(), false, b.id);
   sfx(w.sound, vol(b.pos) * 0.55); netFx({ t: 'sf', k: w.sound, p: arr(b.pos), r: 60, g: 0.55 });
   const sd = seen.p.clone().sub(start), sl = sd.length(), blocked = sl > 0.01 && !!VEH.armorRay(start, sd.divideScalar(sl), sl); // (its gun's way to them goes into a vehicle's body: it can't hit them)
-  let total = 0, head = false; const marks = [], tv = VEH.carrying(t.id), vd = new Map(); // tv: the vehicle the target's in (a miss that hits it, and half the misses aimed at it, hurt it)
+  let total = 0, head = false; const marks = [], trEnds = [], tv = VEH.carrying(t.id), vd = new Map(); // tv: the vehicle the target's in (a miss that hits it, and half the misses aimed at it, hurt it)
   const vHit = v => vd.set(v, (vd.get(v) || 0) + w.dmg * falloffAt(w, dist));
   for (let i = 0; i < (w.pellets || 1); i++) {
     const base = w.pellets ? 0.75 - dist * 0.05 : 0.55 - dist * (0.011 + (w.rangeSpread ? 0.006 : 0));
@@ -6604,9 +6696,10 @@ function botShoot(b, t, dist) {
     let aim = seen.part ? seen.p.clone() : new V3(t.pos.x, t.pos.y + (hd ? t.h - 0.1 : t.h * 0.65), t.pos.z);
     if (!hit) aim = botMiss(start, tv && Math.random() < 0.5 ? new V3(tv.pos.x + (Math.random() - 0.5) * 1.2, tv.pos.y + (tv.kind === 'motorcycle' ? 0.6 : 1.4) + (Math.random() - 0.5) * 0.8, tv.pos.z + (Math.random() - 0.5) * 1.2)
       : aim.add(new V3((Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.6)), marks, vHit);
-    if (i < 3) tracer(start, aim, w.tracer, w.trW, w.trLife);
+    if (i < 10) trEnds.push(aim.clone()); // (the Battery Gun's tracers: 10 a blast, the same as a player's, 2026-12-18)
     if (hit) { total += (hd ? (w.botHead || w.head) : w.dmg) * falloffAt(w, dist); head = head || hd; }
   }
+  if (trEnds.length) tracers(start, trEnds, w.tracer, w.trW, w.trLife);
   addHoles(marks);
   for (const [v, d] of vd) VEH.damage(v, w.live ? d : d * BOT_DMG, b);
   // the rifle: a headshot kills, and so does about half of the body hits (the middle of the chest); the rest take half your health
@@ -7836,7 +7929,10 @@ function updateCamera(dt) {
   const sx = shake > 1e-4 ? (Math.random() - 0.5) * shake : 0, sy = shake > 1e-4 ? (Math.random() - 0.5) * shake : 0;
   camera.rotation.set(P.pitch + punch + sx, P.yaw + sy, sy * 0.5);
   myEye.copy(camera.position);
-  tpOn = !!CTL.third && P.alive && !VEH.riding && !PREGAME && !document.body.classList.contains('titleon');
+  const tpWant = !!CTL.third && P.alive && !VEH.riding && !PREGAME && !document.body.classList.contains('titleon');
+  if (tpWant) tpPlace(dt); else { tpDist = -1; tpTight = 0; tpCram = false; tpCramT = 0; }
+  if (TP_FADE) tpCram = false;
+  tpOn = tpWant && !tpCram; // (backed into a corner with no room for the camera behind you: the first-person view until there is, 2026-12-18)
   // (a wall right in front, as on the ladder or up against a parapet: no room for the camera ahead of the head, and from inside it you'd see your own shoulders: the plain gun view instead)
   _fpvDir.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); const fpvRoom = tpRoom(_fpvDir, FPV_FWD + 0.15) - 0.15;
   bodyK += ((FPV_BODY && !tpOn && P.alive && adsK < 0.3 && fpvRoom > FPV_FWD * 0.7 && !(TG && ladderAt(P.pos)) && !VEH.riding && !PREGAME && !document.body.classList.contains('titleon') ? 1 : 0) - bodyK) * Math.min(1, dt * 12); // (not on the start pages: your body and gun would hang in front of the title camera)
@@ -7848,12 +7944,8 @@ function updateCamera(dt) {
     const m = P.rig && P.rig.model; // a short character sees from its own height
     if (m && m.crouchDrop !== undefined) camera.position.y += Math.min(0, m.headY - 0.12 - m.crouchDrop * P.rig.cr - (camera.position.y - P.pos.y)) * bodyK;
   }
-  if (tpOn) { // behind your right shoulder, pulled in where a wall is in the way (shots still leave your eyes at what the crosshair is on: range.js shotLine)
-    _tpF.set(0, 0, -1).applyQuaternion(camera.quaternion); _tpR.set(1, 0, 0).applyQuaternion(camera.quaternion);
-    _tpO.copy(_tpF).multiplyScalar(-(TP.back + (TP.backAds - TP.back) * adsK)).addScaledVector(_tpR, TP.side + (TP.sideAds - TP.side) * adsK).addScaledVector(_tpU, TP.up);
-    const len = _tpO.length(); _tpO.divideScalar(len);
-    camera.position.copy(myEye).addScaledVector(_tpO, Math.min(len, Math.max(0.2, tpRoom(_tpO, len + 0.25) - 0.25)));
-  }
+  { const want = tpOn && TP_FADE ? Math.max(TP_FADE_MIN, Math.min(1, (tpDist - TP_FADE_NEAR) / (TP_FADE_FAR - TP_FADE_NEAR))) : 1; tpFadeK += (want - tpFadeK) * Math.min(1, dt * 10); tpFade(tpFadeK > 0.995 ? 1 : tpFadeK); }
+  if (tpOn) camera.position.copy(tpCam); // behind your right shoulder (tpPlace; shots still leave your eyes at what the crosshair is on: range.js shotLine)
   camera.updateMatrixWorld();
   VEH.camera(dt);
 }
@@ -8936,7 +9028,7 @@ const TEST = params.has('test');
 const NET = { role: params.get('join') ? 'guest' : 'host', hostId: params.get('join'), peer: null, conn: null, fast: null, myId: 'h', joined: false, sendT: 0, snT: 0, nextRid: 1, spawnSeq: 0, ping: 0, psAt: -1e9, hostClock: null }; // (hostClock: a guest's, from startGuest)
 if (NET.role === 'guest') document.body.classList.add('guest');
 P.id = 'h';
-const remotes = [], replicas = new Map(), gNades = [];
+const remotes = [], replicas = new Map(), gNades = [], _tmpNd = new V3();
 // ----- Other people's movement, quick and smooth (2026-12-17) -----
 // Positions go NET_HZ times a second on a second, unreliable channel (the 'fast' one): a lost one isn't sent again, since a newer one is
 // already on its way, so nothing waits behind it (on the reliable channel, one lost message holds up everything after it). Each is stamped
@@ -8998,6 +9090,7 @@ function useLook(o) {
 }
 function applyFx(m) {
   switch (m.t) {
+    case 'trs': { if (!Array.isArray(m.a) || !Array.isArray(m.b) || m.b.length % 3 || m.b.length > 300 || !m.b.every(Number.isFinite)) break; const e = m.i != null && ents.find(o => o.id === m.i && o !== P), a = (e && e.alive && e.rig && e.rig.gunVis && e.rig.gunVis.visible !== false && heldMuzzle(e.rig)) || v3(m.a); for (let k = 0; k < m.b.length; k += 3) _tracer(a, new V3(m.b[k], m.b[k + 1], m.b[k + 2]), m.c, m.w, m.l); break; }
     case 'tr': { const e = m.i != null && ents.find(o => o.id === m.i && o !== P), a = e && e.alive && e.rig && e.rig.gunVis && e.rig.gunVis.visible !== false && heldMuzzle(e.rig); _tracer(a || v3(m.a), v3(m.b), m.c, m.w, m.l); break; } // (someone's own shot: from the gun in their hands, not their eye)
     case 'bm': { const p = v3(m.p); _boomFx(p, m.s); sBoom(vol(p, 90)); const pd = P.pos.distanceTo(p); if (pd < 14) punch += 0.06 * (1 - pd / 14); break; }
     case 'sf': if (m.k in { gun: 1, laser: 1, rifle: 1, shotgun: 1, uzi: 1, bazooka: 1 }) sfx(m.k, vol(v3(m.p), m.r || 60) * (m.g || 1)); break;
@@ -9191,7 +9284,7 @@ function snapshot() {
     am: ammoBoxes.map(a => (a.active ? 1 : 0)),
     bg: BAGS.map(b => [b.key, b.kind, b.n, +b.pos.x.toFixed(2), +b.pos.y.toFixed(2), +b.pos.z.toFixed(2), Math.round(b.age)]), // batteries the dead dropped (and how long they've been down)
     hl: HEALS.map(h => (h.active ? 1 : 0)),
-    nd: nades.map(n => arr(n.pos)),
+    nd: nades.map(n => (n.impact ? arr(n.pos).concat(1) : arr(n.pos))), // (1: an F tube shell)
     vh: VEH.netSnapshot(),
     td: LV && LV.towerDoor ? ['open', 'closed', 'broken'].indexOf(TDOOR.state) : null,
     dr: levelSheds().map(sh => (sh.open ? 1 : 0)), // the shed and cellar doors
@@ -9369,8 +9462,16 @@ function applySnapshot(s) {
   s.am.forEach((a, i) => { if (ammoBoxes[i]) { ammoBoxes[i].active = !!a; ammoBoxes[i].mesh.visible = !!a; } });
   if (Array.isArray(s.bg)) syncBags(s.bg);
   (s.hl || []).forEach((a, i) => { if (HEALS[i] && HEALS[i].active !== !!a) setHeal(HEALS[i], !!a); });
-  while (gNades.length < s.nd.length) { const m = new THREE.Mesh(nadeGeo, nadeMat); scene.add(m); gNades.push(m); }
-  gNades.forEach((m, i) => { m.visible = i < s.nd.length; if (m.visible) m.position.set(s.nd[i][0], s.nd[i][1], s.nd[i][2]); });
+  // The host's grenades, drawn as the F battery they are (they were plain green balls until 2026-12-18), an F tube shell bigger and trailing smoke
+  while (gNades.length < s.nd.length) { const m = NADE_MODEL ? nadeMesh() : new THREE.Mesh(nadeGeo, nadeMat); m.userData.spin = new V3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 14); scene.add(m); gNades.push(m); }
+  gNades.forEach((m, i) => {
+    const on = i < s.nd.length; if (!on) { m.visible = false; m.userData.trail = null; return; }
+    const q = s.nd[i], tube = q[3] === 1, was = m.visible; m.visible = true;
+    _tmpNd.set(q[0], q[1], q[2]); const mv = was ? _tmpNd.distanceTo(m.position) : 0;
+    if (m.isGroup && mv > 0.05) { const k = Math.min(1, mv) * 0.05; m.rotation.x += m.userData.spin.x * k; m.rotation.y += m.userData.spin.y * k; m.rotation.z += m.userData.spin.z * k; }
+    m.scale.setScalar(tube ? 1.5 : 1); m.position.copy(_tmpNd);
+    if (tube) { if (!was) m.userData.trail = null; m.userData.trail = shellTrail(m.userData.trail, _tmpNd); } else m.userData.trail = null;
+  });
 }
 function updateReplicas(dt, now) {
   for (const r of replicas.values()) {
@@ -9682,7 +9783,7 @@ let last = performance.now();
 // turning slowly round, with the one who killed you in view, slowed down round the shot; then you respawn (Space or a click skips it).
 // Your own body in first person is posed for the camera, not for anyone else to see: for those samples it is walked again from
 // how fast you moved, crouched and looked (animRig), as everyone else sees you.
-var KC = { hz: 30, keep: 5.5, before: 3, after: 0.8, wait: 0.9, slowA: 0.45, slowB: 0.3, rate: 0.4, dist: 3.4, up: 0.9, look: 0.25,
+var KC = { hz: 30, keep: 6.5, before: 3, after: 2.3, /* (after: 0.8 until 2026-12-18; keep 5.5) */ wait: 0.9, slowA: 0.45, slowB: 0.3, rate: 0.4, dist: 3.4, up: 0.9, look: 0.25,
   on: false, due: false, clock: 0, acc: 0, n: 0, head: 0, slotT: null, tracks: new Map(), ev: [], fx: [], saved: [], cam: null, pl: [], bm: [], noPuff: false, replay: false };
 KC.n = Math.ceil(KC.keep * KC.hz) + 2; KC.slotT = new Float64Array(KC.n).fill(-1e9);
 KC.len = (KC.before - KC.slowA) + (KC.slowA + KC.slowB) / KC.rate + (KC.after - KC.slowB); // seconds the replay takes
@@ -10097,6 +10198,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=64"></script>
+<script src="range.js?v=73"></script>
 </body>
 </html>

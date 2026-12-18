@@ -45,24 +45,24 @@
   // aim: aiming down the sights multiplies the spread by this (1: no help). moving: how much of the walk/run/jump spread the gun takes.
   // aimMove: what aiming does to that moving spread (1: nothing, so you have to stop to be accurate).
   // crouch: crouching multiplies the whole spread by this (each gun its own since 2026-12-16; one move.crouch for all before).
-  // (These numbers from 2026-12-16.)
+  // (These numbers from 2026-12-18.)
   const DEFAULTS = {
     guns: {
-      pistol:  { body: 4,  head: 5,  spread: 6,  grow: 4.5, rate: 3.5, clip: 10, count: 1,  reload: 1,   aim: 0.85, moving: 5,    aimMove: 0.95, crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
+      pistol:  { body: 5,  head: 5,  spread: 6,  grow: 4.5, rate: 5,   clip: 10, count: 1,  reload: 1,   aim: 0.65, moving: 1.9,    aimMove: 0.95, crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
       carbine: { body: 8,  head: 9,  spread: 23, grow: 19,  rate: 5,   clip: 18, count: 1,  reload: 2,   aim: 0.1,  moving: 3.45, aimMove: 0.9,  crouch: 0.5, auto: false, fall: 95, fallMin: 0.15 },
       izu:     { body: 6,  head: 5,  spread: 6,  grow: 20,  rate: 12,  clip: 20, count: 1,  reload: 2,   aim: 1,    moving: 5,    aimMove: 1,    crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
       battery: { body: 5,  head: 4,  spread: 30, grow: 20,  rate: 3,   clip: 1,  count: 20, reload: 1.7, aim: 1,    moving: 0.25, aimMove: 1,    crouch: 1,   auto: false, fall: 20, fallMin: 0.15 },
       rifle:   { body: 12, head: 18, spread: 2,  grow: 0,   rate: 1,   clip: 5,  count: 1,  reload: 3,   aim: 0.1,  moving: 4.05, aimMove: 1,    crouch: 0.5, auto: false, fall: 0,  fallMin: 0.25 },
     },
-    blast: { max: 20, ring: 0.5, show: false }, // max: damage in the centre ring; ring: width of each ring (m); show: draw them where a blast goes off
+    blast: { max: 21, ring: 0.5, show: false }, // (max 21 since 2026-12-18: one more than full health, so a direct hit kills) // max: damage in the centre ring; ring: width of each ring (m); show: draw them where a blast goes off
     throw: { fuse: 2.25 },                   // seconds from pulling the pin (hold to cook)
-    tube: { launch: 40, reload: 1.6, slow: 1 }, // launch: how hard it lobs the shell (the grenade throw is 25); slow: your speed while you carry it
+    tube: { launch: 32, reload: 1.6, slow: 1 }, // launch: how hard it lobs the shell (the grenade throw is 25); slow: your speed while you carry it
     knife: { front: 4, back: 20, reach: 2 }, // (back: a stab in the back kills, all of everyone's health)
     move: { walk: 5, run: 15.5, jump: 12 }, // spread added walking, running, in the air (crouching: each gun's crouch)
     targets: { strafe: 0.5, heal: 3 },       // strafe: lane dummies pace side to side at this speed (m/s); heal: your damage wears off after this long
     cross: { ease: 0.2, opacity: 15 },       // ease: how long the crosshair circle takes to catch up with the spread (s); opacity: 0-100 (yours alone: the host's value isn't sent on)
     // Batteries in a pack and the most you can carry, by type; packs (and weapons nobody has) come back after respawn seconds
-    ammo: { A: { pack: 4, max: 4 }, D: { pack: 4, max: 8 }, F: { pack: 2, max: 4 }, R: { pack: 1, max: 2 }, respawn: 5, infinite: false }, // (A: no longer used; R: rifle clips of 5, and only the rifle itself brings them)
+    ammo: { A: { pack: 4, max: 4 }, D: { pack: 4, max: 4 }, F: { pack: 2, max: 2 }, R: { pack: 1, max: 2 }, respawn: 5, infinite: false }, // (A: no longer used; R: rifle clips of 5, and only the rifle itself brings them)
     // In a game: you spawn with the Pistol and the Carbine loaded, startD D batteries and startF F batteries; packs come back after packs seconds (rifle
     // rounds after rifle), weapons on their spots after weapons seconds. dropD, dropF: the most of each the dead drop (half what they carried, rounded up; all of it until 2026-11-21)
     game: { startD: 4, startF: 2, dropD: 2, dropF: 1, dropLife: 20, packs: 30, rifle: 60, weapons: 25, life: 20, gateHp: 900, doorHp: 240 }, // life: everyone's health; gateHp, doorHp: the fort's gate and the bunker door
@@ -72,9 +72,9 @@
   // Settings from before each gun had its own crouch (one move.crouch for all): that number goes to every gun that has none
   function upCrouch(o) { const c = o && o.move && o.move.crouch; if (typeof c === 'number' && o.guns) for (const g of Object.values(o.guns)) if (g && g.crouch === undefined) g.crouch = c; }
   const merge = (base, over) => { for (const k in base) if (over && over[k] !== undefined) { if (typeof base[k] === 'object') merge(base[k], over[k]); else if (typeof over[k] === typeof base[k]) base[k] = over[k]; } return base; };
-  // Saved under new names on 2026-12-17, so everyone's saved numbers (and crosshair) gave way to that day's defaults, once; the old ones are cleared
-  const SAVE = 'tse.range.v6', SAVE_X = 'tse.range.cross.v2';
-  try { localStorage.removeItem('tse.range.v5'); localStorage.removeItem('tse.range.cross'); } catch (e) {}
+  // Saved under a new name on 2026-12-18, so everyone's saved numbers gave way to that day's defaults, once (the crosshair is kept); the old ones are cleared
+  const SAVE = 'tse.range.v7', SAVE_X = 'tse.range.cross.v2';
+  try { localStorage.removeItem('tse.range.v6'); localStorage.removeItem('tse.range.v5'); localStorage.removeItem('tse.range.cross'); } catch (e) {}
   const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
@@ -82,7 +82,7 @@
   // damage saved when health was bigger can't be more than the health now (more than all of it kills just the same; the sliders stop at LIFE)
   LIFE = Math.max(4, Math.min(MAXLIFE, S.game.life));
   for (const g of Object.values(S.guns)) for (const f of ['body', 'head']) if (g[f] > LIFE) g[f] = LIFE;
-  S.knife.front = Math.min(S.knife.front, LIFE); S.knife.back = Math.min(S.knife.back, LIFE); S.blast.max = Math.min(S.blast.max, LIFE);
+  S.knife.front = Math.min(S.knife.front, LIFE); S.knife.back = Math.min(S.knife.back, LIFE); if (S.blast.max === 20) S.blast.max = DEFAULTS.blast.max; S.blast.max = Math.min(S.blast.max, LIFE + 1); // (a blast may do one more than full health)
   // Saved in this browser; the host also sends them to everyone in the game (a moment after the last change)
   let sendT = 0;
   function save() {
@@ -213,13 +213,13 @@
     if (DOORS && DOORS.hit && gateSiegeOn()) targets.push(DOORS.hit);
     const bdh = lockedDoorHit(); if (bdh) targets.push(bdh);
     const aimDone = stopAim(); // (stop motion: you hit people where you see them)
-    let gateDmg = 0, bdoorDmg = 0; const vehHit = new Map();
+    let gateDmg = 0, bdoorDmg = 0; const vehHit = new Map(), trEnds = [];
     for (let i = 0; i < g.count; i++) {
       const r = half * Math.sqrt(Math.random()), th = Math.random() * Math.PI * 2;
       const [o, dir] = shotLine(new V3(Math.cos(th) * r, Math.sin(th) * r, -1).normalize().applyQuaternion(q), targets);
       ray.set(o, dir); ray.far = 250;
       const hit = castShot(ray, targets);
-      if (i < 4) tracer(start, hit ? hit.point : o.clone().addScaledVector(dir, 250), w.tracer, w.trW, w.trLife, true);
+      if (i < 10) trEnds.push(hit ? hit.point.clone() : o.clone().addScaledVector(dir, 250));
       if (!hit) continue;
       const ud = hit.object.userData;
       const fk = fallK(g, hit.distance);
@@ -230,6 +230,7 @@
       else if (hit.veh) { vehHit.set(hit.veh, (vehHit.get(hit.veh) || 0) + g.body * fk); impact(hit.point, hit.object); } // a vehicle's body: its health (vehicles.js)
       else { const h = holeFromHit(hit, dir); if (h) holes.push(h); else impact(hit.point, hit.object); }
     }
+    if (trEnds.length) tracers(start, trEnds, w.tracer, w.trW, w.trLife, true); // (all of a shot's tracers in one message, 2026-12-18)
     aimDone(); addHoles(holes);
     if (gateDmg) shootGateAmt(gateDmg); if (bdoorDmg) shootBunker(bdoorDmg);
     for (const [v, d] of vehHit) VEH.damage(v, d * K(), P);
@@ -531,6 +532,7 @@
   const hpEl = document.createElement('canvas'); hpEl.id = 'rhp';
   const hudEl = document.createElement('canvas'); hudEl.id = 'rhud';
   document.body.append(panel, hpEl, hudEl); ($('hud') || document.body).append(cross);
+  let adsT = 0; const CROSS_WAIT = 0.1, CROSS_FADE = 0.3;
   let crossR = 0, crossV = 0, hitT = 0, hitCol = '#fff', killT = 0, crossCss = '';
   cross.innerHTML = '<i></i><i></i>'; // the kill X's two strokes
   // A health circle over each player's head (and over their name when it shows), so you can see who's hurt
@@ -576,13 +578,18 @@
     }
     if (!key) return;
     const sp = r.root.getObjectByName('DEF-Spine1'), up = r.upper && r.upper.find(u => u.b === sp); if (!sp || !up) return;
-    // The spine's rest pose, once: gear hangs in the body's own frame (forward +z, up +y), from the spine joint
+    // The spine's rest pose, once: gear hangs in the body's own frame (forward +z, up +y), from the spine joint.
+    // Worked out with the whole skeleton in its bind pose, so it doesn't matter what the body was doing at the time: only the spine was
+    // reset until 2026-12-18, so a character first seen mid-jump, crouched, seated or falling as a rag doll kept that offset, and
+    // what hung on their back (the F tube) floated over them
     if (!r.gearM) {
-      const pos = sp.position.clone(), q = sp.quaternion.clone();
-      sp.position.copy(up.pos); sp.quaternion.copy(up.rest); r.wrap.updateMatrixWorld(true);
+      let sk = null; r.root.traverse(o => { if (o.isSkinnedMesh && !sk) sk = o; });
+      const bones = sk ? sk.skeleton.bones : [sp], saved = bones.map(b => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
+      if (sk) sk.skeleton.pose(); else { sp.position.copy(up.pos); sp.quaternion.copy(up.rest); }
+      r.wrap.updateMatrixWorld(true);
       const rel = new THREE.Matrix4().copy(r.wrap.matrixWorld).invert().multiply(sp.matrixWorld), at = new V3().setFromMatrixPosition(rel);
       r.gearM = rel.clone().invert().multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)); r.gearY = at.y;
-      sp.position.copy(pos); sp.quaternion.copy(q); r.wrap.updateMatrixWorld(true);
+      bones.forEach((b, i) => { b.position.copy(saved[i][0]); b.quaternion.copy(saved[i][1]); b.scale.copy(saved[i][2]); }); r.wrap.updateMatrixWorld(true);
     }
     const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.copy(r.gearM);
     const body = new THREE.Group(); body.rotation.y = RIG_TURN; holder.add(body); // turned with the body
@@ -762,7 +769,7 @@
   // Other rows: [path, label, min, max, step, unit, help]
   const OTHER = [
     ['Explosive (F batteries: grenades and the F tube)', [
-      ['blast.max', 'Centre damage', 1, 'life', 1, '', 'What a blast does in its middle ring. Each ring out does one less.'],
+      ['blast.max', 'Centre damage', 1, 'life+1', 1, '', 'What a blast does in its middle ring. Each ring out does one less.'],
       ['blast.ring', 'Ring width', 0.3, 3, 0.1, 'm', ''],
       ['throw.fuse', 'Grenade fuse', 0.5, 5, 0.25, 's', 'From pulling the pin. Hold the button to cook it.'],
       ['tube.launch', 'F tube launch speed', 10, 80, 1, 'm/s', 'How hard it lobs the F battery (the grenade throw is 25). It goes off where it lands.'],
@@ -810,14 +817,14 @@
     for (const sl of SLOTS) if (sl.kind === 'gun') {
       const g = gunOf(sl);
       html += `<details data-sec="${sl.id}"${sl === s ? ' open' : ''}><summary>${sl.name}<small>${AMMOS[sl.ammo]}</small></summary><div class="math" id="rm-${sl.id}">${killMath(g)}</div>`;
-      for (const [k, label, min, max0, step, unit, help, only] of GUN_ROWS) if (!only || only === sl.id) { const max = max0 === 'life' ? LIFE : max0;
+      for (const [k, label, min, max0, step, unit, help, only] of GUN_ROWS) if (!only || only === sl.id) { const max = max0 === 'life' ? LIFE : max0 === 'life+1' ? LIFE + 1 : max0;
         html += `<div class="row"><label for="rg-${sl.id}-${k}">${label}</label><output id="ro-${sl.id}-${k}">${fmt(g[k], step)} ${unit}</output><input type="range" id="rg-${sl.id}-${k}" data-g="${sl.id}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${g[k]}">${help ? `<div class="help">${help}</div>` : ''}</div>`; }
       html += `<label class="chk"><input type="checkbox" data-g="${sl.id}" data-k="auto"${g.auto ? ' checked' : ''}> Full auto (hold to keep firing)</label><button type="button" class="sm" data-reset="${sl.id}">Reset ${sl.name}</button></details>`;
     }
     for (const [title, rows, math] of OTHER) {
       const open = (math === 'blast' && !s.model) || (math === 'blast' && s.kind === 'tube') || (title === 'Knife' && s.kind === 'knife');
       html += `<details${open ? ' open' : ''}><summary>${title}</summary>${math === 'blast' ? `<div class="math" id="rm-blast">${blastMath()}</div><label class="chk"><input type="checkbox" data-p="blast.show"${S.blast.show ? ' checked' : ''}> Show the rings where a blast goes off</label>` : ''}${math === 'ammo' ? `<label class="chk"><input type="checkbox" data-p="ammo.infinite"${S.ammo.infinite ? ' checked' : ''}> Infinite ammo (to test a gun on its own)</label>` : ''}`;
-      for (const [p, label, min, max0, step, unit, help] of rows) { const max = max0 === 'life' ? LIFE : max0;
+      for (const [p, label, min, max0, step, unit, help] of rows) { const max = max0 === 'life' ? LIFE : max0 === 'life+1' ? LIFE + 1 : max0;
         html += `<div class="row"><label for="rp-${p}">${label}</label><output id="rq-${p}">${fmt(getP(p), step)} ${unit}</output><input type="range" id="rp-${p}" data-p="${p}" min="${min}" max="${max}" step="${step}" value="${getP(p)}">${help ? `<div class="help">${help}</div>` : ''}</div>`; }
       html += '</details>';
     }
@@ -968,7 +975,11 @@
       if (killT > 0) css = dsp + ';width:0;height:0;background:none;border:0'; // the X stands in for the circle
       else if (crossR < 2.5) css = `${dsp};width:5px;height:5px;background:${col};border:0`;
       else { const d = (2 * crossR).toFixed(1) + 'px'; css = `${dsp};width:${d};height:${d};background:none;border:1.5px solid ${col}`; }
-      css += `;opacity:${S.cross.opacity / 100}`;
+      // Only while aiming down the sights: it fades in as the sights come up and out as they go down (a hit or a kill still shows, 2026-12-18)
+      // (2026-12-18: later still: it waits until the sights have been up CROSS_WAIT s, then fades in over CROSS_FADE s; it goes as the sights come down)
+      adsT = adsK > 0.5 ? adsT + dt : 0;
+      const crossK = Math.max(Math.min(adsK, Math.max(0, Math.min(1, (adsT - CROSS_WAIT) / CROSS_FADE))), hitT > 0 || killT > 0 ? 1 : 0);
+      css += `;opacity:${(S.cross.opacity / 100 * crossK).toFixed(2)}`;
       if (css !== crossCss) { crossCss = css; cross.style.cssText = css; } // (only when it changes: a style write every frame makes the page redo its layout)
       for (let i = flashes.length - 1; i >= 0; i--) { const f = flashes[i]; f.t -= dt; f.m.material.opacity = Math.min(0.9, f.t / 1.2); if (f.t <= 0) { scene.remove(f.m); f.m.material.dispose(); flashes.splice(i, 1); } }
       const s = slot();
