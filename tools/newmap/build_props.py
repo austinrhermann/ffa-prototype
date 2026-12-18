@@ -22,7 +22,9 @@ TEX_SIZE = {'ephemera': 1024, 'Screen_Map': 1024, 'theshining': 1024, 'Midas_Bat
 DEFAULT_TEX = 512
 WALK_THROUGH = {'Crate', 'Crate.001', 'Midas Battery', 'Midas Battery.001', 'Midas Battery.002', 'Yellow box', 'Stairs.001'}
 COL_SKIP = ('cellar tree', 'Red LED', 'Yellow LED', 'Catenary', 'GPencil', 'Window', 'Mill work', 'Sign', 'theshining', 'Gauge', 'Dails', 'Botton Box',
-            'Keyboard', 'Rack spacing', 'A', 'B', 'B.001')
+            'Keyboard', 'Rack spacing', 'A', 'B', 'B.001',
+            'Tarp')  # (the cloth lies about on the tower roof: the crate under it is solid, and there's a way past it from the ladder to the front)
+COL_BOX = {'Lattice': ((5.88, -0.5, 47.65), (6.5, 0.05, 53.0))}  # a smaller box than the prop's own (Blender's axes): the mast's foot is a triangle, its box stuck out into that way past
 
 def tris(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
 def prefix(name, table):
@@ -159,6 +161,7 @@ for o in list(bpy.data.objects):
     skip = name in WALK_THROUGH or any(name == s or name.startswith(s + ' ') or name.startswith(s + '.') or (len(s) > 2 and name.startswith(s)) for s in COL_SKIP)
     bb = [o.matrix_world @ Vector(c) for c in o.bound_box]
     lo = Vector([min(v[i] for v in bb) for i in range(3)]); hi = Vector([max(v[i] for v in bb) for i in range(3)]); size = hi - lo
+    if name in COL_BOX: lo, hi = (Vector(c) for c in COL_BOX[name]); size = hi - lo
     bpy.data.objects.remove(o, do_unlink=True)
     if skip or size.z < 0.4 or max(size.x, size.y) < 0.3: continue
     bpy.ops.mesh.primitive_cube_add(location=(lo + hi) / 2); box = bpy.context.object; box.scale = size / 2
