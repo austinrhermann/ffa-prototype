@@ -5242,8 +5242,15 @@ function freshBrain(style) {
     style, cover: Math.random() < BOT_STYLES[style].cover, crouchHold: 0, jumpCd: 0, coverCd: 0, repathT: 0, boardT: 0 };
 }
 
+// A spawn that's cut off from the rest of the walking map (a pit you can't climb out of) is never used, 2026-12-18: you had to die to get out.
+// Checked against the walking map's joined-up parts (FN.comp) once it's built; until then every spawn counts
+function spawnJoined(s) {
+  if (!FN.comp || !FN.nodes.length) return true;
+  if (s._fc !== FN.comp) { s._fc = FN.comp; const k = fortNode(s); s._ok = k === null || FN.comp[k] === FN.mainComp; if (!s._ok) console.warn('Spawn cut off from the map, not used:', arr(s)); }
+  return s._ok;
+}
 function pickSpawn(e) {
-  const pool = teamsOn() && e.team && SPAWN_SETS[e.team].length ? SPAWN_SETS[e.team] : SPAWNS;
+  const all = teamsOn() && e.team && SPAWN_SETS[e.team].length ? SPAWN_SETS[e.team] : SPAWNS, joined = all.filter(spawnJoined), pool = joined.length ? joined : all;
   let best = pool[0], bd = -1;
   for (const s of pool) {
     let md = 999;
