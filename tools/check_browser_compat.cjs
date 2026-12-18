@@ -56,7 +56,8 @@ function fixture(search = '') {
 }
 test('all shipped game scripts parse', () => {
   for (const [, body] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)) new vm.Script(body);
-  for (const file of ['vehicles.js', 'range.js', 'art.js', 'headlights.js']) new vm.Script(fs.readFileSync(path.join(root, file), 'utf8'));
+  // every local script index.html loads (vehicles.js, art.js and headlights.js went with PR 36)
+  for (const [, file] of html.matchAll(/<script src="(?!https?:)([^"?]+)/g)) new vm.Script(fs.readFileSync(path.join(root, file), 'utf8'));
 });
 test('invites retain the deployment path and encode host IDs', () => {
   const { context } = fixture();
@@ -197,6 +198,21 @@ test('startup catches initialization errors but ignores unrelated later errors',
     if (ready) context.startup.ready();
     onError({}); assert.equal($('startup-error').hidden, ready);
   }
+});
+test('touch controls follow the pointer used, not whether the screen can be touched', () => {
+  const src = section('// Touch controls or mouse and keyboard', '// iOS (Safari');
+  for (const [mobile, events, want] of [[false, [], false], [true, [], true], [false, ['touch'], true], [true, ['mouse'], false], [false, ['touch', 'mouse'], false], [false, ['pen'], false]]) {
+    let handler; const cls = new Set();
+    const context = vm.createContext({ MOBILE: mobile, locked: false, away: false,
+      document: { body: { classList: { toggle: (c, on) => on ? cls.add(c) : cls.delete(c) } }, addEventListener: (t, fn) => { handler = fn; } } });
+    vm.runInContext(src.replace('let isTouch', 'var isTouch'), context);
+    for (const pointerType of events) handler({ pointerType });
+    assert.equal(context.isTouch, want); assert.equal(cls.has('touch'), want);
+  }
+  // and never while playing
+  let handler; const context = vm.createContext({ MOBILE: false, locked: true, away: false,
+    document: { body: { classList: { toggle() {} } }, addEventListener: (t, fn) => { handler = fn; } } });
+  vm.runInContext(src.replace('let isTouch', 'var isTouch'), context); handler({ pointerType: 'touch' }); assert.equal(context.isTouch, false);
 });
 test('returning from the browser back/forward cache reloads destroyed peers', () => {
   const { context } = fixture(); let handler, reloads = 0;

@@ -857,7 +857,7 @@
     if (open === panelOpen) return;
     panelOpen = open; panel.style.display = open ? 'block' : 'none';
     if (open) { buildPanel(); mouseDown = false; if (document.pointerLockElement) document.exitPointerLock(); }
-    else if (relock && !matchOver) renderer.domElement.requestPointerLock();
+    else if (relock && !matchOver) lockMouse();
   }
   addEventListener('keydown', e => { if (panelOpen && e.code === 'Escape') { setPanel(false); setPlaying(false); } });
 

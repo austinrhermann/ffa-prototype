@@ -150,6 +150,15 @@ Before releasing, test on physical iPhones in Safari, Firefox, Chrome and Edge, 
 4. Close the host and open the stale invite. Confirm a useful error and Retry; then use a fresh host invite. Also test losing the guest's connection and retrying.
 5. Navigate away and Back, rotate the phone, and switch apps. Confirm the game recovers or offers a clear reload/retry rather than a frozen loading screen. Fullscreen is optional; test browser mode and Add to Home Screen separately.
 
+Then on computers, Windows above all (most desktop bugs only show there), in Chrome, Edge and Firefox, plus a Mac:
+
+1. A Windows laptop with a touch screen: clicking Play with the mouse must lock the mouse and show no touch buttons; tapping Play with a finger gives the touch controls. A PC with no touch screen must never show the touch buttons.
+2. Mouse look: flick fast with a gaming mouse (high DPI, 1000 Hz). The view must not jump on its own, at the moment the mouse locks or later. With Windows' "Enhance pointer precision" on, Chrome and Edge must turn the same amount however fast a flick is.
+3. Press Esc and Play again straight away: the game must lock the mouse within about a second, with no second click.
+4. Mouse side buttons (Back/Forward) and Alt, Space, ' and / must not leave the page, open a menu or open Firefox's quick find. Alt+Tab or the Windows key in the middle of a run, then back: you must not keep running.
+5. Display scaling at 100%, 125% and 150%, and a 120-165 Hz screen: the game must play at the same speed as at 60 Hz.
+6. A laptop with two graphics chips should use the strong one. With the browser's hardware acceleration off, the game must start at Low graphics and say why.
+
 The Node checks cover code paths, not actual iOS browser behavior or connectivity across networks. Multiplayer still depends on public PeerJS signaling and a public TURN fallback; cross-network reliability requires verifying those services and, for production guarantees, operating a supported relay.
 
 ## Fortress: the island to the south

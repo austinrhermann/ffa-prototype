@@ -536,7 +536,12 @@ const $ = id => document.getElementById(id);
 // blown up with hard square pixels, like an old console (the PS1 look, below); the sun's shadow map a quarter the size; and only your own flashlight casts
 // shadows (LAMP_Q 'own': everyone else's lights its cone without them). All so a phone keeps up at night in the bunker's tunnel
 const GFX_Q = new URLSearchParams(location.search).get('gfx');
-const RETRO = GFX_Q === 'retro' || (GFX_Q !== 'high' && (matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0)); // (the device's default; Settings > Graphics changes it while you play)
+// Phones and tablets: an iPhone or iPad (an iPad with a keyboard and trackpad says its pointer is fine, but it still has a tablet's memory), Android, or
+// anything whose main pointer is a finger (pointer: coarse). Not just any screen that can be touched: many Windows laptops have a touch screen and are
+// played with the mouse, and some PCs with none say they have touch points anyway (pen tablets, touch drivers). Those were getting the phone game.
+const IOS = /iP(hone|od|ad)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /iPhone|iPad|iPod/.test(navigator.userAgent);
+const MOBILE = IOS || /Android/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
+const RETRO = GFX_Q === 'retro' || (GFX_Q !== 'high' && MOBILE); // (the device's default; Settings > Graphics changes it while you play)
 // Settings > Graphics, Low to High: how many pixels tall the picture is drawn (GFX_LINES[level - 1]); the top level, Highest, is the full resolution with smooth pixels.
 // Phones start at 3 (270 lines), everything else at High; your pick is remembered in this browser (?lines= tries a height for this visit)
 const GFX_LINES = [180, 240, 270, 330, 390, 480, 585, 720, 0], GFX_NAMES = ['Lowest', 'Very low', 'Low', 'Medium low', 'Medium', 'Medium high', 'High', 'Very high', 'Highest'];
@@ -549,7 +554,15 @@ const GFX = (() => {
   return { lv, lines: q ? Math.max(120, q) : 0 };
 })();
 const gfxLines = () => GFX.lines || GFX_LINES[GFX.lv - 1]; // 0: full resolution
-const renderer = new THREE.WebGLRenderer({ antialias: true }); // (smoothed edges; the PS1 levels draw into PS1.rt instead, which has none)
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); // (smoothed edges; the PS1 levels draw into PS1.rt instead, which has none.
+// high-performance: a laptop with two graphics chips is asked for the strong one, not the battery-saving one built into the processor)
+// Drawing without the graphics chip at all (the browser's hardware acceleration turned off, or a graphics driver it won't use: Chrome and Edge then draw with
+// SwiftShader, Windows with its "Basic Render Driver") makes the game crawl. Then it starts at Low unless you've picked a level, and says why (setPlaying)
+const SOFT_GL = (() => {
+  try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); }
+  catch (e) { return false; }
+})();
+if (SOFT_GL && !GFX_Q) { let picked = false; try { picked = !!JSON.parse(localStorage.getItem('tse.controls') || '{}').gfx; } catch (e) {} if (!picked) GFX.lv = Math.min(GFX.lv, 3); }
 renderer.domElement.style.imageRendering = gfxLines() ? 'pixelated' : '';
 // The PS1 look. on: (from the level); u: the shaders' uniform (x, y: half the picture's size in pixels, to snap corners to, or 0; z: textures without
 // perspective; w: the dither), a plain object every material shares; rt: the picture, drawn without smoothing, then copied to the screen pixel for pixel
@@ -3546,13 +3559,13 @@ function liftPart(sc, B, name) {
   gm.add(bat);
 }
 const DRACO = new THREE.DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
-// Phones and tablets (the same test as isTouch): iOS Safari closes the tab once the page uses more memory than it allows ("Graphics
+// Phones and tablets (MOBILE): iOS Safari closes the tab once the page uses more memory than it allows ("Graphics
 // were interrupted", then "A problem repeatedly occurred"), and textures were most of it. three's GLTF loader keeps every picture
 // as a fully decoded ImageBitmap for good (about 260 MB, mostly the fort) on top of its copy on the graphics chip (350 MB at full
 // size). On these devices, pictures load as plain images instead (the browser can let their decoded pixels go), any wider or taller
 // than TEX_MAX are drawn at TEX_MAX (a quarter of the memory for the fort's 2048s), and the set lets go of its pictures once they
 // are on the graphics chip (loadSet). Desktops load exactly as before.
-const SMALL_TEX = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0, TEX_MAX = 1024;
+const SMALL_TEX = MOBILE, TEX_MAX = 1024;
 const shrunk = new WeakMap(); // full-size picture -> its TEX_MAX copy (textures that share a picture share the copy)
 function shrinkTex(t) {
   const im = t && t.image; if (!SMALL_TEX || !im || Math.max(im.width, im.height) <= TEX_MAX) return;
@@ -7679,6 +7692,9 @@ addEventListener('keydown', e => {
   if (chatOpen) { if (enter && !e.isComposing) { e.preventDefault(); sendChat(); } else if (e.code === 'Escape') closeChat(); return; }
   if (enter && locked && !e.repeat) { e.preventDefault(); openChat(); return; }
   keys[e.code] = true;
+  // While playing, the browser gets no keys of its own: Space and the arrows don't scroll, ' and / don't open Firefox's quick find, and Alt or F10 on their own
+  // don't put Windows browsers' keyboard into their menus (keys then stop reaching the game). Ctrl or Cmd shortcuts and the F keys (F11, F12) still work
+  if (locked && !e.ctrlKey && !e.metaKey && !/^F([1-9]|1[1-2])$/.test(e.code)) e.preventDefault();
   if (e.code === 'Tab') { e.preventDefault(); if (!e.repeat && (VEH.tab() || RANGE.tab())) return; boardOpen = true; }
   // M mutes and unmutes anywhere (menus, the scoreboard), except while typing
   if (e.code === 'KeyM' && !e.repeat && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '')) { if (VOICE.stream) setMute(!VOICE.muted); else if (!locked) getMic(); }
@@ -7698,7 +7714,7 @@ addEventListener('keydown', e => {
   const dn = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 }[e.code];
   if (dn !== undefined && P.inv[dn] && P.inv[dn] !== curW && P.alive) selectWeapon(P.inv[dn]);
 });
-addEventListener('keyup', e => { keys[e.code] = false; if (RANGE.keyUp(e.code)) return; if (e.code === 'KeyE') endLockHold(); if (e.code === 'Tab') boardOpen = false; if (e.code === 'KeyG' || e.code === 'KeyF') releaseCook(); });
+addEventListener('keyup', e => { if (locked && (e.code === 'AltLeft' || e.code === 'AltRight' || e.code === 'F10')) e.preventDefault(); keys[e.code] = false; if (RANGE.keyUp(e.code)) return; if (e.code === 'KeyE') endLockHold(); if (e.code === 'Tab') boardOpen = false; if (e.code === 'KeyG' || e.code === 'KeyF') releaseCook(); });
 addEventListener('wheel', e => {
   const d = e.deltaY || e.deltaX; if (!locked || !d) return; // (with Shift held to run, a Mac turns the wheel's up and down into sideways)
   const now = performance.now(), fresh = now - wheelT > 220; wheelT = now; // a gesture ends after a short quiet spell
@@ -7713,8 +7729,32 @@ addEventListener('mousedown', e => {
 });
 addEventListener('mouseup', e => { if (e.button === 0) { mouseDown = false; if (ctrlAim) { mouseRight = false; ctrlAim = false; } } if (e.button === 2) mouseRight = false; });
 addEventListener('contextmenu', e => e.preventDefault());
+// The back and forward buttons on the side of a mouse would leave the page, and with it the match and everyone connected to you
+for (const t of ['mousedown', 'mouseup', 'auxclick']) addEventListener(t, e => { if (e.button === 3 || e.button === 4) e.preventDefault(); });
+// Leaving the window (Alt+Tab, the Windows key, a notification) can swallow the key-ups and mouse-ups: let go of everything, as if they'd come
+addEventListener('blur', () => {
+  for (const k in keys) if (keys[k]) dispatchEvent(new KeyboardEvent('keyup', { code: k }));
+  mouseDown = mouseRight = false;
+});
+// Locking the mouse to the game. With raw mouse movement where the browser has it (unadjustedMovement: Chrome and Edge), so Windows' "Enhance pointer
+// precision" doesn't speed the aim up with fast flicks; else the plain lock. Chrome refuses a lock for about a second after Esc let go of one, and says so
+// only quietly: then it's tried once more, plainly, when that second is up (the click still counts that long)
+let lockTry = 0, lockAt = 0, lastMv = 0;
+function lockMouse(again) {
+  const el = renderer.domElement, n = ++lockTry;
+  const failed = () => { if (!again && n === lockTry && !document.pointerLockElement) setTimeout(() => { if (n === lockTry && !document.pointerLockElement) lockMouse(true); }, 1100); };
+  const plain = () => { try { const r = el.requestPointerLock(); if (r && r.catch) r.catch(failed); } catch (e) { failed(); } };
+  if (again) { plain(); return; } // (the second try without raw movement, whatever the first one's trouble was)
+  let r; try { r = el.requestPointerLock({ unadjustedMovement: true }); } catch (e) { plain(); return; }
+  if (r && r.catch) r.catch(e => { if (e && e.name === 'NotSupportedError') plain(); else failed(); });
+}
 addEventListener('mousemove', e => {
   if (!locked) return;
+  // Chrome on Windows now and then reports one huge jump (hundreds of pixels, often the wrong way, mostly as the lock starts) that throws the view
+  // round. A movement just after locking, or one far bigger than the one before it, is dropped; a real fast flick builds up over a few and still turns.
+  const mv = Math.hypot(e.movementX, e.movementY);
+  if (document.pointerLockElement && (performance.now() - lockAt < 60 || (mv > 250 && mv > 6 * (lastMv + 10)))) { lastMv = mv / 6; return; }
+  lastMv = mv;
   if (VEH.mouse(e.movementX, e.movementY)) return;
   const s = SENS * CTL.sens * camera.fov / 75;
   P.yaw -= e.movementX * s;
@@ -7723,7 +7763,7 @@ addEventListener('mousemove', e => {
 // Losing the pointer lock by switching tabs or apps keeps the game running (click to recapture); Esc still pauses
 let away = false;
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement === renderer.domElement) { setAway(false); setPlaying(true); return; }
+  if (document.pointerLockElement === renderer.domElement) { lockAt = performance.now(); lastMv = 0; setAway(false); setPlaying(true); return; }
   if (VEH.tuneOpen || RANGE.panelOpen) { locked = false; mouseDown = mouseRight = false; return; } // the tuning panel has the mouse
   if (!locked && !away) return;
   if (document.hidden || !document.hasFocus()) { setAway(true); return; }
@@ -7735,7 +7775,7 @@ function setAway(on) {
   if (on && !away) { for (const k in keys) keys[k] = false; mouseDown = mouseRight = false; boardOpen = false; closeChat(); locked = false; }
   away = on; $('resume').style.display = on ? 'block' : 'none';
 }
-addEventListener('mousedown', e => { if (away && !matchOver && e.button === 0) renderer.domElement.requestPointerLock(); });
+addEventListener('mousedown', e => { if (away && !matchOver && e.button === 0) lockMouse(); });
 addEventListener('keydown', e => { if (away && e.code === 'Escape') setPlaying(false); });
 
 // ---------- Player ----------
@@ -7956,11 +7996,15 @@ function pingText(e) {
 }
 
 // ---------- Touch ----------
-const isTouch = matchMedia('(any-pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-if (isTouch) document.body.classList.add('touch');
+// Touch controls or mouse and keyboard: phones and tablets start with touch, everything else with the mouse. Then, out of the game, whatever you last pressed
+// with decides (a finger: touch; a mouse or trackpad: the mouse), so a touch-screen laptop plays with whichever pressed Play
+let isTouch = false;
+function setTouch(on) { isTouch = on; document.body.classList.toggle('touch', on); }
+setTouch(MOBILE);
+document.addEventListener('pointerdown', e => { if (!locked && !away && (e.pointerType === 'touch' || e.pointerType === 'mouse')) setTouch(e.pointerType === 'touch'); }, true);
 // iOS (Safari, Chrome and Firefox there are all WebKit) has no full screen for pages; from the home screen it opens without browser bars
 {
-  const ios = /iP(hone|od|ad)/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /iPhone|iPad|iPod/.test(navigator.userAgent);
+  const ios = IOS;
   const app = navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
   let gone = false; try { gone = sessionStorage.getItem('tse.fshint') === '1'; } catch (e) {}
   if (ios && isTouch && !app && !gone) document.body.classList.add('fshint');
@@ -8000,6 +8044,7 @@ function botPlan() {
 }
 function setPlaying(on) {
   if (on) applySettings();
+  if (on && SOFT_GL) hint('softgl', 'Your browser is drawing the game without your graphics card, so it will be slow. Turn on "Use graphics acceleration" in the browser\'s settings, then reload', 8, 3);
   if (on && PREGAME) { PREGAME = false; document.body.classList.remove('pregame'); }
   locked = on;
   if (on && LV && LV.core && mapLevel !== curLevel) setTimeout(prepMap, 400); // (the radar's map made as the game starts, not when someone first uses the computer)
@@ -8017,7 +8062,7 @@ $('play').onclick = () => {
   if (NET.role === 'host') try { localStorage.setItem('tse.last', JSON.stringify({ level: selLevel })); } catch (e) {}
   initAudio(); if (NET.role === 'guest' || remotes.length) getMic();
   if (NET.role === 'guest') { NET.go = true; P.name = ($('pname').value.trim() || 'Guest').slice(0, 16); if (+$('schar').value !== playerModelIdx) setPlayerModel(+$('schar').value); if (!NET.peer) startGuest(); else if (!NET.joined && NET.conn && NET.conn.open) NET.conn.send({ t: 'hello', name: P.name, model: playerModelIdx, tm: myTeam }); }
-  if (!isTouch) { renderer.domElement.requestPointerLock(); return; }
+  if (!isTouch) { lockMouse(); return; }
   const el = document.documentElement;
   // Some browser versions return nothing rather than a Promise; fullscreen is optional.
   try { const result = el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null; if (result && result.catch) result.catch(() => {}); } catch (e) {}
@@ -8473,7 +8518,7 @@ $('next').onclick = () => {
   $('results').style.display = 'none';
   resetMatch();
   if (isTouch) setPlaying(true);
-  else { $('overlay').style.display = 'flex'; renderer.domElement.requestPointerLock(); }
+  else { $('overlay').style.display = 'flex'; lockMouse(); }
 };
 
 // ---------- Audio (synthesized) ----------
@@ -10052,6 +10097,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=63"></script>
+<script src="range.js?v=64"></script>
 </body>
 </html>
