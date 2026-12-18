@@ -25,9 +25,9 @@ One level, the fort (`levelFortress` in `index.html`), with the start flow below
 
 Invited friends skip the title page and connect straight away, so they see the picks live. **Main menu** on the pause screen goes back to the title page; a host leaving ends the game for everyone who joined.
 
-## Stop motion and 24 frames a second
+## Stop motion
 
-Characters are drawn at 12 poses a second (`ANIM` in `index.html`) and the whole game 24 times a second (`PIC_FPS`). While playing, `\` switches the 24 off (full frame rate) and back on; the characters stay at 12. The browser remembers it, and only you see it.
+Characters are drawn at 12 poses a second (`ANIM` in `index.html`) in a game that runs at the full frame rate. While playing, `\` draws the whole game 24 times a second instead (`PIC_FPS`), and back; the characters stay at 12. The browser remembers it, and only you see it.
 
 - Only the drawing of characters steps (`stopApply` and `stopRestore`, either side of `renderWorld`): the game, its collisions and what it sends to others run as ever. Your own first-person hands step too, held against the camera, so the gun stays where you aim.
 - Bodies still glide between poses. `ANIM.move` makes them hold their place too, so feet stay planted; a running body is then drawn up to a step behind where it really is, and your own shots are tested against the bodies as drawn (`stopAim`).
