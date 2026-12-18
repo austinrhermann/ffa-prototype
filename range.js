@@ -54,7 +54,7 @@
       battery: { body: 5,  head: 4,  spread: 30, grow: 20,  rate: 3,   clip: 1,  count: 20, reload: 1.7, aim: 1,    moving: 0.25, aimMove: 1,    crouch: 1,   auto: false, fall: 20, fallMin: 0.15 },
       rifle:   { body: 12, head: 18, spread: 2,  grow: 0,   rate: 1,   clip: 5,  count: 1,  reload: 3,   aim: 0.1,  moving: 4.05, aimMove: 1,    crouch: 0.5, auto: false, fall: 0,  fallMin: 0.25 },
     },
-    blast: { max: 20, ring: 0.5, show: false }, // max: damage in the centre ring; ring: width of each ring (m); show: draw them where a blast goes off
+    blast: { max: 21, ring: 0.5, show: false }, // (max 21 since 2026-12-18: one more than full health, so a direct hit kills) // max: damage in the centre ring; ring: width of each ring (m); show: draw them where a blast goes off
     throw: { fuse: 2.25 },                   // seconds from pulling the pin (hold to cook)
     tube: { launch: 32, reload: 1.6, slow: 1 }, // launch: how hard it lobs the shell (the grenade throw is 25); slow: your speed while you carry it
     knife: { front: 4, back: 20, reach: 2 }, // (back: a stab in the back kills, all of everyone's health)
@@ -82,7 +82,7 @@
   // damage saved when health was bigger can't be more than the health now (more than all of it kills just the same; the sliders stop at LIFE)
   LIFE = Math.max(4, Math.min(MAXLIFE, S.game.life));
   for (const g of Object.values(S.guns)) for (const f of ['body', 'head']) if (g[f] > LIFE) g[f] = LIFE;
-  S.knife.front = Math.min(S.knife.front, LIFE); S.knife.back = Math.min(S.knife.back, LIFE); S.blast.max = Math.min(S.blast.max, LIFE);
+  S.knife.front = Math.min(S.knife.front, LIFE); S.knife.back = Math.min(S.knife.back, LIFE); if (S.blast.max === 20) S.blast.max = DEFAULTS.blast.max; S.blast.max = Math.min(S.blast.max, LIFE + 1); // (a blast may do one more than full health)
   // Saved in this browser; the host also sends them to everyone in the game (a moment after the last change)
   let sendT = 0;
   function save() {
@@ -768,7 +768,7 @@
   // Other rows: [path, label, min, max, step, unit, help]
   const OTHER = [
     ['Explosive (F batteries: grenades and the F tube)', [
-      ['blast.max', 'Centre damage', 1, 'life', 1, '', 'What a blast does in its middle ring. Each ring out does one less.'],
+      ['blast.max', 'Centre damage', 1, 'life+1', 1, '', 'What a blast does in its middle ring. Each ring out does one less.'],
       ['blast.ring', 'Ring width', 0.3, 3, 0.1, 'm', ''],
       ['throw.fuse', 'Grenade fuse', 0.5, 5, 0.25, 's', 'From pulling the pin. Hold the button to cook it.'],
       ['tube.launch', 'F tube launch speed', 10, 80, 1, 'm/s', 'How hard it lobs the F battery (the grenade throw is 25). It goes off where it lands.'],
@@ -816,14 +816,14 @@
     for (const sl of SLOTS) if (sl.kind === 'gun') {
       const g = gunOf(sl);
       html += `<details data-sec="${sl.id}"${sl === s ? ' open' : ''}><summary>${sl.name}<small>${AMMOS[sl.ammo]}</small></summary><div class="math" id="rm-${sl.id}">${killMath(g)}</div>`;
-      for (const [k, label, min, max0, step, unit, help, only] of GUN_ROWS) if (!only || only === sl.id) { const max = max0 === 'life' ? LIFE : max0;
+      for (const [k, label, min, max0, step, unit, help, only] of GUN_ROWS) if (!only || only === sl.id) { const max = max0 === 'life' ? LIFE : max0 === 'life+1' ? LIFE + 1 : max0;
         html += `<div class="row"><label for="rg-${sl.id}-${k}">${label}</label><output id="ro-${sl.id}-${k}">${fmt(g[k], step)} ${unit}</output><input type="range" id="rg-${sl.id}-${k}" data-g="${sl.id}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${g[k]}">${help ? `<div class="help">${help}</div>` : ''}</div>`; }
       html += `<label class="chk"><input type="checkbox" data-g="${sl.id}" data-k="auto"${g.auto ? ' checked' : ''}> Full auto (hold to keep firing)</label><button type="button" class="sm" data-reset="${sl.id}">Reset ${sl.name}</button></details>`;
     }
     for (const [title, rows, math] of OTHER) {
       const open = (math === 'blast' && !s.model) || (math === 'blast' && s.kind === 'tube') || (title === 'Knife' && s.kind === 'knife');
       html += `<details${open ? ' open' : ''}><summary>${title}</summary>${math === 'blast' ? `<div class="math" id="rm-blast">${blastMath()}</div><label class="chk"><input type="checkbox" data-p="blast.show"${S.blast.show ? ' checked' : ''}> Show the rings where a blast goes off</label>` : ''}${math === 'ammo' ? `<label class="chk"><input type="checkbox" data-p="ammo.infinite"${S.ammo.infinite ? ' checked' : ''}> Infinite ammo (to test a gun on its own)</label>` : ''}`;
-      for (const [p, label, min, max0, step, unit, help] of rows) { const max = max0 === 'life' ? LIFE : max0;
+      for (const [p, label, min, max0, step, unit, help] of rows) { const max = max0 === 'life' ? LIFE : max0 === 'life+1' ? LIFE + 1 : max0;
         html += `<div class="row"><label for="rp-${p}">${label}</label><output id="rq-${p}">${fmt(getP(p), step)} ${unit}</output><input type="range" id="rp-${p}" data-p="${p}" min="${min}" max="${max}" step="${step}" value="${getP(p)}">${help ? `<div class="help">${help}</div>` : ''}</div>`; }
       html += '</details>';
     }
