@@ -4842,7 +4842,7 @@ function tpTightness() {
 // filling the screen. With less than TP_CRAM_IN of room behind the shoulder, the view goes first person until there's TP_CRAM_OUT again (held a moment
 // each way, so it doesn't flicker in a doorway)
 // (Fade version, 2026-12-18: instead of going first person, your own body fades out as the camera comes in close: TP_FADE)
-const TP_FADE = true, TP_FADE_FAR = 1.3, TP_FADE_NEAR = 0.35, TP_FADE_MIN = 0.12;
+const TP_FADE = true, TP_FADE_FAR = 1.3, TP_FADE_NEAR = 0.35, TP_FADE_MIN = 0.3; // (0.12 until 2026-12-18: almost gone)
 let tpFadeK = 1;
 // Your own body (and what's on it and in its hands) at opacity k: its materials are made its own the first time, so nobody else's fade with it
 // Drawn as one see-through layer (2026-12-18): each of your meshes gets a twin that only fills in the depth, drawn just before it, so only the
