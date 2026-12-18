@@ -4218,15 +4218,16 @@ function spawnCorpse(e) {
   ART.toCorpse(e.id, spawnCorpseAt(mi, e.pos, e.yaw, e.rig, e.vel, e.push)); // the paint on them goes down with them
   netFx({ t: 'co', id: e.id, m: mi, p: arr(e.pos), y: +e.yaw.toFixed(3), v: arr(e.vel), h: pushMsg(e) });
 }
-// What killed them gives the body a shove: along the shot, away from a blast (and up), hardest on whatever was hit
+// What killed them gives the body a shove: along the shot, away from a blast (and up), hardest on whatever was hit.
+// (Harder since 2026-12-18: a shot from the front knocks them over backwards, a stab shoves them away from the knife, and a blast throws them well clear, more the closer it was)
 const pushMsg = e => e.push ? [...arr(e.push.v), e.push.head ? 1 : 0] : null;
-const pushOf = h => Array.isArray(h) && h.length === 4 && h.every(Number.isFinite) ? { v: new V3(h[0], h[1], h[2]).clampLength(0, 12), head: !!h[3] } : null;
+const pushOf = h => Array.isArray(h) && h.length === 4 && h.every(Number.isFinite) ? { v: new V3(h[0], h[1], h[2]).clampLength(0, 14), head: !!h[3] } : null;
 function pushFrom(t, attacker, weapon, head) {
   const v = new V3(); if (weapon === 'fall') return null;
-  if (weapon === 'frag' && BLAST_AT) { v.copy(midPos(t)).sub(BLAST_AT); const d = v.length(); v.setY(0).normalize().multiplyScalar(Math.max(2.5, 7 - d)).setY(Math.max(2, 5 - d * 0.6)); return { v, head: false }; }
+  if (weapon === 'frag' && BLAST_AT) { v.copy(midPos(t)).sub(BLAST_AT); const d = v.length(); v.setY(0).normalize().multiplyScalar(Math.max(4, 10 - d * 0.8)).setY(Math.max(3, 7 - d * 0.5)); return { v, head: false }; }
   if (!attacker || attacker === t) return null;
   v.copy(t.pos).sub(attacker.pos); const d = v.length(), gun = curOf(attacker); v.setY(v.y * 0.3); if (v.lengthSq() < 1e-4) return null;
-  v.normalize().multiplyScalar(weapon === 'gun' ? gun === 'shotgun' ? Math.max(1.8, 5 - d * 0.2) : gun === 'rifle' ? 3.4 : 1.9 : weapon === 'knife' ? 1.3 : 4); return { v, head: !!head };
+  v.normalize().multiplyScalar(weapon === 'gun' ? gun === 'shotgun' ? Math.max(2.6, 7 - d * 0.25) : gun === 'rifle' ? 5 : 3.2 : weapon === 'knife' ? 2.2 : 4); return { v, head: !!head };
 }
 let BLAST_AT = null; // where the blast that's doing the damage is (range.js)
 function spawnCorpseAt(mi, pos, yaw, from, vel, push) { // from: the rig whose pose it starts in
