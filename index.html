@@ -5232,7 +5232,7 @@ function fpvReload(r) {
 }
 
 // Team battle: Team A against Team B (called midas and pirates in the code, from the characters they used to be). Friendly fire is on; bots only hunt the other side.
-const TEAMS = { midas: { name: 'Team A', color: '#e5484d' }, pirates: { name: 'Team B', color: '#f2c230' } }; // (their bands, on the left arm: red and yellow)
+const TEAMS = { midas: { name: 'Team A', color: '#e5484d' }, pirates: { name: 'Team B', color: '#f2c230' } }; // (their armbands, one on each arm: red and yellow)
 let GAME_TEAMS = true; // the host's Game Type: Team battle (true) or Free for all
 const teamsOn = () => !!LV && GAME_TEAMS;
 const sameTeam = (a, b) => a !== b && teamsOn() && !!a.team && a.team === b.team;
