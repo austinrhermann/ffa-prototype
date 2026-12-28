@@ -4506,13 +4506,16 @@ function animRig(r, dt, speed, crouch, pitch, dir = 0, air = 0) {
 const HOLSTER = { pistol: 'Holster Side', uzi: 'Holster Hip' }, holsterOf = id => HOLSTER[id] || 'Holster Back'; // where each gun is carried (anything else: over the shoulder)
 const KICK = { pistol: 0.75, carbine: 0.8, uzi: 0.4, rifle: 1.35, shotgun: 1.7, bazooka: 1.5 }; // how hard each gun kicks
 // Each gun's sights, on the gun as centeredClone() lays it out: how high they are, and how far ahead of where it's carried the gun goes when you aim (metres).
-// side, low: how far right of his eye and below it they sit, for a stock too long and tall to go straight back from the eye: the carbine's butt goes against the front
-// of his shoulder and its stock beside his cheek (it went through his jaw and neck until 2026-12-28); elbows: how far the right and the left one go with it, each to his left and up
-const SIGHT = { pistol: { y: 0.118, out: 0.06 }, carbine: { y: 0.125, out: 0.24, side: 0.085, low: 0.02, elbows: [-0.3, 0, 0.15, -0.08] }, uzi: { y: 0.15, out: 0.14 }, rifle: { y: 0.115, out: -0.06 }, shotgun: { y: 0.118, out: 0.02 }, bazooka: { y: 0.165, out: 0 } };
+// side, low: how far right of his eye and below it they sit, for a stock too long and tall to go straight back from the eye: the carbine's and the Battery Gun's butt goes against the front
+// of his shoulder and the stock beside his cheek (it went through his jaw and neck until 2026-12-28); elbows: how far the right and the left one go with it, each to his left and up
+const SIGHT = { pistol: { y: 0.118, out: 0.06 }, carbine: { y: 0.125, out: 0.24, side: 0.085, low: 0.02, elbows: [-0.3, 0, 0.15, -0.08] }, uzi: { y: 0.15, out: 0.14 }, rifle: { y: 0.115, out: -0.06 }, shotgun: { y: 0.118, out: 0.18, side: 0.07, low: 0.04, elbows: [-0.3, 0, 0.15, -0.08] }, bazooka: { y: 0.165, out: 0 } };
 // A gun carried somewhere else than its hold (GRIPS) has it, when you're not aiming: at: how far its hand goes from there (metres: x to his left, y up, z forward), elbow:
-// the way that elbow points. The carbine's stock goes under his arm, clear of his ribs: it went into his chest and out of his back until 2026-12-28. Not in the hold
+// the way that elbow points. The carbine's and the Battery Gun's stock goes under his arm, clear of his ribs: it went into his chest and out of his back until 2026-12-28. Not in the hold
 // itself, as your own arms in first person use that too, and there the elbow would be in front of the camera
-const CARRY = { carbine: { at: new V3(-0.178, -0.083, -0.19), elbow: new V3(-3, -1.6, -1.5).normalize().multiplyScalar(0.3) } };
+const CARRY = {
+  carbine: { at: new V3(-0.178, -0.083, -0.19), elbow: new V3(-3, -1.6, -1.5).normalize().multiplyScalar(0.3) },
+  shotgun: { at: new V3(-0.17, -0.04, -0.08), elbow: new V3(-3, -1.6, -1.5).normalize().multiplyScalar(0.3) },
+};
 const AIM_HEAD = { tilt: 0.24, down: 0.1, look: -0.05 }, EYE = new V3(-0.035, 1.79, 0.12); // the head over onto the gun (radians), and his right eye, standing straight
 const PALM_L = new V3(0.035, 0.1, 0); // what the left hand holds, from its wrist
 const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _one = new V3(1, 1, 1), _v1 = new V3(), _v2 = new V3(), _v3 = new V3(), _v4 = new V3(), _v5 = new V3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion();
