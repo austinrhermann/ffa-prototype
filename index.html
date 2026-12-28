@@ -4397,7 +4397,8 @@ function clipKit(r) {
     return { y, gun, b: at(world) };
   }) };
   const kind = n => /Thigh|Knee|Foot|Toes|Hips/.test(n) ? 'leg' : /arm|wrist/i.test(n) ? 'arm' : 'body', top = n => !names.includes(up[n]);
-  return KIT = { names, clips, rest, stand: at(rest), kind: names.map(kind), top: names.map(top), ix: Object.fromEntries(names.map((n, i) => [n, i])) };
+  const armAt = {}; for (const n of ['DEF-UpperArm_1R', 'DEF-UpperArm_1L']) armAt[n] = joint(n).sub(joint('DEF-Spine2')); // (each arm's joint, from the chest's)
+  return KIT = { armAt, names, clips, rest, stand: at(rest), kind: names.map(kind), top: names.map(top), ix: Object.fromEntries(names.map((n, i) => [n, i])) };
 }
 // Which way someone is going, from the way they face (0 ahead, positive to their left)
 const travelDir = (r, v) => { const e = r.wrap.matrixWorld.elements; return Math.atan2(v.x * e[0] + v.z * e[2], v.x * e[8] + v.z * e[10]); };
@@ -4506,15 +4507,21 @@ function animRig(r, dt, speed, crouch, pitch, dir = 0, air = 0) {
 const HOLSTER = { pistol: 'Holster Side', uzi: 'Holster Hip' }, holsterOf = id => HOLSTER[id] || 'Holster Back'; // where each gun is carried (anything else: over the shoulder)
 const KICK = { pistol: 0.75, carbine: 0.8, uzi: 0.4, rifle: 1.35, shotgun: 1.7, bazooka: 1.5 }; // how hard each gun kicks
 // Each gun's sights, on the gun as centeredClone() lays it out: how high they are, and how far ahead of where it's carried the gun goes when you aim (metres).
-// side, low: how far right of his eye and below it they sit, for a stock too long and tall to go straight back from the eye: the carbine's and the Battery Gun's butt goes against the front
-// of his shoulder and the stock beside his cheek (it went through his jaw and neck until 2026-12-28); elbows: how far the right and the left one go with it, each to his left and up
-const SIGHT = { pistol: { y: 0.118, out: 0.06 }, carbine: { y: 0.125, out: 0.24, side: 0.085, low: 0.02, elbows: [-0.3, 0, 0.15, -0.08] }, uzi: { y: 0.15, out: 0.14 }, rifle: { y: 0.115, out: -0.06 }, shotgun: { y: 0.118, out: 0.18, side: 0.07, low: 0.04, elbows: [-0.3, 0, 0.15, -0.08] }, bazooka: { y: 0.165, out: 0 } };
-// A gun carried somewhere else than its hold (GRIPS) has it, when you're not aiming: at: how far its hand goes from there (metres: x to his left, y up, z forward), elbow:
-// the way that elbow points. The carbine's and the Battery Gun's stock goes under his arm, clear of his ribs: it went into his chest and out of his back until 2026-12-28. Not in the hold
-// itself, as your own arms in first person use that too, and there the elbow would be in front of the camera
-const CARRY = {
-  carbine: { at: new V3(-0.178, -0.083, -0.19), elbow: new V3(-3, -1.6, -1.5).normalize().multiplyScalar(0.3) },
-  shotgun: { at: new V3(-0.17, -0.04, -0.08), elbow: new V3(-3, -1.6, -1.5).normalize().multiplyScalar(0.3) },
+// side, low: how far right of his eye and below it the sights are; turn: how far side on his chest is; tilt, down: the head onto the stock (else AIM_HEAD);
+// shrug: how far the shoulder comes up to the butt; elbows: how far the right and the left one go with it, each to his left and up
+const SIGHT = {
+  pistol: { y: 0.118, out: 0.06 }, uzi: { y: 0.15, out: 0.14 }, rifle: { y: 0.115, out: -0.06 }, bazooka: { y: 0.165, out: 0 },
+  carbine: { y: 0.125, side: 0.075, low: 0.06, turn: -0.8, tilt: 0.36, down: 0.42, shrug: 0.065, elbows: [-0.4, -0.05, 0.15, -0.08] },
+  shotgun: { y: 0.118, side: 0.08, low: 0.03, turn: -0.8, tilt: 0.33, down: 0.25, shrug: 0.06, elbows: [-0.4, -0.05, 0.15, -0.08] },
+};
+// A gun with a stock (2026-12-28: the carbine's and the Battery Gun's went through his chest and neck): aiming, the butt is in his shoulder; otherwise he carries it at his
+// waist, arms down, the stock along his side. butt: the middle of the butt plate, on the gun; aim, hip: where on him it goes, from the chest's joint and turning with it, so
+// it stays there whatever the body is doing. Carrying it: turn: how far side on his chest is; elbow, elbowL: the way his right and left elbows point; shoulderL: how far the
+// left shoulder comes out and forward, so that arm crosses in front of his chest and not through it; fore: how much further back on the gun that hand is, which bends the arm.
+// Not in the hold itself (GRIPS): your own arms in first person use that too
+const STOCK = {
+  carbine: { butt: new V3(0, 0.013, 0.6), aim: new V3(-0.084, 0.252, 0.116), hip: new V3(-0.408, -0.094, -0.057), turn: -0.75, elbow: new V3(-3, -1, -1).normalize().multiplyScalar(0.3), elbowL: new V3(1.5, -2.5, 1.5).normalize().multiplyScalar(0.3), shoulderL: new V3(0.01, 0, 0.03), fore: 0.05 },
+  shotgun: { butt: new V3(0, -0.035, 0.58), aim: new V3(-0.133, 0.245, 0.068), hip: new V3(-0.193, -0.135, 0.141), turn: -0.95, elbow: new V3(-3, -1, -1).normalize().multiplyScalar(0.3), elbowL: new V3(1.5, -2.5, 1.5).normalize().multiplyScalar(0.3), shoulderL: new V3(0.01, 0, 0.03), fore: 0.06 },
 };
 const AIM_HEAD = { tilt: 0.24, down: 0.1, look: -0.05 }, EYE = new V3(-0.035, 1.79, 0.12); // the head over onto the gun (radians), and his right eye, standing straight
 const PALM_L = new V3(0.035, 0.1, 0); // what the left hand holds, from its wrist
@@ -4586,6 +4593,7 @@ function actsFor(e) { // once a frame, before the rig is posed
 function actTick(r, dt) {
   r.handT = Math.min(1, (r.handT === undefined ? 1 : r.handT) + dt * 12); r.aimW = (r.aimW || 0) + ((r.aimTo || 0) - (r.aimW || 0)) * Math.min(1, dt * 13); if (r.aimW < 0.004) r.aimW = 0;
   if (r.rec !== undefined && r.rec !== null) { r.rec += dt; if (r.rec > 0.33) r.rec = null; }
+  r.stockW = r.stockW === undefined ? 1 : r.stockW + ((r.act ? 0 : 1) - r.stockW) * Math.min(1, dt * 12); // (hands busy with a clip: the chest is the clip's)
   const a = r.act; if (!a) return;
   a.t += dt;
   const N = a.k === 'Swap' ? 6 : a.k === 'Stow' ? 5 : actKit(r)[a.k].length;
@@ -4650,13 +4658,15 @@ function armTo(r, s, h, pole) { // the wrist to h (place and turn), the elbow to
   const tops = r.fTop || (r.fTop = { L: [], R: [] }, r.upper.forEach(u => { if (u.b.name.startsWith('DEF-Finger_')) r.fTop[u.b.name.slice(-1)].push(u.b); }), r.fTop);
   _q3.copy(was.q).invert().premultiply(h.q); for (const f of tops[s]) { f.position.sub(was.p).applyQuaternion(_q3).add(W); f.quaternion.premultiply(_q3); }
 }
+// How the chest is turned from standing straight
+const chestQ = (r, K, out) => out.copy(rigBone(r, 'DEF-Spine1').quaternion).multiply(rigBone(r, 'DEF-Spine2').quaternion).multiply(K.chestI || (K.chestI = new THREE.Quaternion().setFromRotationMatrix(K.rest['DEF-Spine2']).invert()));
 const poseMix = (A, i, j, f, s, out) => { out.p.copy(A[i][s].p).lerp(A[j][s].p, f); out.q.copy(A[i][s].q).slerp(A[j][s].q, f); out.e = (out.e || new V3()).copy(A[i][s].e).lerp(A[j][s].e, f); return out; };
 const _hR = newHand(), _hL = newHand(), _aR = newHand(), _aL = newHand(), _rel = newHand(), _hold = newHand(), _qc1 = new THREE.Quaternion(), _qh1 = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _eR = new V3(), _eL = new V3();
 function actPose(r) {
   if (r.clipK < 0.5) { if (r.act) actProps(r); r.hands = null; return; } // (your own, seen from inside)
-  const a = r.act, rec = r.rec !== null && r.rec !== undefined, aim = r.aimW || 0, mix = r.handT < 1 && r.hands, carry = r.gunVis && CARRY[r.gunId];
+  const a = r.act, rec = r.rec !== null && r.rec !== undefined, aim = r.aimW || 0, mix = r.handT < 1 && r.hands, stock = r.gunVis && STOCK[r.gunId];
   if (a) actProps(r);
-  if (!a && !rec && !aim && !mix && !carry) { if (r.upper.length) { const h = r.hands || (r.hands = { R: newHand(), L: newHand() }); wristAt(r, 'R', h.R); wristAt(r, 'L', h.L); } return; }
+  if (!a && !rec && !aim && !mix && !stock) { if (r.upper.length) { const h = r.hands || (r.hands = { R: newHand(), L: newHand() }); wristAt(r, 'R', h.R); wristAt(r, 'L', h.L); } return; }
   const K = clipKit(r), A = actKit(r), stop = ANIM.step, R = wristAt(r, 'R', _hR), L = wristAt(r, 'L', _hL), tied = r.leftHold;
   const elbow = (s, o) => o.set(0, armLen(r)[0], 0).applyQuaternion(rigBone(r, 'DEF-UpperArm_1' + s).quaternion).add(rigBone(r, 'DEF-UpperArm_1' + s).position); elbow('R', _eR); elbow('L', _eL);
   if (tied) { _rel.q.copy(R.q).invert(); _rel.p.copy(L.p).sub(R.p).applyQuaternion(_rel.q); _rel.q.multiply(L.q); }
@@ -4675,19 +4685,37 @@ function actPose(r) {
   const turnBy = (q, x, y, k) => { _q4.copy(x).slerp(y[0], y[1]); _q4.x *= k; _q4.y *= k; _q4.z *= k; q.premultiply(_q4.normalize()); };
   if (C) { if (left) { _q4.copy(C[i].c).slerp(C[j].c, f); _q4.y *= -1; _q4.z *= -1; _qc1.copy(_q4); _q4.copy(C[i].h).slerp(C[j].h, f); _q4.y *= -1; _q4.z *= -1; _qh1.copy(_q4); } else { _qc1.copy(C[i].c).slerp(C[j].c, f); _qh1.copy(C[i].h).slerp(C[j].h, f); } if (a.k === 'Stow') { _qc1.slerp(_wi, 0.4); _qh1.slerp(_wi, 0.4); } }
   if (rk) { turnBy(_qc1, A.Recoil[ri].c, [A.Recoil[rj].c, rf], rk * 0.8); if (aim < 0.5) turnBy(_qh1, A.Recoil[ri].h, [A.Recoil[rj].h, rf], rk * 0.8); }
-  if (aim) { _qc1.multiply(_q4.setFromAxisAngle(_X, 0.07 * aim)); _qh1.multiply(_q4.setFromAxisAngle(_Z, AIM_HEAD.tilt * aim)).multiply(_q4.setFromAxisAngle(_X, (AIM_HEAD.down - 0.07) * aim)).multiply(_q4.setFromAxisAngle(_Y, AIM_HEAD.look * aim)); }
+  const S = SIGHT[r.gunId];
+  if (aim) { _qc1.multiply(_q4.setFromAxisAngle(_X, 0.07 * aim)); _qh1.multiply(_q4.setFromAxisAngle(_Z, (S && S.tilt || AIM_HEAD.tilt) * aim)).multiply(_q4.setFromAxisAngle(_X, ((S && S.down || AIM_HEAD.down) - 0.07) * aim)).multiply(_q4.setFromAxisAngle(_Y, AIM_HEAD.look * aim)); }
+  if (stock) { // the chest side on to the gun by as much as it takes, however the clip twists it; the head stays facing ahead
+    const f = _v1.set(0, 0, 1).applyQuaternion(chestQ(r, K, _q4)).applyQuaternion(_qc1), t = (stock.turn + (S.turn - stock.turn) * aim - Math.atan2(f.x, f.z)) * r.stockW;
+    _qc1.premultiply(_q4.setFromAxisAngle(_Y, t)); _qh1.multiply(_q4.setFromAxisAngle(_Y, -t));
+  }
   if (_qc1.w < 1 || _qh1.w < 1) {
     for (const u of r.upper) { u.b.position.sub(r.piv1).applyQuaternion(_qc1).add(r.piv1); u.b.quaternion.premultiply(_qc1); }
     const nk = rigBone(r, 'DEF-Neck'), hd = rigBone(r, 'DEF-Head'); hd.position.sub(nk.position).applyQuaternion(_q4.identity().slerp(_qh1, 0.5)).add(nk.position); nk.quaternion.premultiply(_q4); hd.quaternion.premultiply(_qh1);
   }
-  // The gun hand: where the gun's carried, up to the eye, kicked, or wherever the clip puts it
-  if (carry) { const k = 1 - aim; R.p.addScaledVector(_v1.copy(carry.at).applyQuaternion(_qp), k); _eR.lerp(_v1.copy(carry.elbow).applyQuaternion(_qp).add(rigBone(r, 'DEF-UpperArm_1R').position), k); }
-  const S = SIGHT[r.gunId];
+  // The gun hand: with the butt in the shoulder, up to the eye, kicked, or wherever the clip puts it
+  let seat = 0;
+  if (stock) {
+    const s1 = rigBone(r, 'DEF-Spine1'), s2 = rigBone(r, 'DEF-Spine2'), cq = chestQ(r, K, _q4), cp = _v4.copy(s2.position).applyQuaternion(s1.quaternion).add(s1.position);
+    for (const n of ['DEF-UpperArm_1R', 'DEF-UpperArm_1L']) rigBone(r, n).position.copy(K.armAt[n]).applyQuaternion(cq).add(cp); // (both arms from where the chest has them, not the clip)
+    if (aim < 1) { // carrying it, the left shoulder comes forward and out, collarbone and all, so that arm goes across in front of his chest and not through it
+      const c = rigBone(r, 'DEF-ShoulderL'), u = rigBone(r, 'DEF-UpperArm_1L').position, was = _v1.copy(u).sub(c.position).normalize(); u.addScaledVector(_v2.copy(stock.shoulderL).applyQuaternion(cq), 1 - aim);
+      c.quaternion.premultiply(_q3.setFromUnitVectors(was, _v2.copy(u).sub(c.position).normalize()));
+    }
+    const sh = rigBone(r, 'DEF-UpperArm_1R').position, back = _v5.copy(stock.butt).applyMatrix4(r.gunVis.userData.base || r.gunVis.matrix).applyQuaternion(R.q); sh.y += S.shrug * aim; // (back: the butt, from the wrist)
+    R.p.copy(stock.hip).applyQuaternion(cq).add(cp); _eR.copy(stock.elbow);
+    if (r.pt < 0) { R.p.sub(_v2.copy(back).applyQuaternion(_q3.copy(_qp).invert()).lerp(back, 0.4)); R.p.y -= r.pt * 0.06; _eR.y -= r.pt * 0.6; } else R.p.sub(back); // (looking down, the butt comes up and the elbow with it, so the left hand still reaches)
+    _eR.applyQuaternion(_qp).add(sh); _eL.copy(stock.elbowL).applyQuaternion(_qp).add(rigBone(r, 'DEF-UpperArm_1L').position);
+    _rel.p.addScaledVector(_v2.set(0, 0, 1).transformDirection(r.gunVis.userData.base || r.gunVis.matrix), stock.fore * (1 - aim)); // (the left hand further back on the gun)
+    seat = _v1.copy(stock.aim).applyQuaternion(cq).add(cp).sub(back).sub(R.p).dot(_v3.set(0, 0, 1).applyQuaternion(_qp)); // (aiming, how much further along the barrel)
+  }
   if (aim && S && r.gunVis) {
     const hd = rigBone(r, 'DEF-Head'), el = K.eye || (K.eye = EYE.clone().applyMatrix4(K.rest['DEF-Head'].clone().invert()));
     const D = _v1.copy(el).applyQuaternion(hd.quaternion).add(hd.position).sub(_v2.set(0, S.y, 0).applyMatrix4(r.gunVis.userData.base || r.gunVis.matrix).applyQuaternion(R.q).add(R.p)), fw = _v3.set(0, 0, 1).applyQuaternion(_qp);
-    if (S.side) D.x -= S.side; if (S.low) D.addScaledVector(_v4.set(0, 1, 0).applyQuaternion(_qp), -S.low);
-    D.addScaledVector(fw, S.out - D.dot(fw)); R.p.addScaledVector(D, aim); _eR.addScaledVector(D, aim * 0.5); _eR.y -= 0.1 * aim; _eR.x -= 0.12 * aim; _eL.addScaledVector(D, aim * 0.4); if (S.elbows) { _eR.x += S.elbows[0] * aim; _eR.y += S.elbows[1] * aim; _eL.x += S.elbows[2] * aim; _eL.y += S.elbows[3] * aim; }
+    if (stock) { D.x -= S.side; D.addScaledVector(_v4.set(0, 1, 0).applyQuaternion(_qp), -S.low); }
+    D.addScaledVector(fw, (stock ? seat : S.out) - D.dot(fw)); R.p.addScaledVector(D, aim); _eR.addScaledVector(D, aim * 0.5); _eR.y -= 0.1 * aim; _eR.x -= 0.12 * aim; _eL.addScaledVector(D, aim * 0.4); if (S.elbows) { _eR.x += S.elbows[0] * aim; _eR.y += S.elbows[1] * aim; _eL.x += S.elbows[2] * aim; _eL.y += S.elbows[3] * aim; }
   }
   if (rk) { const o = A.Recoil; _v1.copy(o[ri].dp).lerp(o[rj].dp, rf).multiplyScalar(rk).applyQuaternion(_qp); R.p.add(_v1); _q4.copy(o[ri].dq).slerp(o[rj].dq, rf); _q4.x *= rk; _q4.y *= rk; _q4.z *= rk; _q4.normalize().premultiply(_qp).multiply(_q3.copy(_qp).invert()); R.q.premultiply(_q4); }
   if (C) {
