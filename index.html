@@ -4512,7 +4512,7 @@ const KICK = { pistol: 0.75, carbine: 0.8, uzi: 0.4, rifle: 1.35, shotgun: 1.7, 
 const SIGHT = {
   pistol: { y: 0.118, out: 0.06 }, uzi: { y: 0.15, out: 0.14 }, rifle: { y: 0.115, out: -0.06 }, bazooka: { y: 0.165, out: 0 },
   carbine: { y: 0.125, side: 0.075, low: 0.06, turn: -0.8, tilt: 0.36, down: 0.42, shrug: 0.065, elbows: [-0.4, -0.05, 0.15, -0.08] },
-  shotgun: { y: 0.118, side: 0.08, low: 0.03, turn: -0.8, tilt: 0.33, down: 0.25, shrug: 0.06, elbows: [-0.4, -0.05, 0.15, -0.08] },
+  shotgun: { y: 0.118, side: 0.08, low: 0.03, turn: -0.8, tilt: 0.33, down: 0.25, shrug: 0.06, elbows: [-0.2, -0.7, 0.15, -0.08] },
 };
 // A gun with a stock (2026-12-28: the carbine's and the Battery Gun's went through his chest and neck): aiming, the butt is in his shoulder; otherwise he carries it at his
 // waist, arms down, the stock along his side. butt: the middle of the butt plate, on the gun; aim, hip: where on him it goes, from the chest's joint and turning with it, so
@@ -4662,7 +4662,14 @@ function armTo(r, s, h, pole) { // the wrist to h (place and turn), the elbow to
 const chestQ = (r, K, out) => out.copy(rigBone(r, 'DEF-Spine1').quaternion).multiply(rigBone(r, 'DEF-Spine2').quaternion).multiply(K.chestI || (K.chestI = new THREE.Quaternion().setFromRotationMatrix(K.rest['DEF-Spine2']).invert()));
 const poseMix = (A, i, j, f, s, out) => { out.p.copy(A[i][s].p).lerp(A[j][s].p, f); out.q.copy(A[i][s].q).slerp(A[j][s].q, f); out.e = (out.e || new V3()).copy(A[i][s].e).lerp(A[j][s].e, f); return out; };
 const _hR = newHand(), _hL = newHand(), _aR = newHand(), _aL = newHand(), _rel = newHand(), _hold = newHand(), _qc1 = new THREE.Quaternion(), _qh1 = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _eR = new V3(), _eL = new V3();
+// The whole upper body is made RIG_TURN off to the right (makeRig), gun and all. As others see him it's turned back at the end, so the barrel points where he's looking, and
+// a little further (r.aimYaw) for you in third person, to point at what the crosshair is on (aimAtCross). Not in first person, where the gun is placed for the camera
 function actPose(r) {
+  poseActs(r); if (r.clipK < 0.5) return;
+  _q1.setFromAxisAngle(_Y, (r.aimYaw || 0) - RIG_TURN);
+  for (const u of r.upper) { u.b.position.sub(r.piv1).applyQuaternion(_q1).add(r.piv1); u.b.quaternion.premultiply(_q1); }
+}
+function poseActs(r) {
   if (r.clipK < 0.5) { if (r.act) actProps(r); r.hands = null; return; } // (your own, seen from inside)
   const a = r.act, rec = r.rec !== null && r.rec !== undefined, aim = r.aimW || 0, mix = r.handT < 1 && r.hands, stock = r.gunVis && STOCK[r.gunId];
   if (a) actProps(r);
@@ -4966,6 +4973,21 @@ function updateSelfView() {
   if (r.gunVis && !riding) r.gunVis.visible = see && !r.hideHeld && !(tpOn && r.hideNew);
   else if (r.gunVis && r.seatHid) r.gunVis.visible = false; // (driving: put away, even if it was just swapped)
 }
+// Third person: the camera is off your shoulder, so the crosshair is on something a little to the side of straight ahead of the gun. The way from the gun to that: r.aimYaw (the
+// turn from the way you face) and the pitch it returns. Eased, as what the crosshair is on can jump from near to far
+const _acD = new V3(), _acP = new V3(), _acG = new V3(), AIM_NEAR = 2.5;
+function aimAtCross(r, dt) {
+  const w = VMW[r.gunId]; if (!tpOn || !r.gunVis || !w) { r.aimYaw = 0; r.aimPitch = 0; return P.pitch; }
+  _acD.set(0, 0, -1).applyQuaternion(_acQ.setFromEuler(_acE.set(P.pitch, P.yaw, 0, 'YXZ'))); _acP.copy(camera.position); _acP.addScaledVector(_acD, Math.max(0, _acG.copy(myEye).sub(_acP).dot(_acD))); // (from level with you: shotLine)
+  let d = tpRoomFrom(_acP, _acD, 120);
+  for (const e of ents) { if (e === P || !e.alive) continue; _acG.set(e.pos.x, e.pos.y + e.h * 0.55, e.pos.z).sub(_acP); const t = _acG.dot(_acD); if (t > 0 && t < d && _acG.addScaledVector(_acD, -t).setY(_acG.y * 0.5).lengthSq() < 0.2) d = t; }
+  _acP.addScaledVector(_acD, Math.max(AIM_NEAR, d)).sub(_acG.set(w.muzzleX, w.muzzleY, 0).applyMatrix4(r.gunVis.matrixWorld).sub(r.aimFrom || P.pos).add(P.pos)); // (where the barrel was in the last frame, moved along with you)
+  (r.aimFrom || (r.aimFrom = new V3())).copy(P.pos);
+  const k = Math.min(1, dt * 12), yaw = Math.max(-0.5, Math.min(0.5, wrap(Math.atan2(_acP.x, _acP.z) - P.yaw - Math.PI))), pitch = Math.max(-0.4, Math.min(0.4, Math.atan2(_acP.y, Math.hypot(_acP.x, _acP.z)) - P.pitch));
+  r.aimYaw = (r.aimYaw || 0) + (yaw - (r.aimYaw || 0)) * k; r.aimPitch = (r.aimPitch || 0) + (pitch - (r.aimPitch || 0)) * k;
+  return P.pitch + r.aimPitch;
+}
+const _acQ = new THREE.Quaternion(), _acE = new THREE.Euler();
 function updatePlayerRig(dt) {
   if (!P.rig) return;
   const r = P.rig;
@@ -4974,7 +4996,7 @@ function updatePlayerRig(dt) {
   fpvDt = dt; rlTick(r);
   if (bodyK > 0.01) { fpvPose(r); } else { fpvA2 = 0; fpvReloadEnd(r); if (r.wristRest) r.gunBone.quaternion.copy(r.wristRest); }
   actsFor(P);
-  animRig(r, dt, Math.hypot(P.vel.x, P.vel.z), P.h < STAND_H, P.pitch, travelDir(r, P.vel), airOf(P, dt));
+  animRig(r, dt, Math.hypot(P.vel.x, P.vel.z), P.h < STAND_H, aimAtCross(r, dt), travelDir(r, P.vel), airOf(P, dt));
   if (bodyK > 0.01) fpvFit(r); else if (r.gunVis && r.gunVis.userData.base) { r.gunVis.matrix.copy(r.gunVis.userData.base); ART.fpvTool(r.gunVis, 0); } // (the pen and can stand in the fist again)
 }
 // First person: the gun hand moves (arm and all) to where the floating viewmodel gun used to be, so every character
