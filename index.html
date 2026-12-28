@@ -4505,8 +4505,14 @@ function animRig(r, dt, speed, crouch, pitch, dir = 0, air = 0) {
 // so it fits every gun. The arms are then bent to reach. Your own first-person arms don't play any of it: they're placed for the camera (fpvPose).
 const HOLSTER = { pistol: 'Holster Side', uzi: 'Holster Hip' }, holsterOf = id => HOLSTER[id] || 'Holster Back'; // where each gun is carried (anything else: over the shoulder)
 const KICK = { pistol: 0.75, carbine: 0.8, uzi: 0.4, rifle: 1.35, shotgun: 1.7, bazooka: 1.5 }; // how hard each gun kicks
-// Each gun's sights, on the gun as centeredClone() lays it out: how high they are, and how far ahead of where it's carried the gun goes when you aim (metres)
-const SIGHT = { pistol: { y: 0.118, out: 0.06 }, carbine: { y: 0.125, out: 0.02 }, uzi: { y: 0.15, out: 0.14 }, rifle: { y: 0.115, out: -0.06 }, shotgun: { y: 0.118, out: 0.02 }, bazooka: { y: 0.165, out: 0 } };
+// Each gun's sights, on the gun as centeredClone() lays it out: how high they are, and how far ahead of where it's carried the gun goes when you aim (metres).
+// side, low: how far right of his eye and below it they sit, for a stock too long and tall to go straight back from the eye: the carbine's butt goes against the front
+// of his shoulder and its stock beside his cheek (it went through his jaw and neck until 2026-12-28); elbows: how far the right and the left one go with it, each to his left and up
+const SIGHT = { pistol: { y: 0.118, out: 0.06 }, carbine: { y: 0.125, out: 0.24, side: 0.085, low: 0.02, elbows: [-0.3, 0, 0.15, -0.08] }, uzi: { y: 0.15, out: 0.14 }, rifle: { y: 0.115, out: -0.06 }, shotgun: { y: 0.118, out: 0.02 }, bazooka: { y: 0.165, out: 0 } };
+// A gun carried somewhere else than its hold (GRIPS) has it, when you're not aiming: at: how far its hand goes from there (metres: x to his left, y up, z forward), elbow:
+// the way that elbow points. The carbine's stock goes under his arm, clear of his ribs: it went into his chest and out of his back until 2026-12-28. Not in the hold
+// itself, as your own arms in first person use that too, and there the elbow would be in front of the camera
+const CARRY = { carbine: { at: new V3(-0.178, -0.083, -0.19), elbow: new V3(-3, -1.6, -1.5).normalize().multiplyScalar(0.3) } };
 const AIM_HEAD = { tilt: 0.24, down: 0.1, look: -0.05 }, EYE = new V3(-0.035, 1.79, 0.12); // the head over onto the gun (radians), and his right eye, standing straight
 const PALM_L = new V3(0.035, 0.1, 0); // what the left hand holds, from its wrist
 const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _one = new V3(1, 1, 1), _v1 = new V3(), _v2 = new V3(), _v3 = new V3(), _v4 = new V3(), _v5 = new V3(), _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion();
@@ -4645,9 +4651,9 @@ const poseMix = (A, i, j, f, s, out) => { out.p.copy(A[i][s].p).lerp(A[j][s].p, 
 const _hR = newHand(), _hL = newHand(), _aR = newHand(), _aL = newHand(), _rel = newHand(), _hold = newHand(), _qc1 = new THREE.Quaternion(), _qh1 = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _eR = new V3(), _eL = new V3();
 function actPose(r) {
   if (r.clipK < 0.5) { if (r.act) actProps(r); r.hands = null; return; } // (your own, seen from inside)
-  const a = r.act, rec = r.rec !== null && r.rec !== undefined, aim = r.aimW || 0, mix = r.handT < 1 && r.hands;
+  const a = r.act, rec = r.rec !== null && r.rec !== undefined, aim = r.aimW || 0, mix = r.handT < 1 && r.hands, carry = r.gunVis && CARRY[r.gunId];
   if (a) actProps(r);
-  if (!a && !rec && !aim && !mix) { if (r.upper.length) { const h = r.hands || (r.hands = { R: newHand(), L: newHand() }); wristAt(r, 'R', h.R); wristAt(r, 'L', h.L); } return; }
+  if (!a && !rec && !aim && !mix && !carry) { if (r.upper.length) { const h = r.hands || (r.hands = { R: newHand(), L: newHand() }); wristAt(r, 'R', h.R); wristAt(r, 'L', h.L); } return; }
   const K = clipKit(r), A = actKit(r), stop = ANIM.step, R = wristAt(r, 'R', _hR), L = wristAt(r, 'L', _hL), tied = r.leftHold;
   const elbow = (s, o) => o.set(0, armLen(r)[0], 0).applyQuaternion(rigBone(r, 'DEF-UpperArm_1' + s).quaternion).add(rigBone(r, 'DEF-UpperArm_1' + s).position); elbow('R', _eR); elbow('L', _eL);
   if (tied) { _rel.q.copy(R.q).invert(); _rel.p.copy(L.p).sub(R.p).applyQuaternion(_rel.q); _rel.q.multiply(L.q); }
@@ -4671,12 +4677,14 @@ function actPose(r) {
     for (const u of r.upper) { u.b.position.sub(r.piv1).applyQuaternion(_qc1).add(r.piv1); u.b.quaternion.premultiply(_qc1); }
     const nk = rigBone(r, 'DEF-Neck'), hd = rigBone(r, 'DEF-Head'); hd.position.sub(nk.position).applyQuaternion(_q4.identity().slerp(_qh1, 0.5)).add(nk.position); nk.quaternion.premultiply(_q4); hd.quaternion.premultiply(_qh1);
   }
-  // The gun hand: up to the eye, kicked, or wherever the clip puts it
+  // The gun hand: where the gun's carried, up to the eye, kicked, or wherever the clip puts it
+  if (carry) { const k = 1 - aim; R.p.addScaledVector(_v1.copy(carry.at).applyQuaternion(_qp), k); _eR.lerp(_v1.copy(carry.elbow).applyQuaternion(_qp).add(rigBone(r, 'DEF-UpperArm_1R').position), k); }
   const S = SIGHT[r.gunId];
   if (aim && S && r.gunVis) {
     const hd = rigBone(r, 'DEF-Head'), el = K.eye || (K.eye = EYE.clone().applyMatrix4(K.rest['DEF-Head'].clone().invert()));
     const D = _v1.copy(el).applyQuaternion(hd.quaternion).add(hd.position).sub(_v2.set(0, S.y, 0).applyMatrix4(r.gunVis.userData.base || r.gunVis.matrix).applyQuaternion(R.q).add(R.p)), fw = _v3.set(0, 0, 1).applyQuaternion(_qp);
-    D.addScaledVector(fw, S.out - D.dot(fw)); R.p.addScaledVector(D, aim); _eR.addScaledVector(D, aim * 0.5); _eR.y -= 0.1 * aim; _eR.x -= 0.12 * aim; _eL.addScaledVector(D, aim * 0.4);
+    if (S.side) D.x -= S.side; if (S.low) D.addScaledVector(_v4.set(0, 1, 0).applyQuaternion(_qp), -S.low);
+    D.addScaledVector(fw, S.out - D.dot(fw)); R.p.addScaledVector(D, aim); _eR.addScaledVector(D, aim * 0.5); _eR.y -= 0.1 * aim; _eR.x -= 0.12 * aim; _eL.addScaledVector(D, aim * 0.4); if (S.elbows) { _eR.x += S.elbows[0] * aim; _eR.y += S.elbows[1] * aim; _eL.x += S.elbows[2] * aim; _eL.y += S.elbows[3] * aim; }
   }
   if (rk) { const o = A.Recoil; _v1.copy(o[ri].dp).lerp(o[rj].dp, rf).multiplyScalar(rk).applyQuaternion(_qp); R.p.add(_v1); _q4.copy(o[ri].dq).slerp(o[rj].dq, rf); _q4.x *= rk; _q4.y *= rk; _q4.z *= rk; _q4.normalize().premultiply(_qp).multiply(_q3.copy(_qp).invert()); R.q.premultiply(_q4); }
   if (C) {
