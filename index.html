@@ -4671,7 +4671,7 @@ function actPose(r) {
 }
 function poseActs(r) {
   if (r.clipK < 0.5) { if (r.act) actProps(r); r.hands = null; return; } // (your own, seen from inside)
-  const a = r.act, rec = r.rec !== null && r.rec !== undefined, aim = r.aimW || 0, mix = r.handT < 1 && r.hands, stock = r.gunVis && STOCK[r.gunId];
+  const a = r.act, rec = r.rec !== null && r.rec !== undefined, aim = r.aimW || 0, mix = r.handT < 1 && r.hands, stock = r.gunVis && (r.stock || STOCK[r.gunId]);
   if (a) actProps(r);
   if (!a && !rec && !aim && !mix && !stock) { if (r.upper.length) { const h = r.hands || (r.hands = { R: newHand(), L: newHand() }); wristAt(r, 'R', h.R); wristAt(r, 'L', h.L); } return; }
   const K = clipKit(r), A = actKit(r), stop = ANIM.step, R = wristAt(r, 'R', _hR), L = wristAt(r, 'L', _hL), tied = r.leftHold;
@@ -8525,6 +8525,8 @@ function hostPicks() {
   for (const [c, p] of LOBBY) if (p.model >= 0) l.push([p.model, p.name, c.peer]);
   return l;
 }
+// How he holds the Carbine on the character tiles: as in the game, but with the right elbow down by his side (2026-12-29: it stuck out, with a big gap between arm and body)
+const PICK_HOLD = Object.assign({}, STOCK.carbine, { hip: new V3(-0.378, -0.094, -0.057), elbow: new V3(-1.5, -3, -2).normalize().multiplyScalar(0.3) });
 let pickerTeams = null; // the game type the tiles were made for
 function buildPicker() {
   if (params.has('posecheck') || !prev) return;
@@ -8532,7 +8534,7 @@ function buildPicker() {
   const lit = new THREE.HemisphereLight(0xffffff, 0x999999, 1.1), lights = prev.sc.children.filter(o => o.isLight && o.visible); // (lit evenly, whatever the level's light is)
   lights.forEach(l => { l.visible = false; }); prev.sc.add(lit);
   for (let i = 0; i < MODELS.length; i++) { // portraits from the preview renderer
-    setPreview(i); prev.rig.wrap.rotation.y = 0.35; animRig(prev.rig, 0, 0, false, 0);
+    setPreview(i); prev.rig.wrap.rotation.y = 0.35; prev.rig.stock = PICK_HOLD; animRig(prev.rig, 0, 0, false, 0);
     prev.r.render(prev.sc, prev.cam); thumbs[i] = prev.r.domElement.toDataURL('image/png');
   }
   prev.sc.remove(lit); lights.forEach(l => { l.visible = true; });
@@ -10259,6 +10261,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=73"></script>
+<script src="range.js?v=74"></script>
 </body>
 </html>
