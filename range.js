@@ -64,8 +64,8 @@
     // Batteries in a pack and the most you can carry, by type; packs (and weapons nobody has) come back after respawn seconds
     ammo: { A: { pack: 4, max: 4 }, D: { pack: 4, max: 4 }, F: { pack: 2, max: 2 }, R: { pack: 1, max: 2 }, respawn: 5, infinite: false }, // (A: no longer used; R: rifle clips of 5, and only the rifle itself brings them)
     // In a game: you spawn with the Pistol and the Carbine loaded, startD D batteries and startF F batteries; packs come back after packs seconds (rifle
-    // rounds after rifle), weapons on their spots after weapons seconds. dropD, dropF: the most of each the dead drop (half what they carried, rounded up; all of it until 2026-11-21)
-    game: { startD: 4, startF: 2, dropD: 2, dropF: 1, dropLife: 20, packs: 30, rifle: 60, weapons: 25, life: 20, gateHp: 900, doorHp: 240 }, // life: everyone's health; gateHp, doorHp: the fort's gate and the bunker door
+    // rounds after rifle), weapons on their spots after weapons seconds. dropD, dropF: the most of each the dead drop (all they carried, up to that many; half of it 2026-11-21 to 2026-12-30)
+    game: { startD: 4, startF: 2, dropD: 4, dropF: 2, dropLife: 20, packs: 30, rifle: 60, weapons: 25, life: 20, gateHp: 900, doorHp: 240 }, // life: everyone's health; gateHp, doorHp: the fort's gate and the bunker door
   };
   const MAXLIFE = 200;
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -77,6 +77,7 @@
   try { localStorage.removeItem('tse.range.v7'); localStorage.removeItem('tse.range.v6'); localStorage.removeItem('tse.range.v5'); localStorage.removeItem('tse.range.cross'); } catch (e) {}
   const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
+  if (S.game.dropD === 2 && S.game.dropF === 1) { S.game.dropD = DEFAULTS.game.dropD; S.game.dropF = DEFAULTS.game.dropF; } // (saved at the old defaults: the new ones, 2026-12-30)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
   if (S.knife.back === 20) S.knife.back = LIFE0; // a knife from behind saved at the old full health still kills
   // damage saved when health was bigger can't be more than the health now (more than all of it kills just the same; the sliders stop at LIFE)
@@ -449,6 +450,12 @@
     const c = src.clone(true); c.scale.setScalar(k); if (t === 'D') c.position.y = 0.03 * k; // (the D battery is centred on itself; the F battery stands on its base)
     const g = new THREE.Group(); g.add(c); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
   }
+  // One battery, as big as in a pack (what the dead drop: spillBats)
+  function oneBat(t) {
+    const b = batModel(t, 2); if (b) return b;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, t === 'F' ? 0.36 : 0.26, 14), toonMat({ color: new THREE.Color(COL[t]).getHex() })); m.castShadow = true;
+    const g = new THREE.Group(); g.add(m); return g;
+  }
   function packMesh(t) {
     const g = new THREE.Group(), m = toonMat({ color: new THREE.Color(COL[t]).getHex() });
     if (batModel(t, 1)) { // four D batteries side by side, or two F batteries, twice life size so they read from afar
@@ -803,7 +810,7 @@
       ['game.startD', 'D batteries you spawn with', 0, 8, 1, '', 'Besides the Pistol and the Carbine, loaded.'],
       ['game.startF', 'F batteries you spawn with', 0, 4, 1, '', 'Grenades.'],
       ['game.packs', 'Packs come back after', 5, 120, 5, 's', 'The level\'s ammo spots are D packs (F where the grenades were). What falls from the dead never goes away.'],
-      ['game.dropD', 'Most D batteries the dead drop', 0, 8, 1, '', 'They drop half of what they carried (rounded up), up to this many.'],
+      ['game.dropD', 'Most D batteries the dead drop', 0, 8, 1, '', 'They drop all they carried, up to this many.'],
       ['game.dropF', 'Most F batteries the dead drop', 0, 4, 1, '', 'The same for F batteries.'],
       ['game.dropLife', 'Dropped weapons lie there for', 5, 120, 5, 's', 'Then a Pistol or Carbine is gone, and anything else goes back to its spot on the map.'],
     ]],
@@ -891,14 +898,14 @@
       return { x: 92, y: 92, s: 92, top: false };
     },
     hpFrac: h => (live() ? Math.max(0, Math.min(1, (Math.ceil(h / K() - 1e-6) - 1) / (LIFE - 1))) : Math.max(0, Math.min(1, h / maxHp(P)))), // 0 red .. 1 blue, as the circle shows it
-    doorHp: (kind, base) => (live() ? (kind === 'gate' ? S.game.gateHp : S.game.doorHp) : base), give, addBats, packMesh, knifeDmg,
+    doorHp: (kind, base) => (live() ? (kind === 'gate' ? S.game.gateHp : S.game.doorHp) : base), give, addBats, packMesh, oneBat, knifeDmg,
     fx(m) { if (m.t === 'wset') useSettings(m.s); }, // the host's settings, on a guest
     cfg: () => S,
     bats: () => [bats.A, bats.D, bats.F, bats.R],
     // What a box gives, and how long it takes to come back
     ammoOf: model => { const sl = byId(BY_MODEL[model]); return sl ? sl.ammo : null; },
     batMax: k => (S.ammo[k] ? S.ammo[k].max : 0),
-    dropBats: (k, n) => Math.min(Math.ceil(n / 2), k === 'D' ? S.game.dropD : k === 'F' ? S.game.dropF : 0), // what the dead leave of the n they carried
+    dropBats: (k, n) => Math.min(n, k === 'D' ? S.game.dropD : k === 'F' ? S.game.dropF : 0), // what the dead leave of the n they carried
     clipOf: model => { const sl = byId(BY_MODEL[model]); return sl ? clipOf(sl) : 0; },
     packWait: k => (k === 'R' ? S.game.rifle : S.game.packs),
     weaponWait: () => S.game.weapons, dropLife: () => (live() ? S.game.dropLife : 30),

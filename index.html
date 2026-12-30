@@ -643,8 +643,8 @@ scene.add(camera);
 // renders' exposure (lit), shadowed ones far darker (shadow, a touch lighter than the renders' so attackers in shadow stay
 // visible); a blue haze over distance in the sky's horizon colour (sky), the sky darkening to top overhead.
 const LOOK_DEFAULT = { az: 69, el: 39, lit: '#bababa', shadow: '#34333b', edge: 0.54, soft: 0.1, sky: '#5f7e9b', top: '#214882', haze: 1 }; // haze: the one strength (HAZE_AT)
-// The new map (the default since 2026-12-14; ?map=old for the old Fortress): the sun of James's GameSet.blend, which its shadows are baked from (tools/newmap/bake_shadows.py), and its haze at 35% (2026-12-14: 70%, then halved)
-if (new URLSearchParams(location.search).get('map') !== 'old') Object.assign(LOOK_DEFAULT, { az: 20.8, el: 43.4, haze: 0.35 });
+// The new map (the default since 2026-12-14; ?map=old for the old Fortress): the sun of James's GameSet.blend, which its shadows are baked from (tools/newmap/bake_shadows.py), and its haze (2026-12-14: 70%, then 35%; 2026-12-30: halved again)
+if (new URLSearchParams(location.search).get('map') !== 'old') Object.assign(LOOK_DEFAULT, { az: 20.8, el: 43.4, haze: 0.175 });
 // The haze at strength 1; the Haze slider scales all of it together (hazeAt): thicker sooner, more colour lost, a brighter glow towards
 // the sun, thicker low down, shadows fading sooner. (How much it takes the sky's colour behind it stays as it is.)
 const HAZE_AT = { match: 0.7, fade: 0.8, glow: 0.65, low: 0.25, fall: 11, black: 0.5, blackD: 20 }; // sky match, far colour loss, sun glow, thicker low down, halving height (m), shadows' lift and its half-way distance (m)
@@ -949,6 +949,9 @@ THREE.ShaderChunk.fog_fragment = `
     float hzE0 = exp(clamp(-hzK * y0, -20.0, 20.0));
     float hzAvg = abs(dy) < 0.05 ? hzE0 : (hzE0 - exp(clamp(-hzK * (y0 + dy), -20.0, 20.0))) / (hzK * dy);
     hzF = clamp(hzF * mix(1.0, clamp(hzAvg, 0.0, 2.5), hazeB.z), 0.0, 1.0);
+    #ifdef COAST
+    hzF = min(hzF, mix(0.32, 0.72, smoothstep(120.0, 520.0, hzD))); // (the land past the map, setCoast: never quite lost in the haze, paler the further it is)
+    #endif
     // the sky's colour that way (as the dome mixes it), brighter towards the sun
     vec3 hzSky = hzSrgb(mix(hzLin(hazeTop), hzLin(fogColor), (1.0 - hzDir.y) * 0.5));
     vec3 hzC = mix(fogColor, hzSky, hazeA.y) + hazeSunCol * hazeA.w * pow(max(dot(hzDir, hazeSun), 0.0), 6.0);
@@ -1039,7 +1042,7 @@ function applyLook() {
   Object.assign(HAZE.b, { x: (LV && LV.hazeY) || 0, y: Math.max(1, hz.fall), z: hz.low });
   Object.assign(HAZE.top, { x: top.r, y: top.g, z: top.b }); Object.assign(HAZE.sun, { x: SUN_DIR.x, y: SUN_DIR.y, z: SUN_DIR.z });
   Object.assign(HAZE.sunCol, { x: lt.r, y: lt.g, z: lt.b }); Object.assign(HAZE.blk, { x: hz.black, y: Math.max(1, hz.blackD) });
-  setSky(on); setRidges(on); setPixelRatio();
+  setSky(on); setRidges(on); setCoast(on); setPixelRatio();
   // The level's sun grid (the fort): lights what moves
   const g = on && LV.sun && SUN_GRIDS[LV.sun.file];
   SUN.on.value = g ? 1 : 0; SUN.data = g || null;
@@ -1111,6 +1114,73 @@ function setRidges(on) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   }
+}
+// The land past the map's edges (levels with LV.coast; James, 2026-12-30): the coast running on to either side and the country behind it, in a few very big triangles, so the
+// map isn't an island cut square. A grid of points, close together by the map and further and further apart away from it: at the map's edge they start a little under its
+// own ground (C.west, C.east and C.south: how high that is, along each side), and over the next 60 m turn into the made-up land (coastH). A few trees, sea rocks, a lone watchtower and a
+// hamlet, for scale. One mesh, one draw call, lit once from the look; nobody can get there, so it casts and takes no shadows and nothing hits it.
+const COAST = new THREE.Group(); COAST.visible = false; scene.add(COAST);
+const _smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const _along = (T, v) => { if (v <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (v <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (v - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
+function coastH(C, x, z) {
+  const [x0, x1, z0, z1] = C.box, west = Math.max(0, x0 - x), east = Math.max(0, x - x1), out = Math.max(west, east);
+  // the shoreline: land is where z is past it. Bays and headlands, further north the further out, so the coast bends round either side
+  const shore = west ? 42 + 34 * Math.sin(west / 46) * _smooth(0, 60, west) - 70 * _smooth(150, 260, west) * (1 - _smooth(330, 460, west))
+    : east ? 26 + 38 * Math.sin(east / 52 + 0.4) * _smooth(0, 60, east) - 95 * _smooth(110, 230, east) * (1 - _smooth(300, 430, east)) : 42 + (26 - 42) * (x - x0) / (x1 - x0); // (behind the map it's all land; in front of it, all sea)
+  const s = z - shore, roll = Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017 - 0.6) + 0.5 * Math.sin(x * 0.047 - z * 0.039);
+  let h = s < 0 ? Math.max(-14, s * 0.6) : 24 * _smooth(0, 26, s) + 9 * roll * _smooth(10, 70, s) + 34 * _smooth(60, 260, s) + (85 + 45 * Math.sin(x * 0.0105 + 0.8)) * _smooth(220, 480, s);
+  const d = Math.hypot(out, Math.max(0, z - z1)); // (how far from the map)
+  if (!out && z <= z0) return -14;
+  const edge = west > 0 || (x < 0 && z < z1 && x <= x0) ? _along(C.west, z) : x >= x1 ? _along(C.east, z) : _along(C.south, x);
+  return edge - C.under + (h - edge + C.under) * _smooth(12, 66, d); // (the map's own ground goes on up to 12 m past the box)
+}
+function buildCoast(C) {
+  COAST.children.forEach(m => m.geometry.dispose()); COAST.clear(); COAST.userData.of = C;
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const [x0, x1, z0, z1] = C.box, steps = [10, 14, 20, 28, 38, 50, 64, 78, 92, 100], out = (v, dir) => { const a = []; for (const s of steps) a.push(v += s * dir); return a; };
+  const mid = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+  const X = [...out(x0, -1).reverse(), ...mid(x0, x1, 9), ...out(x1, 1)], Z = [...out(z0, -1).slice(0, 6).reverse(), ...mid(z0, z1, 9), ...out(z1, 1)];
+  const at = Z.map((z, j) => X.map((x, i) => {
+    const inX = x >= x0 && x <= x1, inZ = z >= z0 && z <= z1, k = inX || inZ ? 0 : 1, gx = Math.min(X[i + 1] - x || 60, x - X[i - 1] || 60) * 0.3, gz = Math.min(Z[j + 1] - z || 60, z - Z[j - 1] || 60) * 0.3; // (off the grid a little, so it doesn't look like one)
+    const p = new THREE.Vector3(x + (rnd() - 0.5) * gx * (inX ? 0 : 1) * (k || 0.6), 0, z + (rnd() - 0.5) * gz * (inZ ? 0 : 1) * (k || 0.6)); p.y = coastH(C, p.x, p.z); return p;
+  }));
+  const pos = [], tint = [], green = ['#38502c', '#4d4a28', '#34523e', '#2f4a2a'].map(c => new THREE.Color(c)), rock = ['#a89a90', '#9a8c84', '#a5938e'].map(c => new THREE.Color(c)), sand = new THREE.Color('#ad9f94');
+  const tri = (a, b, c, col) => { pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); tint.push(col); };
+  const n = new THREE.Vector3(), e = new THREE.Vector3(), spots = [];
+  const land = (a, b, c) => {
+    if (Math.max(a.y, b.y, c.y) < 0.2) return; n.subVectors(b, a).cross(e.subVectors(c, a)).normalize(); const y = (a.y + b.y + c.y) / 3, up = Math.abs(n.y), m = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3);
+    const col = up < 0.8 ? rock[rnd() * 3 | 0] : y < 6 ? sand : green[Math.floor((Math.sin(m.x * 0.013 + 2) + Math.cos(m.z * 0.017) + 2) * 0.99 + rnd() * 0.8) % 4]; tri(a, b, c, col);
+    if (up > 0.86 && Math.min(a.y, b.y, c.y) > 9) spots.push([a, b, c, m]);
+  };
+  for (let j = 0; j + 1 < Z.length; j++) for (let i = 0; i + 1 < X.length; i++) {
+    if (X[i] >= x0 && X[i + 1] <= x1 && Z[j] >= z0 && Z[j + 1] <= z1) continue; // (under the map itself)
+    const a = at[j][i], b = at[j][i + 1], c = at[j + 1][i], d = at[j + 1][i + 1];
+    if ((i + j) & 1) { land(a, c, b); land(b, c, d); } else { land(a, c, d); land(a, d, b); }
+  }
+  // a lump with a point (a cypress), a round top (a bush of a tree) or a broken one (a rock in the sea): a ring of k corners between a foot and a tip
+  const lump = (p, w, h, k, belly, col) => { const ring = Array.from({ length: k }, (_, i) => { const t = i / k * Math.PI * 2 + rnd() * 0.5, q = w * (0.8 + rnd() * 0.4); return new THREE.Vector3(p.x + Math.sin(t) * q, p.y + h * belly * (0.85 + rnd() * 0.3), p.z + Math.cos(t) * q); });
+    const foot = p.clone().setY(p.y - 1), tip = new THREE.Vector3(p.x + (rnd() - 0.5) * w * 0.4, p.y + h, p.z + (rnd() - 0.5) * w * 0.4); for (let i = 0; i < k; i++) { const a = ring[i], b = ring[(i + 1) % k]; tri(a, b, tip, col); tri(foot, b, a, col); } };
+  const near = spots.filter(q => { const d = Math.hypot(Math.max(x0 - q[3].x, q[3].x - x1, 0), Math.max(0, q[3].z - z1)); return d > 12 && d < 260; });
+  for (let i = 0; i < C.trees && near.length; i++) {
+    const [a, b, c] = near[rnd() * near.length | 0]; let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+    const p = a.clone().addScaledVector(b, u).addScaledVector(a, -u).addScaledVector(c, v).addScaledVector(a, -v), tall = rnd() < 0.5, k = 0.8 + rnd() * 0.7, col = green[rnd() * 4 | 0].clone().multiplyScalar(0.8);
+    if (tall) lump(p, 2.4 * k, 14 * k, 4, 0.35, col); else lump(p, 5 * k, 8 * k, 5, 0.55, col);
+  }
+  for (const [x, z, w, h] of C.rocks) lump(new THREE.Vector3(x, -3, z), w, h + 3, 5, 0.4, rock[rnd() * 3 | 0]);
+  const block = (x, y, z, w, h, d, col) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => [x + i * w / 2, z + k * d / 2]), P = (i, t) => new THREE.Vector3(q[i % 4][0], t ? y + h : y - 6, q[i % 4][1]); for (let i = 0; i < 4; i++) { tri(P(i + 1, 0), P(i, 0), P(i, 1), col); tri(P(i + 1, 0), P(i, 1), P(i + 1, 1), col); } tri(P(0, 1), P(2, 1), P(1, 1), col); tri(P(0, 1), P(3, 1), P(2, 1), col); };
+  for (const [x, z, w, h, d] of C.blocks) block(x, coastH(C, x, z), z, w, h, d, sand);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); // (no shared corners: every triangle flat)
+  geo.userData.tint = tint; const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.material.defines = { COAST: '' }; m.name = 'Coast'; m.raycast = () => {}; COAST.add(m);
+}
+function setCoast(on) {
+  const C = on && LV && LV.coast; COAST.visible = !!C; if (!C) return;
+  if (COAST.userData.of !== C) buildCoast(C);
+  const g = COAST.children[0].geometry, nr = g.attributes.normal, tint = g.userData.tint, col = new Float32Array(nr.count * 3), sh = new THREE.Color(LOOK.shadow), lt = new THREE.Color(LOOK.lit), c = new THREE.Color(), n = new THREE.Vector3();
+  for (let t = 0; t < tint.length; t++) { // (the look's two tones, a little softer: in the light, or turned away from it)
+    n.fromBufferAttribute(nr, t * 3); c.copy(sh).lerp(lt, 0.12 + 0.88 * _smooth(0.05, 0.45, n.dot(SUN_DIR))).multiply(tint[t]);
+    for (let k = 0; k < 3; k++) { col[t * 9 + k * 3] = c.r; col[t * 9 + k * 3 + 1] = c.g; col[t * 9 + k * 3 + 2] = c.b; }
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
 }
 function setSky(on) {
   skyDome.visible = on; if (!on) return;
@@ -1302,7 +1372,7 @@ function levelFortress() {
     // And an Officer Jeep at each side's spawn (2026-12-04): beside the ring of spawn points in each clearing, on the side toward the fort, nose to the road there
     // (the Pirates' in clearing A, Midas's in clearing B). The truck that stood on the road behind the hill went on 2026-12-05 (Austin): just the jeeps now, and the
     // burnt-out truck on the hill (wreck)
-    // The computer room's LEDs blink, and the light on top of the tower pulses (blinkLights)
+    // The computer room's LEDs blink; the light on top of the tower stays on (blinkLights)
     blink: { leds: ['M_Red_LED', 'M_Red_LED001', 'M_Green_LED'], beacon: 50 },
     wreck: { at: [-17.6, 19.05], yaw: 2.47, sink: 0.5, flat: 0.2, door: [0.8, 3.2], doorYaw: 0.7 },
     // The roof: out of the computer room's back window (E) onto a balcony, then up a ladder beside the window
@@ -1463,6 +1533,14 @@ function levelNewMap() {
     'flatten', 'smoothGround', 'paintOnly', 'clearTrees', 'wreck', 'botMain', 'botLink', 'botBunker', 'bunkerSlope', 'bunkerInside',
     'gate', 'core', 'ladders', 'window', 'hops', 'balcony', 'towerDoor', 'dock', 'dropDrawn', 'dropCollision', 'carThru']) delete L[k];
   return Object.assign(L, {
+    // the land past the edges (setCoast). box: the map's own [x0, x1, z0, z1], a little inside its edges; west, east, south: [along, how high its ground is] there; under: how far
+    // below that the new land starts; rocks: [x, z, across, high] in the sea; blocks: [x, z, w, h, d], a watchtower on the east headland and a hamlet on the west
+    coast: { box: [-60, 54, -18, 101], under: 7,
+      west: [[20, -8], [30, -4], [37, 10], [44, 26], [58, 32], [65, 30], [79, 38], [93, 41], [101, 43]], east: [[-10, -8], [2, -4], [9, 8], [23, 14], [37, 17], [51, 27], [65, 26], [79, 34], [93, 30], [101, 28]],
+      south: [[-60, 43], [-48, 47], [-35, 42], [-16, 44], [-3, 51], [10, 44], [17, 36], [23, 27], [36, 27], [54, 28]], trees: 190,
+      rocks: [[-104, 18, 7, 15], [-116, 6, 4, 8], [-150, 30, 8, 12], [104, -6, 6, 12], [118, -20, 9, 19], [128, -8, 4, 7], [-40, -120, 10, 13], [-26, -132, 5, 7]],
+      blocks: [[262, -10, 11, 30, 11], [262, -10, 14, 5, 14], [246, 0, 20, 8, 12], [-262, 36, 13, 9, 10], [-244, 44, 10, 7, 12], [-276, 48, 9, 12, 9], [-258, 58, 14, 7, 9]] },
+    fog: [12.25, 33.25], // the haze's start and end at strength 1: 70 and 190 m at this map's 0.175 (it was 35 and 95 m, whatever the Haze slider said, until 2026-12-30)
     mesh: 'Newmap', collide: 'Newmap_col', cs: 2.2, ox: -70, oz: -22, killY: -5, seaDeath: -1.5, // (the sea's at 0; the shallows' floor is 0.17 under it)
     seaCliffs: [[-70, -46, -20, 34, 4]], // [x0, x1, z0, z1, below y]: off the west coast's cliff is out of the map; the beach in the north-east is the one way into the water
     sun: { file: 'Newmap_sun', treeFile: 'Newmap_sun_set', lo: [-68, -1, -25], n: [261, 143, 287], cell: 0.5, cols: 12 }, // (treeFile: the trees' own grid, without each tree's own leaves close by; both hold every tree whole, tools/newmap/bake_shadows.py)
@@ -2531,7 +2609,7 @@ function addTrees(L, draw, col, cm) {
 }
 // Pieces the level adds to its set (once): the tower door's collision box, and the balcony outside the tower window
 // Lights in the set that blink (Austin, 2026-11-26): the LEDs on the computer room's machines, each one on its own rhythm, and the red light on top of the tower,
-// which pulses slowly, with a halo round it and a red glow on the tower's top (GLOW). L.blink: { leds: the meshes that are LEDs (each merged from many), beacon:
+// which is always on, with a halo round it and a red glow on the tower's top (GLOW). L.blink: { leds: the meshes that are LEDs (each merged from many), beacon:
 // the height above which an LED of theirs is the tower's light }. Each mesh is split into its LEDs (its separate pieces), and these into a beacon and four groups
 // that blink differently; a light that's off still shows a little of its colour. Brighter for being seen against the dark: the halo and the glow are faint by day
 const SETLIGHT = { groups: [], beacon: null, halo: null, at: new V3(), draw: null };
@@ -2583,12 +2661,11 @@ const BLINK = [ // each group's on (1) or off (0) at time t, seconds
   t => (_blinkHash(Math.floor(t * 7)) > 0.4 ? 1 : 0),                           // a busy flicker
   t => { const u = _blinkFrac(t * 0.7 + 0.5); return u < 0.07 || (u > 0.14 && u < 0.21) ? 1 : 0; }, // a double blink
 ];
-const BEACON_T = 1.8, BEACON_ON = 0.6, LED_OFF = 0.1; // the beacon: a pulse every BEACON_T seconds, lasting BEACON_ON
-const beaconK = t => { const u = _blinkFrac(t / BEACON_T) * BEACON_T / BEACON_ON; return u < 1 ? Math.sin(u * Math.PI) : 0; };
+const LED_OFF = 0.1; // how much of its colour an LED that's off still shows
 const _beaconGlow = { p: new V3(), c: new V3(), r: 7 };
 GLOW_SRC.push(() => {
   const b = SETLIGHT.beacon; if (!b || !SETLIGHT.draw || !SETLIGHT.draw.parent) return [];
-  _beaconGlow.p.copy(SETLIGHT.at).y -= 0.3; _beaconGlow.c.set(1, 0.08, 0.05).multiplyScalar(beaconK(performance.now() / 1000) * (nightOn() ? 2.2 : 0.4)); return [_beaconGlow];
+  _beaconGlow.p.copy(SETLIGHT.at).y -= 0.3; _beaconGlow.c.set(1, 0.08, 0.05).multiplyScalar(nightOn() ? 2.2 : 0.4); return [_beaconGlow];
 });
 function updateSetLights(t) {
   const on = !!SETLIGHT.draw && !!SETLIGHT.draw.parent; // (the set is in the scene)
@@ -2596,9 +2673,9 @@ function updateSetLights(t) {
   if (!on) return;
   for (const L of SETLIGHT.groups) L.m.material.emissive.copy(L.base).multiplyScalar(BLINK[L.kind](t) ? 1 : LED_OFF);
   const b = SETLIGHT.beacon; if (!b) return;
-  const k = beaconK(t), night = nightOn();
-  b.m.material.emissive.copy(b.base).multiplyScalar(0.12 + 0.88 * k);
-  const h = SETLIGHT.halo; h.material.uniforms.k.value = k * (night ? 0.9 : 0.35); h.scale.setScalar(night ? 3.4 : 1.1); h.quaternion.copy(camera.quaternion);
+  const night = nightOn(); // (always on, since 2026-12-30: it pulsed)
+  b.m.material.emissive.copy(b.base);
+  const h = SETLIGHT.halo; h.material.uniforms.k.value = night ? 0.9 : 0.35; h.scale.setScalar(night ? 3.4 : 1.1); h.quaternion.copy(camera.quaternion);
 }
 // The wrecked truck stuck in the hill (Austin's drawing, 2026-11-26: tools/build_crashed_truck.py): its middle at [x, z], turned yaw (its front along (sin yaw, cos yaw)),
 // its rear wheels on the ground (leant over with it, tyres flat by flat), its front, both wheels gone, down on its chassis and into the slope by sink. The left door lies on the ground at door
@@ -6681,19 +6758,61 @@ function dropWeapons(e) {
   e.inv = ['pistol'];
   if (RANGE.on) dropBats(e, k);
 }
-// Batteries that fell from the dead: a pack of D and one of F (half what they had, and no more than the host's dropD and dropF: RANGE.dropBats), there until someone takes them all. The host keeps them
+// Batteries that fell from the dead: their D and their F (all they had, up to the host's dropD and dropF: RANGE.dropBats), as many lying there as there are to take, till someone takes them. The host keeps them
 // and sends them in its snapshot (bg); the oldest go if there get to be too many. Like the bodies, they lie there BAG_STAY seconds, fade out over BAG_FADE, then are gone
 // (they stayed till someone took them until 2026-11-24). age: how long it's been down (the host's count, in its snapshot, so a guest fades it at the same time)
 const BAGS = [], BAG_MAX = 60, BAG_STAY = 30, BAG_FADE = 3; let BAG_KEY = 0;
 function addBag(kind, n, pos, key, age) {
-  const g = RANGE.packMesh(kind); g.userData.kcT = KC ? KC.clock : 0; g.position.set(pos.x, pos.y + 0.01, pos.z); g.rotation.y = lieYaw(pos); scene.add(g); // (on the ground)
-  const b = { key: key === undefined ? ++BAG_KEY : key, kind, n, pos: pos.clone(), mesh: g, age: age || 0 }; BAGS.push(b); return b;
+  const g = new THREE.Group(); g.userData.kcT = KC ? KC.clock : 0; g.position.copy(pos); scene.add(g);
+  const b = { key: key === undefined ? ++BAG_KEY : key, kind, n, pos: pos.clone(), mesh: g, age: age || 0, fall: (age || 0) < 2 ? 0 : 9 }; BAGS.push(b); // (one that was already lying there when you joined doesn't fall again)
+  b.bits = spillBats(b); setBagCount(b, n); fallBag(b, 0); return b;
 }
+// One battery of its own for each one dropped. Each springs from about chest height, tumbles down to its own place near the pack's spot, bounces once, lower, and rolls to
+// a stop on its side along the ground's slope. Where each ends up is worked out first (from the pack's place, so it's the same on every screen), and the way there is an arc
+// to it: nothing to simulate, and none can end up in a wall or under the floor. Only for show: the pack is picked up at its spot, as ever
+function spillBats(b) {
+  let seed = (Math.abs(Math.round(b.pos.x * 100) * 73856093 ^ Math.round(b.pos.z * 100) * 19349663) + (b.kind === 'F' ? 7919 : 0)) % 2147483646 + 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const a0 = rnd() * Math.PI * 2, bits = [];
+  for (let k = 0; k < b.n; k++) {
+    const g = new THREE.Group(), c = RANGE.oneBat(b.kind), box = new THREE.Box3().setFromObject(c), mid = box.getCenter(new V3()), sz = box.getSize(new V3()); c.position.sub(mid); g.add(c); // (turning about its middle; its long way is up)
+    const a = a0 + (k + (rnd() - 0.5) * 0.7) * Math.PI * 2 / b.n, out = 0.2 + rnd() * 0.25, rad = Math.max(sz.x, sz.z) / 2;
+    const at = b.pos.clone(); // its place: out from the pack's, or nearer where that's in a wall or off an edge
+    for (const f of [1, 0.6, 0.3]) {
+      const x = b.pos.x + Math.cos(a) * out * f, z = b.pos.z + Math.sin(a) * out * f, y = TG ? groundAt(x, z, b.pos.y + 0.4) : b.pos.y;
+      if (y !== null && b.pos.y - y < 0.5 && !(TG && meshWallPt(x, y + rad + 0.05, z, sz.y / 2))) { at.set(x, y, z); break; }
+    }
+    const up = TG ? floorUp(at) : Y_UP.clone(), yaw = rnd() * Math.PI * 2;
+    const q = new THREE.Quaternion().setFromUnitVectors(Y_UP, up).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, Math.PI / 2, 'YXZ'))); // (lying on its side)
+    const roll = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(rnd() < 0.5 ? 1 : -1); // (the way it rolls: across its length)
+    const end = at.addScaledVector(up, rad).sub(b.pos), way = roll.clone().multiplyScalar(0.05 + rnd() * 0.06);
+    bits.push({ g, q, end, land: end.clone().sub(way), rad, way: way.length(), axis: new V3().crossVectors(Y_UP, roll).normalize(), spin: new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), turns: 5 + rnd() * 5,
+      from: new V3(end.x * 0.3, 0.95 + rnd() * 0.35, end.z * 0.3), up: 0.8 + rnd() * 1.2, wait: rnd() * 0.12 });
+    b.mesh.add(g);
+  }
+  return bits;
+}
+const BAT_G = 11, _bq = new THREE.Quaternion();
+function fallBag(b, dt) {
+  if (b.still) return; b.fall += dt; b.still = true;
+  for (const t of b.bits) {
+    const T1 = (t.up + Math.sqrt(t.up * t.up + 2 * BAT_G * Math.max(0.05, t.from.y - t.land.y))) / BAT_G, hop = 0.28, T2 = 0.4, u = b.fall - t.wait, p = t.g.position; // (T1: down to the ground; hop: the bounce; T2: the roll)
+    if (u >= T1 + hop + T2) { p.copy(t.end); t.g.quaternion.copy(t.q); continue; }
+    b.still = false;
+    const near = t.land.clone().lerp(new V3(t.from.x, t.land.y, t.from.z), 0.35); // (where it first hits, short of where it lands after the bounce)
+    if (u < T1) { const v = Math.max(0, u); p.lerpVectors(t.from, near, v / T1); p.y = t.from.y + t.up * v - BAT_G * v * v / 2; }
+    else if (u < T1 + hop) { const f = (u - T1) / hop; p.lerpVectors(near, t.land, f); p.y += 4 * f * (1 - f) * 0.11; }
+    else { const f = (u - T1 - hop) / T2, e = 1 - (1 - f) * (1 - f); p.lerpVectors(t.land, t.end, e); }
+    // the tumble runs out as it settles onto its side; then it turns as it rolls
+    const left = Math.max(0, 1 - Math.max(0, u) / (T1 + hop)), rollLeft = (u < T1 + hop ? t.way : p.distanceTo(t.end)) / t.rad;
+    t.g.quaternion.copy(t.q).premultiply(_bq.setFromAxisAngle(t.axis, -rollLeft)).premultiply(_bq.setFromAxisAngle(t.spin, left * t.turns));
+  }
+}
+function setBagCount(b, n) { b.n = n; b.bits.forEach((t, k) => { t.g.visible = k < n; }); } // (someone took some: that many are left lying there)
 function removeBag(i) { const b = BAGS[i]; scene.remove(b.mesh); if (b.mats) b.mats.forEach(m => m.dispose()); BAGS.splice(i, 1); }
 // Every machine fades them; only the host takes them away (a guest drops one when the host's snapshot no longer has it)
 function fadeBags(dt) {
   for (let i = BAGS.length - 1; i >= 0; i--) {
-    const b = BAGS[i]; b.age += dt;
+    const b = BAGS[i]; b.age += dt; fallBag(b, dt);
     if (b.age < BAG_STAY) continue;
     if (!b.mats) { // its own copy of its materials (the packs share theirs), see-through, and no shadow left behind
       b.mats = [];
@@ -6729,7 +6848,8 @@ function updateBags(dt, now) {
       else if (a.kind === 'F') { took = Math.min(a.n, Math.max(0, maxNades(e) - e.nades)); e.nades += took; }
       else if (needsAmmo(e)) { giveAmmoAll(e); took = a.n; }
       if (!took) continue;
-      if ((a.n -= took) <= 0) { removeBag(i); break; }
+      if (a.n - took <= 0) { removeBag(i); break; }
+      setBagCount(a, a.n - took);
     }
   }
 }
@@ -6738,7 +6858,7 @@ function syncBags(list) { // a guest: as the host's snapshot says
   for (const [key, kind, n, x, y, z, age] of list) {
     keys.add(key);
     const b = BAGS.find(q => q.key === key);
-    if (!b && (kind === 'D' || kind === 'F')) addBag(kind, n, new V3(x, y, z), key, age); else if (b) b.n = n;
+    if (!b && (kind === 'D' || kind === 'F')) addBag(kind, n, new V3(x, y, z), key, age); else if (b && b.n !== n) setBagCount(b, n);
   }
   for (let i = BAGS.length - 1; i >= 0; i--) if (!keys.has(BAGS[i].key)) removeBag(i);
 }
@@ -10353,6 +10473,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=74"></script>
+<script src="range.js?v=75"></script>
 </body>
 </html>
