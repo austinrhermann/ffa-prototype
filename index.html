@@ -159,7 +159,7 @@ body.guest .hostonly{display:none!important}
 #charcard label{display:block;font-size:14px;opacity:.85;margin-bottom:6px}
 #charcard input,#charcard select{width:100%;box-sizing:border-box;padding:9px 10px;margin-bottom:12px;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:4px;font:15px system-ui,sans-serif}
 #cprev{display:block;margin:0 auto;width:220px;height:257px;border-radius:6px;background:rgba(255,255,255,.05)}
-#hostcard,#curtain,#splash,.tslot,#cpick,.clabel,.cfoot,.clinks{display:none}
+#hostcard,#curtain,#splash,.tslot,#tpick,#cpick,.clabel,.cfoot,.clinks{display:none}
 #chatbox{display:none;flex-direction:column;gap:6px;margin-top:14px;text-align:left}
 #chatbox>label{font-size:13px;opacity:.85}
 #chatbox.on{display:flex}
@@ -259,7 +259,7 @@ body.newmenu .menu{width:min(100%,980px);align-items:stretch}
 #startup-error:not([hidden]){display:grid}
 #startup-error p{max-width:480px;line-height:1.5}
 body.newmenu #setdiff{display:none!important}
-/* Your character: a white card with your name and, in a team battle, the two sides, each with the names of who's on it */
+/* Your character: a white card with your name and, in a team battle, the two sides; then the characters. Under each, the names of who's picked it, in their side's colour */
 body.newmenu #charcard{width:min(600px,100%);background:#f7f7f7;color:#111;padding:30px 36px 28px;border-radius:3px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 body.newmenu #charcard p,body.newmenu #charcard small{text-shadow:none}
 body.newmenu #charcard h2,body.newmenu #setteam,body.newmenu #setchar,body.newmenu #cprev{display:none!important}
@@ -269,14 +269,20 @@ body.newmenu #charcard .crow label::after{content:':'}
 body.newmenu #charcard .clabel{margin-bottom:12px}
 body.newmenu #charcard input#pname{flex:1;width:auto;min-width:0;padding:8px 10px;margin:0;background:#fff;color:#111;border:0;border-bottom:2px solid #111;border-radius:0;font:400 20px system-ui,sans-serif}
 body.newmenu #charcard input#pname:focus{outline:none;border-bottom-color:#d4ae3c}
-body.newmenu #cpick{display:flex;gap:34px;flex-wrap:wrap}
-.cteam h3{margin:0 0 8px;font:700 18px/1 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#111}
-.cteam h3 i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;vertical-align:-1px}
-#charcard .ctile{display:block;position:relative;width:150px;height:174px;padding:0;background:#dadada;border:0;border-radius:0;overflow:hidden;cursor:pointer;color:#111}
+body.newmenu #cpick{display:flex;flex-wrap:wrap}
+body.newmenu #cpick{--tw:165px;gap:14px 16px}
+body.newmenu #cpick.many{--tw:120px}
+#charcard .ctile{display:block;position:relative;width:var(--tw);padding:0 0 26px;background:#dadada;border:0;border-radius:0;overflow:hidden;cursor:pointer;color:#111}
+#charcard .ctile b{position:absolute;left:0;right:0;bottom:7px;font:600 14px/1 system-ui,sans-serif}
+body.newmenu #tpick{--tw:100%;display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+body.newmenu.nosides #tpick,body.newmenu.nosides #charcard #tstep{display:none}
+#charcard .ctile.tside{height:60px;padding:0;background:var(--side);font:700 22px/1 system-ui,sans-serif}
+#charcard .ctile.tside:hover{background:var(--side);filter:brightness(1.08)}
 #charcard .ctile:disabled{cursor:default;opacity:1;background:#dadada}
 #charcard .ctile:hover{background:#cfcfcf}
-.ctile img{display:block;width:100%;height:100%;object-fit:cover}
-.cnames{width:150px;min-height:17px;margin-top:8px;font:600 13px/1.3 system-ui,sans-serif;color:#111;overflow-wrap:anywhere}
+.ctile img{display:block;width:100%;height:auto}
+.cnames{width:var(--tw);min-height:17px;margin-top:8px;font:600 13px/1.3 system-ui,sans-serif;color:#111;overflow-wrap:anywhere}
+.cnames span{display:inline-block;margin:0 5px 4px 0;padding:2px 7px;border-radius:3px;background:var(--side)}
 #charcard .ctile.mine{outline:3px solid #d4ae3c;outline-offset:2px}
 #charcard .ctile:focus-visible{outline:2px solid #111;outline-offset:2px}
 body.newmenu .cfoot{display:flex;align-items:center;gap:16px;margin-top:24px}
@@ -314,9 +320,9 @@ body.newmenu #charcard .crow{margin-bottom:10px}
 body.newmenu #charcard .crow label,body.newmenu #charcard .clabel{font-size:17px}
 body.newmenu #charcard .clabel{margin-bottom:8px}
 body.newmenu #charcard input#pname{padding:4px 8px;font-size:17px}
-body.newmenu #cpick{gap:8px 18px}
-#charcard .ctile,.cnames{--tw:clamp(96px,calc((100vh - 220px) * .8),150px);width:var(--tw)}
-#charcard .ctile{height:calc(var(--tw) * 1.16)}
+body.newmenu #cpick,body.newmenu #cpick.many{--tw:clamp(78px,calc((100vh - 220px) * .55),120px);gap:8px 12px}
+body.newmenu #tpick{gap:12px;margin-bottom:8px}
+#charcard .ctile.tside{height:38px;font-size:17px}
 body.newmenu .cfoot{margin-top:12px}
 #charcard #joingo{padding:11px 36px;font-size:17px}
 #charcard #startover{padding:9px 22px;font-size:15px}
@@ -329,7 +335,7 @@ body.newmenu #charcard #chatbox>label{font-size:17px}
 #fshint{display:none;position:fixed;left:50%;bottom:calc(10px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:31;max-width:calc(100vw - 32px);box-sizing:border-box;padding:7px 8px 7px 14px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font:500 13px/1.3 system-ui,sans-serif;align-items:center;gap:10px}
 body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
 #fshint button{flex:none;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;font:600 15px/1 system-ui,sans-serif;cursor:pointer}
-@media (max-width:420px){#charcard .ctile,.cnames{width:120px}#charcard .ctile{height:139px}body.newmenu #charcard{padding:22px 18px}}
+@media (max-width:420px){body.newmenu #cpick,body.newmenu #cpick.many{--tw:100%;display:grid;grid-template-columns:1fr 1fr}body.newmenu #charcard{padding:22px 18px}}
 </style>
 </head>
 <body>
@@ -471,7 +477,9 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
 <div class="card panel" id="charcard">
   <h2 id="chartitle">Your character</h2>
   <div class="crow"><label for="pname">Name</label><input id="pname" type="text" maxlength="16" placeholder="You" autocomplete="off" spellcheck="false"></div>
-  <div class="clabel">Choose your player:</div>
+  <div class="clabel" id="tstep">Choose your team:</div>
+  <div id="tpick"></div>
+  <div class="clabel">Choose your character:</div>
   <div id="cpick"></div>
   <div id="setteam"><label>Team</label><div class="seg" id="teams"><button type="button" data-team="midas" class="on">Team A</button><button type="button" data-team="pirates">Team B</button></div></div>
   <div id="setchar"><label for="schar">Character</label><select id="schar"></select></div>
@@ -3461,31 +3469,94 @@ function makeEntity(name, isPlayer) {
     onGround: false, respawnT: 0, ammo: MAG, reserve: START_RES, nades: 2, reloading: 0 };
 }
 // ---------- Character models (from the Blender soldier files) ----------
-// Everyone is James's new base character (tools/build_base_character.py), one model a side so each side can wear its own shirt: a plain one in
-// free for all (the dark jacket it comes with), the team's in a team battle (skinTeams). The old bodies are still in models/
-const BASE_CHAR = 'Pirate_Base';
-const MODEL_DEFS = ['Team A', 'Team B'].map(label => [BASE_CHAR, label]); // (by side: TEAM_MODEL)
+// Every pirate is put together from one kit (tools/build_pirate_kit.py, from James's .blend): one body with its shapes, the hats, the packs and four painted
+// bodies. A new one is a line here:
+//   body: whose paint, by number (BODY_ART): one number for all of it, or by part: { head: 2, jacket: 2, pants: 4 } (hands go with the jacket and boots with
+//     the pants unless they're given too)
+//   shapes: the shape keys that are on, as they're called in the .blend
+//   hat, pack: the object's name there and which of its two paint jobs, A or B (none: leave it out)
+const CHARS = [
+  { name: 'Pirate', body: 1, shapes: [], pack: 'Backpack Round A' },
+  { name: 'Pirate 2', body: 2, shapes: ['Round Pants', 'Jacket', 'Beard', 'Long Hair'], hat: 'Hat Bill A', pack: 'Backpack Round A' },
+  { name: 'Pirate 3', body: 3, shapes: ['Jacket', 'Long Hair', 'Beak'], hat: 'Hat watch A', pack: 'Backpack square A' },
+  { name: 'Pirate 4', body: 4, shapes: ['Round Pants', 'Girl'], hat: 'Space Helmet A', pack: 'Backpack Round B' },
+  { name: 'Pirate 5', body: 4, shapes: ['Round Pants', 'Girl'], pack: 'Backpack Round B' },
+  // (remixes)
+  { name: 'Pirate 6', body: { head: 2, jacket: 1, pants: 3 }, shapes: ['Beard', 'Long Hair'], hat: 'Hat Sun A', pack: 'Backpack square B' },
+  { name: 'Pirate 7', body: { head: 1, jacket: 3, pants: 2 }, shapes: ['Jacket', 'Round Pants'], hat: 'Hat watch B', pack: 'Backpack Round A' },
+  { name: 'Pirate 8', body: { head: 3, jacket: 2, pants: 1 }, shapes: ['Jacket', 'Long Hair', 'Beak'], hat: 'Hat Sun B', pack: 'Backpack square A' },
+  { name: 'Pirate 9', body: { head: 4, jacket: 1, pants: 2 }, shapes: ['Girl', 'Round Pants'], hat: 'Hat Bill B', pack: 'Backpack Round B' },
+  { name: 'Pirate 10', body: { head: 2, jacket: 4, pants: 1 }, shapes: ['Beard'], hat: 'Hat watch A', pack: 'Backpack square B' },
+  { name: 'Pirate 11', body: { head: 4, jacket: 3, pants: 4 }, shapes: ['Girl', 'Jacket', 'Round Pants'], hat: 'Space Helmet A', pack: 'Backpack square A' },
+  { name: 'Pirate 12', body: { head: 3, jacket: 4, pants: 2 }, shapes: ['Long Hair', 'Beak'], hat: 'Hat Bill B', pack: 'Backpack Round A' },
+];
+const BODY_ART = ['Pirate_Body_1', 'Pirate_Body_2', 'Pirate_Body_3', 'Pirate_Body_4'], BODY_PARTS = ['head', 'jacket', 'hands', 'pants', 'boots']; // (the parts in the kit's order)
+const MODEL_DEFS = CHARS.flatMap(c => ['Team A', 'Team B'].map(t => [c, c.name + ' · ' + t])); // (each character's two sides: modelFor)
 const SUN_GRIDS = {}; // level sun grids by file (loadModels)
 const MODELS = [];
-// The team shirts: each side's body has a texture of its own, and its picture is changed (not its material, which your own body and the fallen have copies of)
-const TEAM_SKINS = ['Pirate_Base_TeamA.jpg', 'Pirate_Base_TeamB.jpg'];
-const teamImgs = Promise.all(TEAM_SKINS.map(f => new Promise(res => { const img = new Image(); img.onload = () => res(img); img.onerror = () => { console.warn('No team texture ' + f); res(null); }; img.src = 'models/' + f; })));
-async function dressTeams() {
-  const imgs = await teamImgs;
-  MODELS.forEach((m, i) => {
-    let mat = null; m.scene.traverse(o => {
-      if (!o.isMesh || !o.material.map || o.material.name !== 'Material') return; // (the body's; what he carries has its own)
-      if (!mat) { mat = o.material.clone(); mat.name = o.material.name; mat.map = o.material.map.clone(); mat.map.needsUpdate = true; }
-      o.material = mat;
-    });
-    if (!mat || !imgs[i]) return;
-    const t = { image: imgs[i] }; shrinkTex(t); m.skin = { tex: mat.map, plain: mat.map.image, team: t.image };
+// All the painted bodies are on one sheet, side by side, and each part of a body looks at the painting it wears: however many characters there are, it's one texture a side.
+// In a team battle each side's sheet has the bands on (BAND_COLORS); in a free for all both are plain (skinTeams)
+const BAND_COLORS = ['#d64538', '#f2c230'], SHEET = { cell: 1024, pad: 8, cols: 2, rows: Math.ceil(BODY_ART.length / 2) };
+const KIT_ART = { plain: null, team: [], body: [], mats: {} }; // the sheets, the body's texture for each side, and the materials
+const kitImage = f => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Missing picture ' + f)); i.src = 'models/' + f; });
+const kitTexture = image => { const t = new THREE.Texture(image); t.flipY = false; t.needsUpdate = true; return t; };
+const kitArt = Promise.all([Promise.all(BODY_ART.map(f => kitImage(f + '.jpg'))), kitImage('Pirate_Bands.png'), kitImage('Pirate_Acc_A.jpg'), kitImage('Pirate_Acc_B.jpg')]).then(([bodies, bands, A, B]) => {
+  const { cell, pad, cols, rows } = SHEET, sheet = draw => {
+    const c = document.createElement('canvas'); c.width = cell * cols; c.height = cell * rows; const x = c.getContext('2d');
+    bodies.forEach((im, i) => { const X = i % cols * cell, Y = (i / cols | 0) * cell; draw(x, im, X, Y); }); return c;
+  };
+  KIT_ART.plain = sheet((x, im, X, Y) => { x.drawImage(im, X, Y, cell, cell); x.drawImage(im, X + pad, Y + pad, cell - 2 * pad, cell - 2 * pad); }); // (under it, a little larger: its own edges round it, not its neighbour's)
+  KIT_ART.team = BAND_COLORS.map(color => {
+    const b = document.createElement('canvas'); b.width = b.height = cell; const y = b.getContext('2d'); y.drawImage(bands, 0, 0, cell, cell); y.globalCompositeOperation = 'source-in'; y.fillStyle = color; y.fillRect(0, 0, cell, cell);
+    const c = sheet((x, im, X, Y) => { x.drawImage(KIT_ART.plain, X, Y, cell, cell, X, Y, cell, cell); x.drawImage(b, X + pad, Y + pad, cell - 2 * pad, cell - 2 * pad); }); return c;
   });
-  skinTeams();
+  KIT_ART.body = BAND_COLORS.map(() => kitTexture(KIT_ART.plain)); KIT_ART.acc = { A: kitTexture(A), B: kitTexture(B) };
+});
+// The materials: the body's, one a side, and the hats' and packs', one a paint job (bent with the head, or carried stiff)
+const kitMat = (key, map, skinning, side = THREE.FrontSide) => { if (!KIT_ART.mats[key]) { const m = KIT_ART.mats[key] = toonMat({ map, skinning, side }); m.name = key; } return KIT_ART.mats[key]; };
+// A character's body: the kit's, in their shapes, each part on the painting it wears
+function kitBody(g0, names, c) {
+  const g = g0.clone(), P = g.attributes.position, N = g.attributes.normal, uv = g.attributes.uv, m = g0.morphAttributes, v = new V3();
+  g.morphAttributes = {}; g.userData = {};
+  for (const s of c.shapes || []) {
+    const k = names[s]; if (k === undefined) { console.warn(c.name + ': no shape called ' + s); continue; }
+    for (let i = 0; i < P.count; i++) {
+      P.setXYZ(i, P.getX(i) + m.position[k].getX(i), P.getY(i) + m.position[k].getY(i), P.getZ(i) + m.position[k].getZ(i));
+      N.setXYZ(i, N.getX(i) + m.normal[k].getX(i), N.getY(i) + m.normal[k].getY(i), N.getZ(i) + m.normal[k].getZ(i));
+    }
+  }
+  const b = typeof c.body === 'number' ? { head: c.body, jacket: c.body, pants: c.body } : c.body, { cell, pad, cols, rows } = SHEET, e = pad / cell;
+  const wears = BODY_PARTS.map(p => (b[p] || (p === 'boots' ? b.pants : b.jacket)) - 1);
+  for (let i = 0; i < uv.count; i++) {
+    v.fromBufferAttribute(N, i).normalize(); N.setXYZ(i, v.x, v.y, v.z);
+    const u = uv.getX(i), part = Math.floor(u), n = wears[part]; // (the kit's u: the part's number, and half the way across the painting)
+    uv.setXY(i, (n % cols + e + (u - part) * 2 * (1 - 2 * e)) / cols, ((n / cols | 0) + e + uv.getY(i) * (1 - 2 * e)) / rows);
+  }
+  g.computeBoundingSphere(); g.boundingSphere.radius += 1; g.userData.padded = true; // (as prepScene does)
+  return g;
+}
+// One character for one side, out of the kit
+function kitCharacter(kit, c, side) {
+  const sc = THREE.SkeletonUtils.clone(kit), out = [], pick = s => s ? [s.slice(0, -2).replace(/ /g, '_'), s.slice(-1)] : [], [hat, hatArt] = pick(c.hat), [pack, packArt] = pick(c.pack);
+  let gotHat = !hat, gotPack = !pack;
+  sc.traverse(o => {
+    if (o.name === 'Body') {
+      if (!c.geo) c.geo = kitBody(o.geometry, o.morphTargetDictionary, c); // (both sides share it)
+      o.geometry = c.geo; o.morphTargetInfluences = o.morphTargetDictionary = undefined; o.material = kitMat('body' + side, KIT_ART.body[side], true);
+    } else if (o.name.startsWith('Skin_')) {
+      if (o.name !== 'Skin_' + hat) out.push(o); else { gotHat = true; o.material = kitMat('hat' + hatArt, KIT_ART.acc[hatArt], true, THREE.DoubleSide); // (a brim is one sheet: seen from under it too)
+      }
+    } else if (o.name.startsWith('Pack_')) {
+      if (o.name !== 'Pack_' + pack) out.push(o); else { gotPack = true; o.name = 'Worn_backpack'; o.material = kitMat('pack' + packArt, KIT_ART.acc[packArt], false); }
+    }
+  });
+  if (!gotHat || !gotPack) console.warn(c.name + ': not in the kit: ' + (gotHat ? c.pack : c.hat));
+  out.forEach(o => o.parent.remove(o));
+  return sc;
 }
 function skinTeams() {
   const on = GAME_TEAMS && MODE === 'ffa';
-  for (const m of MODELS) { const k = m.skin, im = k && (on ? k.team : k.plain); if (k && k.tex.image !== im) { k.tex.image = im; k.tex.needsUpdate = true; } }
+  KIT_ART.body.forEach((t, i) => { const im = on ? KIT_ART.team[i] : KIT_ART.plain; if (t.image !== im) { t.image = im; t.needsUpdate = true; } });
 }
 const LEG_BONES = { thighL: 'DEF-Thigh_1L', thighR: 'DEF-Thigh_1R', kneeL: 'DEF-Knee_1L', kneeR: 'DEF-Knee_1R' };
 function b64ToBuf(str) { const bin = atob(str), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; }
@@ -3953,9 +4024,9 @@ function computeModelGuns(m) {
   bake(m.procHold);
 }
 function loadModels() {
-  const files = {}, file = key => files[key] || (files[key] = Promise.all([parseGLB(key), parsePoses(key)])); // (a body several characters share is fetched once)
-  const soldiers = Promise.all(MODEL_DEFS.map(([key, label]) => file(key).then(([sc0, pg]) => {
-    const sc = THREE.SkeletonUtils.clone(sc0); sc.updateMatrixWorld(true); // (bones of its own: they're posed below; the meshes and pictures are shared)
+  const kit = Promise.all([parseGLB('Pirate_Kit'), parsePoses('Pirate_Kit'), kitArt]);
+  const soldiers = Promise.all(MODEL_DEFS.map(([char, label], i) => kit.then(([sc0, pg]) => {
+    const sc = kitCharacter(sc0, char, i & 1), key = 'Pirate_Kit'; sc.updateMatrixWorld(true); // (bones of its own: they're posed below; the meshes and pictures are shared)
     sc.traverse(o => { if (o.name.startsWith('Worn_')) o.visible = o.name === 'Worn_backpack'; }); // (the rest shows when it's carried: RANGE's gear)
     const hp = new V3(0, 1.64, 0), head = sc.getObjectByName('DEF-Head'); if (head) head.getWorldPosition(hp);
     const muzzle = new V3(0.1, 1.3, 0.9), gunObj = sc.getObjectByName('Carbine');
@@ -4017,7 +4088,7 @@ function loadModels() {
       sockets = {}; // The fixture socket needs the weapon geometry, which loads alongside the characters.
     }
     return { label, scene: sc, headY: hp.y, muzzle, gunDir, gunHand, gunBoneInv, wristParent, gunBoneName, sway, tpose, poses, sockets, procHold };
-  }))).then(ms => { MODELS.push(...ms); return dressTeams(); });
+  }))).then(ms => { MODELS.push(...ms); skinTeams(); });
   const dbat = parseGLB('Dbattery').then(sc => { DBAT_MODEL = homeModel(sc, true); }).catch(() => {}); // (before the guns: the Laser Pistol's battery is one)
   const weps = dbat.then(() => Promise.all(Object.values(WEAPONS).filter(w => w.key).map(w => parseGLB(w.key).then(sc => {
     if (w.key === 'Master_Rifle') sc.traverse(o => { if (o.isMesh) o.material = new THREE.MeshPhongMaterial({ color: 0xd4a52a, specular: 0xfff1b8, shininess: 70, emissive: 0x2a1c00, side: o.material.side }); });
@@ -4962,7 +5033,7 @@ function updateSelfView() {
   if (!riding) {
     r.wornSeen = tpOn && P.alive; for (const o of r.worn) o.visible = o.userData.on && r.wornSeen; if (r.act) actProps(r);
     if (r.gear) r.gear.visible = tpOn && P.alive; // no guns and ammo on your own back in first person (aiming too: the body goes then, and the gear on your back came back in front of the camera)
-    for (const o of r.body) { o.material.colorWrite = see; o.material.depthWrite = see; }
+    for (const o of r.body) { const on = see && (tpOn || !o.name.startsWith('Skin_')); o.material.colorWrite = on; o.material.depthWrite = on; } // (Skin_: a hat, whose brim is out past your eyes: only its shadow in first person)
   }
   let want = RANGE.on ? RANGE.inHand() : curW;
   if (ART.on) want = ART.held(); // the pen or the spray can (nothing while they come out)
@@ -5343,7 +5414,7 @@ function makeBot(team) {
     const i = botN++, used = new Set(bots.map(b => b.name)), def = BOT_DEFS.find(([n]) => !used.has(n));
     const name = def ? def[0] : 'Bot ' + (i + 1);
     const b = makeEntity(name, false); b.id = 'b' + i; b.bot = true; b.team = team;
-    b.mesh = makeBotMesh(b, team === 'pirates' ? 1 : 0); b.mesh.visible = false; scene.add(b.mesh);
+    b.mesh = makeBotMesh(b, modelFor(0, team)); b.mesh.visible = false; scene.add(b.mesh);
     b.ai = freshBrain(BOT_STYLE_IDS[Math.random() * BOT_STYLE_IDS.length | 0]);
     return b;
   }
@@ -8305,11 +8376,11 @@ let prev = null;
 applyLook();
 function initPreview() {
   const r = new THREE.WebGLRenderer({ canvas: $('cprev'), antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(240, 280, false);
+  r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(PICK_W, PICK_H, false);
   const sc = new THREE.Scene();
   const pf = new THREE.AmbientLight(0xffffff, 1), ph = new THREE.HemisphereLight(0xffffff, 0x555555, 1.0), dl = new THREE.DirectionalLight(0xffffff, 1); dl.position.set(1, 2, 2); sc.add(pf, ph, dl);
   LOOK_EXTRA.push([pf, dl, ph, 0.6, 1.0]);
-  const cam = new THREE.PerspectiveCamera(30, 240 / 280, 0.05, 20);
+  const cam = new THREE.PerspectiveCamera(30, PICK_W / PICK_H, 0.05, 20);
   prev = { r, sc, cam, rig: null, weapon: 'carbine', crouch: false, corpse: null }; applyLook();
   if (params.has('posecheck')) {
     r.setSize(240, 340, false); $('cprev').style.height = '340px'; cam.aspect = 240 / 340; cam.updateProjectionMatrix();
@@ -8321,9 +8392,10 @@ function initPreview() {
   $('schar').onchange = () => refreshPreview();
   if (params.has('posecheck')) chooseMode('arena');
 }
-// The model goes with the side you're on
-const TEAM_MODEL = { midas: 0, pirates: 1 };
-function syncChars() { $('schar').value = TEAM_MODEL[myTeam]; }
+// The model goes with the character you picked and the side you're on
+const modelFor = (char, team) => char * 2 + (team === 'pirates' ? 1 : 0);
+let myChar = 0; // (in CHARS)
+function syncChars() { $('schar').value = modelFor(myChar, myTeam); }
 // The preview shows the character you picked
 function refreshPreview() {
   if (!MODELS.length) return;
@@ -8499,7 +8571,7 @@ $('hostgo').onclick = () => { if (!$('hostgo').classList.contains('on')) return;
 // The pause screen is the start page again: Host Options and the character grid; Go! goes back in, and changes take
 // effect then (a new level, game type or bots start a new round, as Start over does)
 function syncPause() {
-  renderHost(); renderPicker();
+  showPick(); renderHost();
 }
 function renderHost() {
   $('hgame').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'teams') === GAME_TEAMS));
@@ -8507,7 +8579,7 @@ function renderHost() {
   $('hbotnote').textContent = BOT_LEVEL ? `Bots fill the empty places, up to ${BOT_FILL} players${GAME_TEAMS ? ` (${TEAM_BOTS} a side)` : ''}.` : 'Only people, no bots.';
 }
 // Go! leaves the menu: it needs a name and a character (and the level loaded)
-const picked = () => PICKED || !GAME_TEAMS; // (free for all: there's nothing to choose)
+const picked = () => PICKED || !GAME_TEAMS; // (free for all: there's no side to choose, and you're the first pirate until you pick)
 const canGo = () => READY && picked() && !!$('pname').value.trim() && !$('play').disabled && (NET.role !== 'guest' || !!(NET.conn && NET.conn.open));
 function syncGo() {
   const b = $('joingo'), loading = !READY || $('play').disabled;
@@ -8527,33 +8599,51 @@ function hostPicks() {
 }
 // How he holds the Carbine on the character tiles: as in the game, but with the right elbow down by his side (2026-12-29: it stuck out, with a big gap between arm and body)
 const PICK_HOLD = Object.assign({}, STOCK.carbine, { hip: new V3(-0.378, -0.094, -0.057), elbow: new V3(-1.5, -3, -2).normalize().multiplyScalar(0.3) });
-let pickerTeams = null; // the game type the tiles were made for
+// What he carries on the tiles: the Laser Pistol in its holster, four D batteries on the belt, two F batteries (and the pack)
+const PICK_GEAR = ['pistol', 'D1', 'D2', 'D3', 'D4', 'F1', 'F2', 'backpack'];
+const PICK_W = 240, PICK_H = 400; // the tiles' pictures
+let pickerTeams = null, thumbs = []; // the game type the pictures were made for, and one a model
 function buildPicker() {
   if (params.has('posecheck') || !prev) return;
-  const was = +$('schar').value, thumbs = []; pickerTeams = GAME_TEAMS; skinTeams();
+  const was = +$('schar').value; thumbs = []; pickerTeams = GAME_TEAMS; skinTeams();
   const lit = new THREE.HemisphereLight(0xffffff, 0x999999, 1.1), lights = prev.sc.children.filter(o => o.isLight && o.visible); // (lit evenly, whatever the level's light is)
   lights.forEach(l => { l.visible = false; }); prev.sc.add(lit);
-  for (let i = 0; i < MODELS.length; i++) { // portraits from the preview renderer
-    setPreview(i); prev.rig.wrap.rotation.y = 0.35; prev.rig.stock = PICK_HOLD; animRig(prev.rig, 0, 0, false, 0);
+  for (let i = 0; i < MODELS.length; i++) { // portraits from the preview renderer: head to toe, all framed alike so their heights compare
+    setPreview(i); const r = prev.rig; r.wrap.rotation.y = 0.75; r.stock = PICK_HOLD; animRig(r, 0, 0, false, 0);
+    for (const o of r.worn) o.visible = PICK_GEAR.includes(o.name.slice(5));
+    prev.cam.position.set(0.1, 1.25, 4.35); prev.cam.lookAt(0.1, 0.99, 0); // (a little over, for the barrel)
     prev.r.render(prev.sc, prev.cam); thumbs[i] = prev.r.domElement.toDataURL('image/png');
   }
   prev.sc.remove(lit); lights.forEach(l => { l.visible = true; });
   setPreview(was);
-  const box = $('cpick'); box.textContent = '';
-  for (const t of GAME_TEAMS ? ['midas', 'pirates'] : [myTeam]) { // (free for all: just the one, as you'll look)
-    const i = TEAM_MODEL[t], g = document.createElement('div'); g.className = 'cteam';
-    g.innerHTML = `${GAME_TEAMS ? `<h3><i style="background:${TEAMS[t].color}"></i>${TEAMS[t].name}</h3>` : ''}<button type="button" class="ctile"><img alt="" src="${thumbs[i]}"></button><div class="cnames"></div>`;
-    const b = g.querySelector('.ctile'); b.dataset.i = i; b.setAttribute('aria-label', GAME_TEAMS ? TEAMS[t].name : 'Your character'); b.disabled = !GAME_TEAMS;
-    b.onclick = () => pick(i);
-    box.append(g);
+  showPick();
+}
+// The two sides (team battle only) over the characters, who are in your side's colours
+function showPick() {
+  const sides = $('tpick'), box = $('cpick'); if (!thumbs.length) return;
+  document.body.classList.toggle('nosides', !GAME_TEAMS);
+  sides.textContent = box.textContent = ''; box.className = CHARS.length > 3 ? 'many' : '';
+  if (GAME_TEAMS) for (const t of ['midas', 'pirates']) {
+    const g = document.createElement('div');
+    g.innerHTML = `<button type="button" class="ctile tside" data-t="${t}" style="--side:${TEAMS[t].color}">${TEAMS[t].name}</button><div class="cnames"></div>`;
+    g.firstChild.onclick = () => { pick(modelFor(myChar, t)); showPick(); };
+    sides.append(g);
   }
+  CHARS.forEach((c, n) => {
+    const i = modelFor(n, myTeam), g = document.createElement('div');
+    g.innerHTML = `<button type="button" class="ctile" data-i="${i}"><img alt="" src="${thumbs[i]}"><b>${c.name}</b></button><div class="cnames"></div>`;
+    g.firstChild.onclick = () => { if (picked()) pick(i); else { myChar = n; refreshPreview(); } }; // (no side yet: he's yours, but you still have to choose one)
+    box.append(g);
+  });
   pickerChanged();
 }
 function pick(i) {
   if (!MODELS[i]) return;
-  const t = i === TEAM_MODEL.pirates ? 'pirates' : 'midas';
+  myChar = i >> 1;
+  const t = i & 1 ? 'pirates' : 'midas';
   if (t !== myTeam) { const b = document.querySelector(`#teams button[data-team="${t}"]`); if (b) b.onclick(); }
-  PICKED = true; refreshPreview();
+  if (GAME_TEAMS) PICKED = true; // (free for all: no side chosen yet, should the host change to teams)
+  refreshPreview();
   if (NET.role === 'guest' && NET.joined) { if (NET.conn && NET.conn.open) NET.conn.send({ t: 'hello', name: myPickName(), model: i, tm: myTeam }); } // in the game: the host shows it now
   else if (NET.role === 'guest') lobbySend(true);
 }
@@ -8563,12 +8653,14 @@ function pickerChanged() {
 }
 function renderPicker() {
   if (NET.role === 'host') PICKS = hostPicks();
-  const key = myKey(), me = PICKED ? +$('schar').value : -1;
-  $('cpick').querySelectorAll('.ctile').forEach(b => {
-    const i = +b.dataset.i, mine = GAME_TEAMS && i === me;
+  const key = myKey(), me = +$('schar').value, sideOf = m => m & 1 ? 'pirates' : 'midas';
+  document.querySelectorAll('#tpick .ctile,#cpick .ctile').forEach(b => {
+    const t = b.dataset.t, i = +b.dataset.i, on = m => m >= 0 && (t ? sideOf(m) === t : m >> 1 === i >> 1), mine = on(me) && (!t || picked());
     b.classList.toggle('mine', mine); b.setAttribute('aria-pressed', mine);
-    const names = PICKS.filter(e => e[2] !== key && (!GAME_TEAMS || e[0] === i)).map(e => e[1]); if (mine) names.unshift(myPickName());
-    b.nextElementSibling.textContent = names.join(', '); // who's on that side (in a free for all, who else is in)
+    const who = PICKS.filter(e => e[2] !== key && on(e[0])); if (mine && picked()) who.unshift([me, myPickName()]);
+    const box = b.nextElementSibling; box.textContent = ''; // who's on that side, or playing as that character on either: each name in their side's colour
+    if (!GAME_TEAMS) box.textContent = who.map(e => e[1]).join(', ');
+    else for (const [m, name] of who) { const s = document.createElement('span'), side = TEAMS[sideOf(m)]; s.textContent = name; s.title = side.name; s.style.setProperty('--side', side.color); box.append(s); }
   });
   syncGo();
 }

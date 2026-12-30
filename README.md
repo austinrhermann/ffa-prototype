@@ -53,10 +53,18 @@ Characters are drawn at 12 poses a second (`ANIM` in `index.html`) in a game tha
 
 ## Characters
 
-**Everyone plays as the same new body**, `models/Pirate_Base.glb` (`BASE_CHAR` in `index.html`), James's base character. In a free for all it wears the dark jacket it comes with; in a team battle it wears a band on each arm, red for Team A (`models/Pirate_Base_TeamA.jpg`) and yellow for Team B (`models/Pirate_Base_TeamB.jpg`; red and yellow jackets until 2026-12-22). Both are temporary: paint over the body's own texture at the same size and replace the file (`TEAM_SKINS`, `skinTeams`). The code still calls the sides `midas` (Team A) and `pirates` (Team B), and so do the older notes below; the old characters aren't in the game any more. `tools/build_base_character.py` builds the body from `Base_Pirate_v1.blend` (James's CloudRig file, which is only read); run it again whenever the file changes:
+**Pirates put together from one kit.** The start page has the two sides (team battle only) over the characters (`showPick`), and everyone already in, by name, in their side's colour; the bots are the first pirate. Each character is one line in `CHARS` in `index.html`: whose painted head, jacket, hands, pants and boots they wear, which of the body's shapes are on (jacket, beard, long hair...), and a hat and a backpack, each in one of two paint jobs. Every animation, grip, hit box and rag doll is the same for all of them.
+
+```js
+{ name: 'Example', body: { head: 3, jacket: 2, pants: 4 }, shapes: ['Jacket', 'Beard'], hat: 'Hat Sun B', pack: 'Backpack Round A' },
+```
+
+The parts are `models/Pirate_Kit.glb` (skeleton, body, shapes, hats, packs, and the guns and batteries they carry), the painted bodies `Pirate_Body_1.jpg` to `4`, and the hats' and packs' two paint jobs, `Pirate_Acc_A.jpg` and `B`. The bodies' paintings are laid on one sheet as the game loads, so a new character adds no download and no texture. In a team battle that sheet has a band on each arm (`Pirate_Bands.png` says where), red for Team A and yellow for Team B (`BAND_COLORS`); in a free for all there are none. The code still calls the sides `midas` (Team A) and `pirates` (Team B), and so do the older notes below; the old characters aren't in the game any more.
+
+`tools/build_pirate_kit.py` writes all of those files from James's `Base_Pirate_v4_system1.blend` and the pictures in `Textures` beside it, which are only read; run it again whenever they change. What is visible or switched on in the file doesn't matter. A new hat or backpack needs `Hat`, `Helmet` or `Backpack` in its name and a place on the UV map called `Accessories`; a new body painting goes at the end of `BODIES` in the script and `BODY_ART` in `index.html`. (`tools/build_base_character.py` made the one body used until 2026-12-30, `Pirate_Base.glb`.)
 
 ```sh
-"/Applications/Blender 5.3.app/Contents/MacOS/Blender" -b "<Base_Pirate_v1.blend>" --python tools/build_base_character.py -- models/Pirate_Base.glb
+"/Applications/Blender 5.3.app/Contents/MacOS/Blender" -b "<Base_Pirate_v4_system1.blend>" --python tools/build_pirate_kit.py -- models
 ```
 
 What he carries is modelled onto the body (`Worn_*`, from the Accessories collection) and only shown or hidden (`gear()` in `range.js`): the Pistol, Carbine, Izu and Battery Gun while they're not in his hands, four D batteries (from the top down) and two F batteries. The Master Rifle and the F tube have no place on him yet, so they still hang on his back the old way. The guns in his hands are still the game's own models.
