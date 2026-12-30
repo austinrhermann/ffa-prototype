@@ -45,12 +45,12 @@
   // aim: aiming down the sights multiplies the spread by this (1: no help). moving: how much of the walk/run/jump spread the gun takes.
   // aimMove: what aiming does to that moving spread (1: nothing, so you have to stop to be accurate).
   // crouch: crouching multiplies the whole spread by this (each gun its own since 2026-12-16; one move.crouch for all before).
-  // (These numbers from 2026-12-18.)
+  // (These numbers from 2026-12-29.)
   const DEFAULTS = {
     guns: {
       pistol:  { body: 5,  head: 5,  spread: 6,  grow: 4.5, rate: 5,   clip: 10, count: 1,  reload: 1,   aim: 0.65, moving: 1.9,    aimMove: 0.95, crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
       carbine: { body: 8,  head: 9,  spread: 23, grow: 19,  rate: 5,   clip: 18, count: 1,  reload: 2,   aim: 0.1,  moving: 3.45, aimMove: 0.9,  crouch: 0.5, auto: false, fall: 95, fallMin: 0.15 },
-      izu:     { body: 6,  head: 5,  spread: 6,  grow: 20,  rate: 12,  clip: 20, count: 1,  reload: 2,   aim: 1,    moving: 5,    aimMove: 1,    crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
+      izu:     { body: 6,  head: 5,  spread: 6,  grow: 20,  rate: 13,  clip: 20, count: 1,  reload: 2,   aim: 1,    moving: 2.55, aimMove: 1,    crouch: 0.5, auto: true,  fall: 15, fallMin: 0.35 },
       battery: { body: 5,  head: 4,  spread: 30, grow: 20,  rate: 3,   clip: 1,  count: 20, reload: 1.7, aim: 1,    moving: 0.25, aimMove: 1,    crouch: 1,   auto: false, fall: 20, fallMin: 0.15 },
       rifle:   { body: 12, head: 18, spread: 2,  grow: 0,   rate: 1,   clip: 5,  count: 1,  reload: 3,   aim: 0.1,  moving: 4.05, aimMove: 1,    crouch: 0.5, auto: false, fall: 0,  fallMin: 0.25 },
     },
@@ -72,9 +72,9 @@
   // Settings from before each gun had its own crouch (one move.crouch for all): that number goes to every gun that has none
   function upCrouch(o) { const c = o && o.move && o.move.crouch; if (typeof c === 'number' && o.guns) for (const g of Object.values(o.guns)) if (g && g.crouch === undefined) g.crouch = c; }
   const merge = (base, over) => { for (const k in base) if (over && over[k] !== undefined) { if (typeof base[k] === 'object') merge(base[k], over[k]); else if (typeof over[k] === typeof base[k]) base[k] = over[k]; } return base; };
-  // Saved under a new name on 2026-12-18, so everyone's saved numbers gave way to that day's defaults, once (the crosshair is kept); the old ones are cleared
-  const SAVE = 'tse.range.v7', SAVE_X = 'tse.range.cross.v2';
-  try { localStorage.removeItem('tse.range.v6'); localStorage.removeItem('tse.range.v5'); localStorage.removeItem('tse.range.cross'); } catch (e) {}
+  // Saved under a new name on 2026-12-29, so everyone's saved numbers gave way to that day's defaults, once (the crosshair is kept); the old ones are cleared
+  const SAVE = 'tse.range.v8', SAVE_X = 'tse.range.cross.v2';
+  try { localStorage.removeItem('tse.range.v7'); localStorage.removeItem('tse.range.v6'); localStorage.removeItem('tse.range.v5'); localStorage.removeItem('tse.range.cross'); } catch (e) {}
   const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
