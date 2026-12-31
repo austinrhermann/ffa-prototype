@@ -302,6 +302,11 @@ body.newmenu #charcard #chatbox input:focus{border-bottom-color:#d4ae3c}
 #charcard .clink:hover{background:none;color:#555}
 body.pregame #startover,body.pregame #leavego{display:none}
 body.newmenu .clinks{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:14px}
+#mix{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:20px}
+body.pregame #mix{display:none}
+#charcard #mix label{display:block;margin:0;font:400 16px/1.2 system-ui,sans-serif;color:#111;opacity:1}
+#mix output{float:right;font:inherit;font-size-adjust:inherit}
+#mix input{display:block;width:100%;margin:8px 0 0;padding:0;accent-color:#d4ae3c}
 #charcard #startover{background:none;color:#111;border:2px solid #111;border-radius:999px;padding:13px 30px;font:500 18px/1 system-ui,sans-serif}
 #charcard #startover:hover{background:#111;color:#fff}
 /* A phone held sideways: Host Options and the character card side by side, everything smaller, so it fits without scrolling */
@@ -486,6 +491,7 @@ body.fshint.titleon #fshint,body.fshint.guest.pregame #fshint{display:flex}
   <canvas id="cprev" width="240" height="280"></canvas>
   <div class="cfoot"><button type="button" id="joingo" disabled>Go!</button><button type="button" id="startover" class="hostonly">Start over</button></div>
   <div class="clinks"><button type="button" id="howgo" class="clink" data-go="howto">How to play</button><button type="button" class="clink" data-go="settings">Settings</button><button type="button" id="leavego" class="clink">Leave game</button></div>
+  <div id="mix"><label>Music <output></output><input type="range" data-mix="music" min="0" max="100" step="5"></label><label>Sound effects <output></output><input type="range" data-mix="sfx" min="0" max="100" step="5"></label><label>Voice chat <output></output><input type="range" data-mix="chat" min="0" max="100" step="5"></label></div>
 </div>
 </div></div>
 <div id="results"><div id="vtop"><h1 id="rtitle">You win</h1><p id="rsub"></p></div><div id="vtags"></div><div class="card">
@@ -8405,7 +8411,7 @@ function botPlan() {
   return (GAME_TEAMS ? ['midas', 'pirates'] : ['']).flatMap(k => Array(Math.max(0, (base[k] || 0) + (BOT_EXTRA[k] || 0))).fill(k || undefined));
 }
 function setPlaying(on) {
-  if (on) applySettings();
+  if (on) { applySettings(); initAudio(); musicOn(); }
   if (on && SOFT_GL) hint('softgl', 'Your browser is drawing the game without your graphics card, so it will be slow. Turn on "Use graphics acceleration" in the browser\'s settings, then reload', 8, 3);
   if (on && PREGAME) { PREGAME = false; document.body.classList.remove('pregame'); }
   locked = on;
@@ -8908,17 +8914,74 @@ $('next').onclick = () => {
 
 // ---------- Audio (synthesized) ----------
 let AC = null, master = null, noiseBuf = null;
+const MUSIC = { bus: null, src: null };
 function initAudio() {
   try {
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination);
+      master = AC.createGain(); master.connect(AC.destination); mixSet();
       const len = AC.sampleRate * 2; noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
       const d = noiseBuf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       loadGunSamples();
     }
     if (AC.state === 'suspended') AC.resume();
   } catch (e) {}
+}
+// ----- The mix: music, sound effects and voice chat, each 0-100 on the pause screen, saved in this browser -----
+const MIX = { music: 50, sfx: 100, chat: 100 };
+try { const o = JSON.parse(localStorage.getItem('tse.mix') || '{}'); for (const k in MIX) if (Number.isFinite(o[k])) MIX[k] = Math.max(0, Math.min(100, o[k])); } catch (e) {}
+const mixGain = k => Math.pow(MIX[k] / 100, 2); // (squared: the slider sounds even)
+function mixSet() {
+  if (master) master.gain.value = 0.5 * mixGain('sfx');
+  if (MUSIC.bus) MUSIC.bus.gain.value = 0.8 * mixGain('music');
+  updateVoiceProximity();
+}
+document.querySelectorAll('#mix input').forEach(i => {
+  const show = () => { i.previousElementSibling.textContent = MIX[i.dataset.mix]; }; i.value = MIX[i.dataset.mix]; show();
+  i.oninput = () => { MIX[i.dataset.mix] = +i.value; show(); mixSet(); try { localStorage.setItem('tse.mix', JSON.stringify(MIX)); } catch (e) {} };
+  i.onchange = () => { if (i.dataset.mix === 'sfx') sGun(0.6); i.blur(); }; // (let go: a shot to hear it by; and the arrow keys go back to the game)
+});
+// ----- Music: a 16-bar fighting tune in E minor, made here from notes (no file) once, as you first go in, then looped -----
+async function musicOn() {
+  if (!AC || MUSIC.bus) return;
+  MUSIC.bus = AC.createGain(); MUSIC.bus.connect(AC.destination); mixSet();
+  try {
+    const OC = window.OfflineAudioContext || window.webkitOfflineAudioContext, SR = 32000, S = 60 / 138 / 4, LEN = Math.round(256 * S * SR), TAIL = SR; // (S: a sixteenth, 138 beats a minute)
+    const oc = new OC(1, LEN + TAIL, SR), out = oc.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 4; out.connect(oc.destination);
+    const nb = oc.createBuffer(1, SR, SR), nd = nb.getChannelData(0); for (let i = 0; i < SR; i++) nd[i] = Math.random() * 2 - 1;
+    // a note: at step n for len steps, v loud, through a lowpass at cut
+    const note = (type, midi, n, len, v, cut, det = 0) => {
+      const t = n * S, d = len * S, o = oc.createOscillator(), f = oc.createBiquadFilter(), g = oc.createGain(); o.type = type; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12); o.detune.value = det;
+      f.type = 'lowpass'; f.frequency.setValueAtTime(cut, t); f.frequency.exponentialRampToValueAtTime(cut * 0.45, t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + 0.006); g.gain.setValueAtTime(v, t + d * 0.55); g.gain.linearRampToValueAtTime(0.0001, t + d * 0.95);
+      o.connect(f); f.connect(g); g.connect(out); o.start(t); o.stop(t + d);
+    };
+    const hit = (n, d, v, type, hz) => { const t = n * S, b = oc.createBufferSource(), f = oc.createBiquadFilter(), g = oc.createGain(); b.buffer = nb; f.type = type; f.frequency.value = hz; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); b.connect(f); f.connect(g); g.connect(out); b.start(t, (n * 0.037) % 0.6); b.stop(t + d); };
+    const drum = (n, v, f0, f1, d) => { const t = n * S, o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d * 0.6); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(out); o.start(t); o.stop(t + d); };
+    const kick = (n, v = 0.9) => drum(n, v, 150, 42, 0.22), snare = (n, v = 0.5) => { hit(n, 0.16, v, 'highpass', 1400); drum(n, v * 0.7, 230, 150, 0.1); };
+    const ROOT = [40, 40, 36, 38, 40, 40, 43, 38, 45, 45, 40, 40, 36, 38, 47, 47], MINOR = [1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0]; // each bar's chord: Em Em C D, Em Em G D, Am Am Em Em, C D B B
+    // The tune, bars 1-8 then 9-16: [step in its eight bars, note, steps long]
+    const R1 = [[0, 64, 3], [3, 67, 3], [6, 69, 2], [8, 71, 4], [12, 69, 2], [14, 67, 2]], R2 = [[16, 64, 3], [19, 62, 3], [22, 64, 6], [28, 59, 2], [30, 62, 2]], up = (L, n) => L.map(([a, b, c]) => [a + n, b, c]);
+    const A = [...R1, ...R2, [32, 64, 3], [35, 67, 3], [38, 69, 2], [40, 72, 4], [44, 71, 2], [46, 67, 2], [48, 69, 6], [54, 66, 4], [58, 62, 2], [60, 66, 4], ...up(R1, 64), ...up(R2, 64), [96, 71, 3], [99, 74, 3], [102, 71, 2], [104, 67, 4], [108, 69, 2], [110, 71, 2], [112, 69, 8], [120, 66, 6]];
+    const B = [[0, 72, 8], [8, 71, 8], [16, 69, 14], [32, 67, 8], [40, 71, 8], [48, 64, 14], [64, 67, 8], [72, 72, 8], [80, 69, 8], [88, 74, 8], [96, 75, 14], [112, 71, 4], [116, 75, 4], [120, 78, 6]];
+    for (const [n, m, l] of A) { note('square', m, n, l, 0.1, 2600); note('sawtooth', m, n, l, 0.06, 2200, 9); }
+    for (const [n, m, l] of B) { note('square', m, 128 + n, l, 0.085, 2200); note('sawtooth', m - 12, 128 + n, l, 0.07, 1600, -8); }
+    for (let b = 0; b < 16; b++) {
+      const n = b * 16, r = ROOT[b], last = b % 8 === 7, second = b >= 8;
+      for (const [s, up8] of [[0, 0], [2, 0], [3, 0], [6, 12], [8, 0], [10, 0], [11, 0], [14, 12]]) { note('sawtooth', r - 12 + up8, n + s, 1.8, 0.24, 620); note('square', r - 12 + up8, n + s, 1.8, 0.1, 420); } // bass
+      for (const s of [0, 6, 12]) for (const k of [0, 7]) note('sawtooth', r + 12 + k, n + s, s === 12 ? 4 : 6, 0.055, 1100, k ? 6 : -6); // guitar-like fifths
+      if (second) for (let s = 0; s < 16; s++) note('square', r + 12 + [0, MINOR[b] ? 3 : 4, 7, 12][s % 4], n + s, 0.9, 0.04, 1900); // the chord, running
+      kick(n); kick(n + 6, 0.7); kick(n + 8); if (b % 2) kick(n + 11, 0.7); if (second) kick(n + 14, 0.6);
+      snare(n + 4); if (!last) snare(n + 12);
+      for (let s = 0; s < 16; s += second ? 1 : 2) hit(n + s, s % 4 === 2 ? 0.09 : 0.035, s % 4 === 2 ? 0.17 : 0.1, 'highpass', 7500);
+      if (last) for (let s = 0; s < 6; s++) { snare(n + 10 + s, 0.2 + s * 0.05); drum(n + 10 + s, 0.4, 210 - s * 22, 70, 0.16); } // a fill into the next eight
+      if (b % 8 === 0) hit(n, 0.9, 0.2, 'highpass', 5000); // crash
+    }
+    const got = (await oc.startRendering()).getChannelData(0), buf = AC.createBuffer(1, LEN, SR), d = buf.getChannelData(0);
+    d.set(got.subarray(0, LEN)); for (let i = 0; i < TAIL; i++) d[i] += got[LEN + i]; // (what rings on past the end goes under the start, so the loop has no seam)
+    let pk = 0; for (let i = 0; i < LEN; i++) pk = Math.max(pk, Math.abs(d[i])); for (let i = 0; i < LEN; i++) d[i] /= pk || 1;
+    const src = AC.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(MUSIC.bus); src.start(); MUSIC.src = src;
+  } catch (e) { console.warn('music', e); }
 }
 const vol = (p, range = 60) => Math.pow(Math.max(0, 1 - p.distanceTo(camera.position) / range), 1.5);
 function env(g, t, peak, dur) { g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); }
@@ -9977,9 +10040,10 @@ function proxGain(dist) {
 }
 function updateVoiceProximity() {
   for (const [peerId, video] of Object.entries(VOICE.els)) {
-    if (!PROX_VOICE) { video.volume = 1; continue; }
+    const v = mixGain('chat'); video.muted = !v; // (muted too: iPhones ignore volume)
+    if (!PROX_VOICE) { video.volume = v; continue; }
     const e = entityById(VOICE.peerEntity[peerId]);
-    video.volume = e && e.pos ? proxGain(P.pos.distanceTo(e.pos)) : 1;
+    video.volume = v * (e && e.pos ? proxGain(P.pos.distanceTo(e.pos)) : 1);
   }
 }
 function updateCamGrid() {
