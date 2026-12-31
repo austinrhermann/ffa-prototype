@@ -4635,7 +4635,7 @@ const KNIFE_ACTS = {
     [[-0.12, 0.02, 0.5], [0, -0.35, 1], [0.1, 1, 0.35], [-0.38, -0.05, 0.1], 0.35, 0.12],
     [[-0.22, -0.05, 0.36], [0, -0.3, 1], [0.1, 1, 0.3], [-0.4, -0.08, 0], 0, 0.04],
   ],
-  KnifeDraw: [ // across to the sheath on the left hip
+  KnifeDraw: [ // across to the left hip
     [[0.12, -0.24, 0.14], [0.6, -1, -0.2], [0.8, 0.5, 0.3], [-0.2, -0.05, 0.18], 0.25, 0.08],
     [[0.06, -0.14, 0.26], [0.5, -0.6, 0.6], [0.4, 0.8, 0.4], [-0.25, -0.05, 0.2], 0.2, 0.05],
     [[-0.2, 0.02, 0.38], [0, -0.3, 1], [0.1, 1, 0.3], [-0.42, -0.02, 0.05], -0.1, 0],
@@ -4710,7 +4710,6 @@ function actsFor(e) { // once a frame, before the rig is posed
   if (f & 16 && !(was & 16)) { // a stab: with the knife that's out, or a quick one with the left hand, off the belt and back
     if (f & 32) actGo(r, 'Slash', {}); else actGo(r, 'Stab', { left: true, ghost: ghostGun(r, rigBone(r, 'DEF-WristL'), handKnife('L')) });
   }
-  if (r.beltKnife) { const b = r.act, q = b && b.ph; r.beltKnife.visible = b && b.k === 'Stab' ? q < 1 || q >= 7 : b && b.k === 'KnifeDraw' ? q < 1 : b && b.k === 'KnifeAway' ? q >= 2 : b && b.next === 'knife' || !(f & 32); }
   if (e.inv && r.act && r.act.k === 'Swap' && r.act.from && !r.act.seen) { r.act.seen = true; const inv = e.isReplica ? e.gInv : e.inv; if (e.alive && inv && !inv.includes(r.act.from)) { const g = r.act.ghost; r.act.ghost = null; actGo(r, 'Toss', { ghost: g, to: r.act.to, next: r.act.next }); } } // (it's gone from what they carry: thrown away)
 }
 function actTick(r, dt) {
@@ -5093,7 +5092,6 @@ function updateSelfView() {
   const riding = !!VEH.riding, see = (bodyOn || tpOn) && P.alive;
   if (!riding) {
     r.wornSeen = tpOn && P.alive; for (const o of r.worn) o.visible = o.userData.on && r.wornSeen; if (r.act) actProps(r);
-    if (r.belt) r.belt.visible = tpOn && P.alive;
     if (r.gear) r.gear.visible = tpOn && P.alive; // no guns and ammo on your own back in first person (aiming too: the body goes then, and the gear on your back came back in front of the camera)
     for (const o of r.body) { const on = see && (tpOn || !o.name.startsWith('Skin_')); o.material.colorWrite = on; o.material.depthWrite = on; } // (Skin_: a hat, whose brim is out past your eyes: only its shadow in first person)
   }
@@ -10493,6 +10491,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=77"></script>
+<script src="range.js?v=78"></script>
 </body>
 </html>
