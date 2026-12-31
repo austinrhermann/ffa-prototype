@@ -949,9 +949,6 @@ THREE.ShaderChunk.fog_fragment = `
     float hzE0 = exp(clamp(-hzK * y0, -20.0, 20.0));
     float hzAvg = abs(dy) < 0.05 ? hzE0 : (hzE0 - exp(clamp(-hzK * (y0 + dy), -20.0, 20.0))) / (hzK * dy);
     hzF = clamp(hzF * mix(1.0, clamp(hzAvg, 0.0, 2.5), hazeB.z), 0.0, 1.0);
-    #ifdef COAST
-    hzF = min(hzF, mix(0.32, 0.72, smoothstep(120.0, 520.0, hzD))); // (the land past the map, setCoast: never quite lost in the haze, paler the further it is)
-    #endif
     // the sky's colour that way (as the dome mixes it), brighter towards the sun
     vec3 hzSky = hzSrgb(mix(hzLin(hazeTop), hzLin(fogColor), (1.0 - hzDir.y) * 0.5));
     vec3 hzC = mix(fogColor, hzSky, hazeA.y) + hazeSunCol * hazeA.w * pow(max(dot(hzDir, hazeSun), 0.0), 6.0);
@@ -1042,7 +1039,7 @@ function applyLook() {
   Object.assign(HAZE.b, { x: (LV && LV.hazeY) || 0, y: Math.max(1, hz.fall), z: hz.low });
   Object.assign(HAZE.top, { x: top.r, y: top.g, z: top.b }); Object.assign(HAZE.sun, { x: SUN_DIR.x, y: SUN_DIR.y, z: SUN_DIR.z });
   Object.assign(HAZE.sunCol, { x: lt.r, y: lt.g, z: lt.b }); Object.assign(HAZE.blk, { x: hz.black, y: Math.max(1, hz.blackD) });
-  setSky(on); setRidges(on); setCoast(on); setPixelRatio();
+  setSky(on); setRidges(on); setPixelRatio();
   // The level's sun grid (the fort): lights what moves
   const g = on && LV.sun && SUN_GRIDS[LV.sun.file];
   SUN.on.value = g ? 1 : 0; SUN.data = g || null;
@@ -1114,73 +1111,6 @@ function setRidges(on) {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   }
-}
-// The land past the map's edges (levels with LV.coast; James, 2026-12-30): the coast running on to either side and the country behind it, in a few very big triangles, so the
-// map isn't an island cut square. A grid of points, close together by the map and further and further apart away from it: at the map's edge they start a little under its
-// own ground (C.west, C.east and C.south: how high that is, along each side), and over the next 60 m turn into the made-up land (coastH). A few trees, sea rocks, a lone watchtower and a
-// hamlet, for scale. One mesh, one draw call, lit once from the look; nobody can get there, so it casts and takes no shadows and nothing hits it.
-const COAST = new THREE.Group(); COAST.visible = false; scene.add(COAST);
-const _smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const _along = (T, v) => { if (v <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (v <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (v - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
-function coastH(C, x, z) {
-  const [x0, x1, z0, z1] = C.box, west = Math.max(0, x0 - x), east = Math.max(0, x - x1), out = Math.max(west, east);
-  // the shoreline: land is where z is past it. Bays and headlands, further north the further out, so the coast bends round either side
-  const shore = west ? 42 + 34 * Math.sin(west / 46) * _smooth(0, 60, west) - 70 * _smooth(150, 260, west) * (1 - _smooth(330, 460, west))
-    : east ? 26 + 38 * Math.sin(east / 52 + 0.4) * _smooth(0, 60, east) - 95 * _smooth(110, 230, east) * (1 - _smooth(300, 430, east)) : 42 + (26 - 42) * (x - x0) / (x1 - x0); // (behind the map it's all land; in front of it, all sea)
-  const s = z - shore, roll = Math.sin(x * 0.021 + 1.3) * Math.cos(z * 0.017 - 0.6) + 0.5 * Math.sin(x * 0.047 - z * 0.039);
-  let h = s < 0 ? Math.max(-14, s * 0.6) : 24 * _smooth(0, 26, s) + 9 * roll * _smooth(10, 70, s) + 34 * _smooth(60, 260, s) + (85 + 45 * Math.sin(x * 0.0105 + 0.8)) * _smooth(220, 480, s);
-  const d = Math.hypot(out, Math.max(0, z - z1)); // (how far from the map)
-  if (!out && z <= z0) return -14;
-  const edge = west > 0 || (x < 0 && z < z1 && x <= x0) ? _along(C.west, z) : x >= x1 ? _along(C.east, z) : _along(C.south, x);
-  return edge - C.under + (h - edge + C.under) * _smooth(12, 66, d); // (the map's own ground goes on up to 12 m past the box)
-}
-function buildCoast(C) {
-  COAST.children.forEach(m => m.geometry.dispose()); COAST.clear(); COAST.userData.of = C;
-  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const [x0, x1, z0, z1] = C.box, steps = [10, 14, 20, 28, 38, 50, 64, 78, 92, 100], out = (v, dir) => { const a = []; for (const s of steps) a.push(v += s * dir); return a; };
-  const mid = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
-  const X = [...out(x0, -1).reverse(), ...mid(x0, x1, 9), ...out(x1, 1)], Z = [...out(z0, -1).slice(0, 6).reverse(), ...mid(z0, z1, 9), ...out(z1, 1)];
-  const at = Z.map((z, j) => X.map((x, i) => {
-    const inX = x >= x0 && x <= x1, inZ = z >= z0 && z <= z1, k = inX || inZ ? 0 : 1, gx = Math.min(X[i + 1] - x || 60, x - X[i - 1] || 60) * 0.3, gz = Math.min(Z[j + 1] - z || 60, z - Z[j - 1] || 60) * 0.3; // (off the grid a little, so it doesn't look like one)
-    const p = new THREE.Vector3(x + (rnd() - 0.5) * gx * (inX ? 0 : 1) * (k || 0.6), 0, z + (rnd() - 0.5) * gz * (inZ ? 0 : 1) * (k || 0.6)); p.y = coastH(C, p.x, p.z); return p;
-  }));
-  const pos = [], tint = [], green = ['#38502c', '#4d4a28', '#34523e', '#2f4a2a'].map(c => new THREE.Color(c)), rock = ['#a89a90', '#9a8c84', '#a5938e'].map(c => new THREE.Color(c)), sand = new THREE.Color('#ad9f94');
-  const tri = (a, b, c, col) => { pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); tint.push(col); };
-  const n = new THREE.Vector3(), e = new THREE.Vector3(), spots = [];
-  const land = (a, b, c) => {
-    if (Math.max(a.y, b.y, c.y) < 0.2) return; n.subVectors(b, a).cross(e.subVectors(c, a)).normalize(); const y = (a.y + b.y + c.y) / 3, up = Math.abs(n.y), m = new THREE.Vector3().add(a).add(b).add(c).divideScalar(3);
-    const col = up < 0.8 ? rock[rnd() * 3 | 0] : y < 6 ? sand : green[Math.floor((Math.sin(m.x * 0.013 + 2) + Math.cos(m.z * 0.017) + 2) * 0.99 + rnd() * 0.8) % 4]; tri(a, b, c, col);
-    if (up > 0.86 && Math.min(a.y, b.y, c.y) > 9) spots.push([a, b, c, m]);
-  };
-  for (let j = 0; j + 1 < Z.length; j++) for (let i = 0; i + 1 < X.length; i++) {
-    if (X[i] >= x0 && X[i + 1] <= x1 && Z[j] >= z0 && Z[j + 1] <= z1) continue; // (under the map itself)
-    const a = at[j][i], b = at[j][i + 1], c = at[j + 1][i], d = at[j + 1][i + 1];
-    if ((i + j) & 1) { land(a, c, b); land(b, c, d); } else { land(a, c, d); land(a, d, b); }
-  }
-  // a lump with a point (a cypress), a round top (a bush of a tree) or a broken one (a rock in the sea): a ring of k corners between a foot and a tip
-  const lump = (p, w, h, k, belly, col) => { const ring = Array.from({ length: k }, (_, i) => { const t = i / k * Math.PI * 2 + rnd() * 0.5, q = w * (0.8 + rnd() * 0.4); return new THREE.Vector3(p.x + Math.sin(t) * q, p.y + h * belly * (0.85 + rnd() * 0.3), p.z + Math.cos(t) * q); });
-    const foot = p.clone().setY(p.y - 1), tip = new THREE.Vector3(p.x + (rnd() - 0.5) * w * 0.4, p.y + h, p.z + (rnd() - 0.5) * w * 0.4); for (let i = 0; i < k; i++) { const a = ring[i], b = ring[(i + 1) % k]; tri(a, b, tip, col); tri(foot, b, a, col); } };
-  const near = spots.filter(q => { const d = Math.hypot(Math.max(x0 - q[3].x, q[3].x - x1, 0), Math.max(0, q[3].z - z1)); return d > 12 && d < 260; });
-  for (let i = 0; i < C.trees && near.length; i++) {
-    const [a, b, c] = near[rnd() * near.length | 0]; let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
-    const p = a.clone().addScaledVector(b, u).addScaledVector(a, -u).addScaledVector(c, v).addScaledVector(a, -v), tall = rnd() < 0.5, k = 0.8 + rnd() * 0.7, col = green[rnd() * 4 | 0].clone().multiplyScalar(0.8);
-    if (tall) lump(p, 2.4 * k, 14 * k, 4, 0.35, col); else lump(p, 5 * k, 8 * k, 5, 0.55, col);
-  }
-  for (const [x, z, w, h] of C.rocks) lump(new THREE.Vector3(x, -3, z), w, h + 3, 5, 0.4, rock[rnd() * 3 | 0]);
-  const block = (x, y, z, w, h, d, col) => { const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => [x + i * w / 2, z + k * d / 2]), P = (i, t) => new THREE.Vector3(q[i % 4][0], t ? y + h : y - 6, q[i % 4][1]); for (let i = 0; i < 4; i++) { tri(P(i + 1, 0), P(i, 0), P(i, 1), col); tri(P(i + 1, 0), P(i, 1), P(i + 1, 1), col); } tri(P(0, 1), P(2, 1), P(1, 1), col); tri(P(0, 1), P(3, 1), P(2, 1), col); };
-  for (const [x, z, w, h, d] of C.blocks) block(x, coastH(C, x, z), z, w, h, d, sand);
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); // (no shared corners: every triangle flat)
-  geo.userData.tint = tint; const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.material.defines = { COAST: '' }; m.name = 'Coast'; m.raycast = () => {}; COAST.add(m);
-}
-function setCoast(on) {
-  const C = on && LV && LV.coast; COAST.visible = !!C; if (!C) return;
-  if (COAST.userData.of !== C) buildCoast(C);
-  const g = COAST.children[0].geometry, nr = g.attributes.normal, tint = g.userData.tint, col = new Float32Array(nr.count * 3), sh = new THREE.Color(LOOK.shadow), lt = new THREE.Color(LOOK.lit), c = new THREE.Color(), n = new THREE.Vector3();
-  for (let t = 0; t < tint.length; t++) { // (the look's two tones, a little softer: in the light, or turned away from it)
-    n.fromBufferAttribute(nr, t * 3); c.copy(sh).lerp(lt, 0.12 + 0.88 * _smooth(0.05, 0.45, n.dot(SUN_DIR))).multiply(tint[t]);
-    for (let k = 0; k < 3; k++) { col[t * 9 + k * 3] = c.r; col[t * 9 + k * 3 + 1] = c.g; col[t * 9 + k * 3 + 2] = c.b; }
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
 }
 function setSky(on) {
   skyDome.visible = on; if (!on) return;
@@ -1533,14 +1463,7 @@ function levelNewMap() {
     'flatten', 'smoothGround', 'paintOnly', 'clearTrees', 'wreck', 'botMain', 'botLink', 'botBunker', 'bunkerSlope', 'bunkerInside',
     'gate', 'core', 'ladders', 'window', 'hops', 'balcony', 'towerDoor', 'dock', 'dropDrawn', 'dropCollision', 'carThru']) delete L[k];
   return Object.assign(L, {
-    // the land past the edges (setCoast). box: the map's own [x0, x1, z0, z1], a little inside its edges; west, east, south: [along, how high its ground is] there; under: how far
-    // below that the new land starts; rocks: [x, z, across, high] in the sea; blocks: [x, z, w, h, d], a watchtower on the east headland and a hamlet on the west
-    coast: { box: [-60, 54, -18, 101], under: 7,
-      west: [[20, -8], [30, -4], [37, 10], [44, 26], [58, 32], [65, 30], [79, 38], [93, 41], [101, 43]], east: [[-10, -8], [2, -4], [9, 8], [23, 14], [37, 17], [51, 27], [65, 26], [79, 34], [93, 30], [101, 28]],
-      south: [[-60, 43], [-48, 47], [-35, 42], [-16, 44], [-3, 51], [10, 44], [17, 36], [23, 27], [36, 27], [54, 28]], trees: 190,
-      rocks: [[-104, 18, 7, 15], [-116, 6, 4, 8], [-150, 30, 8, 12], [104, -6, 6, 12], [118, -20, 9, 19], [128, -8, 4, 7], [-40, -120, 10, 13], [-26, -132, 5, 7]],
-      blocks: [[262, -10, 11, 30, 11], [262, -10, 14, 5, 14], [246, 0, 20, 8, 12], [-262, 36, 13, 9, 10], [-244, 44, 10, 7, 12], [-276, 48, 9, 12, 9], [-258, 58, 14, 7, 9]] },
-    fog: [12.25, 33.25], // the haze's start and end at strength 1: 70 and 190 m at this map's 0.175 (it was 35 and 95 m, whatever the Haze slider said, until 2026-12-30)
+    fog: [7, 24.5], // the haze's start and end at strength 1: 40 and 140 m at this map's 0.175 (it was 35 and 95 m, whatever the Haze slider said, until 2026-12-30)
     mesh: 'Newmap', collide: 'Newmap_col', cs: 2.2, ox: -70, oz: -22, killY: -5, seaDeath: -1.5, // (the sea's at 0; the shallows' floor is 0.17 under it)
     seaCliffs: [[-70, -46, -20, 34, 4]], // [x0, x1, z0, z1, below y]: off the west coast's cliff is out of the map; the beach in the north-east is the one way into the water
     sun: { file: 'Newmap_sun', treeFile: 'Newmap_sun_set', lo: [-68, -1, -25], n: [261, 143, 287], cell: 0.5, cols: 12 }, // (treeFile: the trees' own grid, without each tree's own leaves close by; both hold every tree whole, tools/newmap/bake_shadows.py)
@@ -5526,7 +5449,7 @@ function respawn(e) {
   const s = pickSpawn(e);
   e.pos.copy(s); e.vel.set(0, 0, 0);
   e.health = maxHp(e); e.alive = true; e.h = STAND_H; if (e.rig) quietRig(e.rig);
-  e.ammo = MAG; e.reserve = START_RES; e.nades = 2; e.reloading = 0;
+  e.ammo = MAG; e.reserve = START_RES; e.nades = RANGE.on ? RANGE.startNades() : 2; e.reloading = 0;
   // Players look toward the middle of the map
   const look = Math.atan2(s.x, s.z);
   if (e.isRemote) {
@@ -10473,6 +10396,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=75"></script>
+<script src="range.js?v=76"></script>
 </body>
 </html>

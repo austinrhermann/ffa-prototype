@@ -65,19 +65,20 @@
     ammo: { A: { pack: 4, max: 4 }, D: { pack: 4, max: 4 }, F: { pack: 2, max: 2 }, R: { pack: 1, max: 2 }, respawn: 5, infinite: false }, // (A: no longer used; R: rifle clips of 5, and only the rifle itself brings them)
     // In a game: you spawn with the Pistol and the Carbine loaded, startD D batteries and startF F batteries; packs come back after packs seconds (rifle
     // rounds after rifle), weapons on their spots after weapons seconds. dropD, dropF: the most of each the dead drop (all they carried, up to that many; half of it 2026-11-21 to 2026-12-30)
-    game: { startD: 4, startF: 2, dropD: 4, dropF: 2, dropLife: 20, packs: 30, rifle: 60, weapons: 25, life: 20, gateHp: 900, doorHp: 240 }, // life: everyone's health; gateHp, doorHp: the fort's gate and the bunker door
+    game: { set: 2, startD: 2, startF: 1, dropD: 4, dropF: 2, dropLife: 20, packs: 30, rifle: 60, weapons: 25, life: 20, gateHp: 900, doorHp: 240 }, // life: everyone's health; gateHp, doorHp: the fort's gate and the bunker door; set: which defaults these were saved under (upGame)
   };
   const MAXLIFE = 200;
   const clone = o => JSON.parse(JSON.stringify(o));
   // Settings from before each gun had its own crouch (one move.crouch for all): that number goes to every gun that has none
   function upCrouch(o) { const c = o && o.move && o.move.crouch; if (typeof c === 'number' && o.guns) for (const g of Object.values(o.guns)) if (g && g.crouch === undefined) g.crouch = c; }
+  // Saved before 2026-12-30: the starting batteries (4 D, 2 F) and what the dead drop (2 D, 1 F) go to that day's defaults, once, if they were still at the old ones
+  function upGame(o) { const g = o && o.game; if (!g || g.set >= 2) return; if (g.startD === 4 && g.startF === 2) { delete g.startD; delete g.startF; } if (g.dropD === 2 && g.dropF === 1) { delete g.dropD; delete g.dropF; } g.set = 2; }
   const merge = (base, over) => { for (const k in base) if (over && over[k] !== undefined) { if (typeof base[k] === 'object') merge(base[k], over[k]); else if (typeof over[k] === typeof base[k]) base[k] = over[k]; } return base; };
   // Saved under a new name on 2026-12-29, so everyone's saved numbers gave way to that day's defaults, once (the crosshair is kept); the old ones are cleared
   const SAVE = 'tse.range.v8', SAVE_X = 'tse.range.cross.v2';
   try { localStorage.removeItem('tse.range.v7'); localStorage.removeItem('tse.range.v6'); localStorage.removeItem('tse.range.v5'); localStorage.removeItem('tse.range.cross'); } catch (e) {}
-  const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
+  const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); upGame(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
-  if (S.game.dropD === 2 && S.game.dropF === 1) { S.game.dropD = DEFAULTS.game.dropD; S.game.dropF = DEFAULTS.game.dropF; } // (saved at the old defaults: the new ones, 2026-12-30)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
   if (S.knife.back === 20) S.knife.back = LIFE0; // a knife from behind saved at the old full health still kills
   // damage saved when health was bigger can't be more than the health now (more than all of it kills just the same; the sliders stop at LIFE)
@@ -905,6 +906,7 @@
     // What a box gives, and how long it takes to come back
     ammoOf: model => { const sl = byId(BY_MODEL[model]); return sl ? sl.ammo : null; },
     batMax: k => (S.ammo[k] ? S.ammo[k].max : 0),
+    startNades: () => S.game.startF, // what a bot starts with too
     dropBats: (k, n) => Math.min(n, k === 'D' ? S.game.dropD : k === 'F' ? S.game.dropF : 0), // what the dead leave of the n they carried
     clipOf: model => { const sl = byId(BY_MODEL[model]); return sl ? clipOf(sl) : 0; },
     packWait: k => (k === 'R' ? S.game.rifle : S.game.packs),
