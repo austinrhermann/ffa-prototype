@@ -9480,6 +9480,7 @@ function onGuestMsg(conn, m) {
     case 'hit': { const t = ents.find(e => e.id === m.id); if (t && (r.alive || t === r)) damage(t, Math.min(999, Math.max(0, +m.amt || 0)), r, ICON[m.w] ? m.w : 'gun', !!m.head); break; }
     case 'chat': { const x = String(m.x || '').replace(/\s+/g, ' ').trim().slice(0, 120); if (x) { chatLine(r.name, x, false); broadcast({ t: 'chat', n: r.name, x }, conn); } break; }
     case 'cam': r.camOn = !!m.on; break;
+    case 'vrelay': if (typeof m.p === 'string' && m.p !== conn.peer) relayVoice(conn.peer, m.p); break; // they can't reach that player: pass the two on to each other
     case 'drop': if (WEAPONS[m.id] && Array.isArray(m.p) && m.p.length === 3 && m.p.every(Number.isFinite) && v3(m.p).distanceTo(r.pos) < 12) addPickup(m.id, v3(m.p), { dropped: true, ammo: Math.max(0, Math.min(WEAPONS[m.id].mag * 3, +m.a || 0)), life: RANGE.dropLife() }); break; // a guest threw down a weapon
     case 'rkt': { const o = v3(m.o), now = performance.now(); if (o.distanceTo(r.pos) < 6 && now - (r._rkt || 0) > 2500) { r._rkt = now; launchRocket(r, o, v3(m.d), WEAPONS.bazooka); } break; }
     case 'nade': throwNade(r, v3(m.o), v3(m.v), Math.max(0.01, Math.min(m.im ? 15 : NADE_FUSE, +m.f || NADE_FUSE)), !!m.im); break;
@@ -9521,7 +9522,7 @@ function removeRemote(conn) {
   const i = remotes.findIndex(x => x.conn === conn); if (i < 0) return;
   const r = remotes[i]; remotes.splice(i, 1); if (r.fast) { try { r.fast.close(); } catch (e) {} r.fast = null; }
   scene.remove(r.mesh); const k = ents.indexOf(r); if (k >= 0) ents.splice(k, 1);
-  note(`${r.name} left`, 2); updateRoster(); closeVoice(conn.peer); VEH.onLeave(r);
+  note(`${r.name} left`, 2); updateRoster(); closeVoice(conn.peer); for (const k of Object.keys(VOICE.relays)) if (k.split('|').includes(conn.peer)) relayVoice(...k.split('|')); VEH.onLeave(r);
 }
 // A closed tab doesn't always tear its connection down (the host may never hear a 'close'), so guests ping every couple of
 // seconds, and a guest the host hasn't heard from for NET_TIMEOUT is dropped like one that said goodbye
@@ -9591,7 +9592,7 @@ function startGuest() {
   const old = NET.peer; NET.peer = null; NET.conn = null; NET.fast = null; NET.joined = false; NET.ping = 0; NET.psAt = -1e9; NET.hostClock = netClock();
   clearInterval(NET.beat); clearTimeout(NET.connectTimer);
   if (old) old.destroy();
-  for (const id of Object.keys(VOICE.calls)) closeVoice(id);
+  VOICE.want = {}; for (const id of Object.keys(VOICE.calls)) closeVoice(id);
   $('netretry').hidden = true;
   if (typeof Peer === 'undefined') { guestConnectionFailed('Multiplayer could not download. Reload the page to try again.'); return; }
   $('netstat').textContent = 'Connecting to host…';
@@ -9674,7 +9675,7 @@ function onHostMsg(m) {
         clearHoles(); (Array.isArray(m.scorches) ? m.scorches : []).forEach(s => { if (validScorch(s)) _addScorch(s); }); (Array.isArray(m.bb) ? m.bb : []).forEach(i => { if (Number.isInteger(i)) bulbBreak(i, true); });
         [...(Array.isArray(m.holes) ? m.holes : []), ...(NET.holeQ || [])].forEach(addSentHole); NET.holeQ = null; ART.release();
       });
-      (m.peers || []).forEach(p => callPeer(p[0], p[1])); updateMicHud();
+      (m.peers || []).forEach(p => { VOICE.want[p[0]] = { eid: p[1], n: 0, at: performance.now() }; callPeer(p[0], p[1]); }); updateMicHud();
       break;
     case 'level': NET.wantLevel = m.id; whenLevel(m.id, () => { if (NET.wantLevel === m.id) switchLevel(m.id); }); break;
     case 'pl': ART.joinLog(m); break; // the paint so far, after the welcome
@@ -9802,6 +9803,7 @@ function netTick(dt) {
     });
   }
   updateMicHud();
+  voiceTick();
   updateVoiceProximity();
   updateCamGrid();
 }
@@ -9810,7 +9812,7 @@ function netTick(dt) {
 // Guests join with their mic muted; M (or the Mic button) unmutes. Every call also carries a video track from the
 // start (a blank placeholder until the camera's turned on), so turning the camera on or off is just a local
 // replaceTrack and never needs to renegotiate the call. N (or the Cam button) toggles the camera.
-const VOICE = { stream: null, calls: {}, els: {}, muted: NET.role === 'guest', silent: null, blankVideo: null, peerEntity: {}, entityPeer: {} };
+const VOICE = { want: {}, relays: {}, stream: null, calls: {}, els: {}, muted: NET.role === 'guest', silent: null, blankVideo: null, peerEntity: {}, entityPeer: {} };
 const CAM = { stream: null };
 const CAMGRID = { tiles: {} };
 const PROX_NEAR = 9, PROX_FAR = 22; // proximity voice: full volume inside PROX_NEAR, silent beyond PROX_FAR
@@ -9822,7 +9824,7 @@ async function getMic() {
     const track = VOICE.stream.getAudioTracks()[0];
     for (const [id, c] of Object.entries(VOICE.calls)) {
       const s = c.peerConnection && c.peerConnection.getSenders().find(x => x.track && x.track.kind === 'audio');
-      if (s) s.replaceTrack(track); else { const eid = VOICE.peerEntity[id]; closeVoice(id); callPeer(id, eid); }
+      if (s) s.replaceTrack(track); else if (c.peer === id) { const eid = VOICE.peerEntity[id]; closeVoice(id); callPeer(id, eid); }
     }
     setMute(VOICE.muted);
   } catch (e) { note('Microphone unavailable: voice chat is listen-only', 4); }
@@ -9866,22 +9868,60 @@ function speechMeter(stream) {
     return () => { an.getByteTimeDomainData(data); let sum = 0; for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; } return Math.sqrt(sum / data.length); };
   } catch (e) { return null; }
 }
-function hookCall(c) {
-  VOICE.calls[c.peer] = c;
+function hookCall(c, id) { // id: whose voice it is (not c.peer when the host passes it on)
+  VOICE.calls[id] = c;
   c.on('stream', s => {
-    const tile = camTile(c.peer);
+    if (VOICE.calls[id] !== c) return;
+    const tile = camTile(id);
     // The voice plays from its own <audio>: a <video> won't start playing until its video track delivers a frame, and the
     // blank placeholder track never does (so nobody was heard until someone turned their camera on). The tile stays muted.
-    let a = VOICE.els[c.peer];
-    if (!a) a = VOICE.els[c.peer] = new Audio();
+    let a = VOICE.els[id];
+    if (!a) a = VOICE.els[id] = new Audio();
     if (a.srcObject !== s) { a.srcObject = s; a.play().catch(() => {}); }
     tile.video.muted = true; tile.video.srcObject = s; tile.video.play().catch(() => {});
-    tile.meter = speechMeter(s);
+    if (c.heard !== s) { c.heard = s; tile.meter = speechMeter(s); for (const k of Object.keys(VOICE.relays)) if (k.split('|').includes(id)) relayVoice(...k.split('|')); } // (once per call: 'stream' comes for each track)
   });
-  c.on('close', () => closeVoice(c.peer));
+  c.on('close', () => { if (VOICE.calls[id] === c) closeVoice(id); }); // (not the call that has taken its place)
 }
-function answerCall(c) { if (c.metadata && c.metadata.id) linkPeer(c.peer, c.metadata.id); c.answer(outStream()); hookCall(c); }
-function callPeer(id, eid) { if (!NET.peer || !id || id === NET.peer.id || VOICE.calls[id]) return; if (eid) linkPeer(id, eid); hookCall(NET.peer.call(id, outStream(), { metadata: { id: P.id } })); }
+function answerCall(c) {
+  const md = c.metadata || {}, via = NET.role === 'guest' && c.peer === NET.hostId && typeof md.via === 'string' ? md.via : null, id = via || c.peer;
+  closeVoice(id); if (md.id) linkPeer(id, md.id); // (they're trying again: the old call's no good)
+  c.answer(via ? undefined : outStream()); hookCall(c, id);
+}
+function callPeer(id, eid) {
+  if (!NET.peer || !id || id === NET.peer.id || VOICE.calls[id]) return;
+  const c = NET.peer.call(id, outStream(), { metadata: { id: P.id } }); if (!c) return; // (not connected to the PeerJS server just now)
+  if (eid) linkPeer(id, eid); hookCall(c, id);
+}
+// Calls that don't get through, or drop, are tried again (each was tried just once, as you joined, until 2026-12-30). As before, whoever joined later calls the others (VOICE.want).
+// Two guests whose networks can't reach each other: after two tries the host passes each one's voice and picture on to the other, as it has both already
+const CALL_WAIT = 8000;
+const callLive = c => !!c && !!c.peerConnection && /^(connected|completed)$/.test(c.peerConnection.iceConnectionState);
+let voiceT = 0;
+function voiceTick() {
+  const now = performance.now(); if (now - voiceT < 1000) return; voiceT = now;
+  voiceKick();
+  if (NET.role !== 'guest' || !NET.joined || !NET.peer || NET.peer.disconnected || !NET.conn || !NET.conn.open) return;
+  for (const [id, w] of Object.entries(VOICE.want)) {
+    if (callLive(VOICE.calls[id])) { w.at = now; if (VOICE.calls[id].peer === id) w.n = 0; continue; }
+    if (now - w.at < CALL_WAIT || !replicas.has(w.eid)) continue; // (still trying, or they've left)
+    w.at = now; closeVoice(id);
+    if (++w.n > 1 && id !== NET.hostId) NET.conn.send({ t: 'vrelay', p: id }); else callPeer(id, w.eid);
+  }
+}
+// The host: a's voice and picture to b, and b's to a. Made again when either of them calls the host anew (hookCall)
+function relayVoice(a, b) {
+  const k = [a, b].sort().join('|'), of = id => remotes.find(r => r.conn.peer === id), A = of(a), B = of(b);
+  (VOICE.relays[k] || []).forEach(c => { try { c.close(); } catch (e) {} });
+  if (NET.role !== 'host' || !A || !B) { delete VOICE.relays[k]; return; }
+  VOICE.relays[k] = [[a, b, B], [b, a, A]].map(([to, from, r]) => { const s = VOICE.calls[from] && VOICE.calls[from].remoteStream; return s && NET.peer.call(to, s, { metadata: { id: r.id, via: from } }); }).filter(Boolean);
+}
+// A browser may refuse to play sound before you've touched the page: anything still stopped is started again, now and then and as you click or press a key
+function voiceKick() {
+  for (const a of Object.values(VOICE.els)) if (a.srcObject && a.paused) a.play().catch(() => {});
+  for (const t of Object.values(CAMGRID.tiles)) if (t.video.srcObject && t.video.paused) t.video.play().catch(() => {});
+}
+for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, voiceKick, { capture: true, passive: true });
 function closeVoice(id) {
   const c = VOICE.calls[id]; delete VOICE.calls[id]; try { if (c) c.close(); } catch (e) {}
   if (VOICE.els[id]) VOICE.els[id].srcObject = null;
