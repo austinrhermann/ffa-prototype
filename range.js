@@ -580,7 +580,6 @@
     if (e.isReplica) return { inv: e.gInv || [], cur: e.ax & 32 ? null : e.wpn, b: e.gBats || [0, 0, 0, 0] };
     return { inv: e.inv || [], cur: (e.isRemote ? e.ax & 32 : e.dry) ? null : e.wpn, b: e.isRemote ? e.gBats || [0, 0, 0, 0] : [0, 0, e.nades | 0, 0] };
   }
-  let SHEATH = null;
   const gearMat = {}, GEAR_BAT = { A: [0.025, 0.08], D: [0.035, 0.1], R: [0.012, 0.075] };
   const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _ax = { x: new V3(1, 0, 0), y: new V3(0, 1, 0), z: new V3(0, 0, 1) };
   function gear(e) {
@@ -598,7 +597,6 @@
       o.userData.on = n === 'backpack' || !!key && (bat ? +bat[2] <= count[bat[1]] : keep.includes(n));
       o.visible = o.userData.on && (e !== P || tpOn); // (never on your own back in first person: updateSelfView)
     }
-    if (r.belt) r.belt.visible = !!key && (e !== P || tpOn);
     if (!key) return;
     const sp = r.root.getObjectByName('DEF-Spine1'), up = r.upper && r.upper.find(u => u.b === sp); if (!sp || !up) return;
     // The spine's rest pose, once: gear hangs in the body's own frame (forward +z, up +y), from the spine joint.
@@ -610,9 +608,8 @@
       const bones = sk ? sk.skeleton.bones : [sp], saved = bones.map(b => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
       if (sk) sk.skeleton.pose(); else { sp.position.copy(up.pos); sp.quaternion.copy(up.rest); }
       r.wrap.updateMatrixWorld(true);
-      const inW = new THREE.Matrix4().copy(r.wrap.matrixWorld).invert(), hips = r.root.getObjectByName('DEF-Hips'), rel = inW.clone().multiply(sp.matrixWorld), at = new V3().setFromMatrixPosition(rel);
+      const rel = new THREE.Matrix4().copy(r.wrap.matrixWorld).invert().multiply(sp.matrixWorld), at = new V3().setFromMatrixPosition(rel);
       r.gearM = rel.clone().invert().multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)); r.gearY = at.y;
-      if (hips) r.gearHip = inW.multiply(hips.matrixWorld).invert().multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z));
       bones.forEach((b, i) => { b.position.copy(saved[i][0]); b.quaternion.copy(saved[i][1]); b.scale.copy(saved[i][2]); }); r.wrap.updateMatrixWorld(true);
     }
     const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.copy(r.gearM);
@@ -637,13 +634,6 @@
       const th = Math.PI + (list.length > 1 ? (i / (list.length - 1) - 0.5) * 2 * arc : 0);
       m.position.set(Math.sin(th) * 0.2, beltY, Math.cos(th) * 0.2); m.rotation.y = th; m.castShadow = true; body.add(m);
     });
-    if (!r.belt) { // the knife in its sheath on the left hip, on the hips so it stays put when the chest twists (the knife is a part of its own, as it comes out: r.beltKnife)
-      const at = r.belt = new THREE.Group(), hip = r.root.getObjectByName('DEF-Hips') || sp, k = new THREE.Group(); at.matrixAutoUpdate = false; at.matrix.copy(r.gearHip || r.gearM);
-      k.position.set(0.235, beltY, 0.11); k.rotation.set(-Math.PI / 2 + 0.2, 0, 0); at.add(k);
-      const sh = new THREE.Mesh(SHEATH || (SHEATH = new THREE.BoxGeometry(0.022, 0.062, 0.24)), gearMat.sheath || (gearMat.sheath = toonMat({ color: 0x4a3322 }))); sh.position.z = -0.2; sh.castShadow = true; k.add(sh);
-      r.beltKnife = makeKnife(); k.add(r.beltKnife); hip.add(at);
-    }
-    r.belt.visible = e !== P || tpOn;
     sp.add(holder); r.gear = holder;
   }
   function hitFeedback(head, kill) { if (kill) killT = 0.5; else { hitT = 0.12; hitCol = head ? '#e51c1c' : '#ffcc00'; } }
