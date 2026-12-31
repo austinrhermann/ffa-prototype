@@ -64,18 +64,20 @@
     // Batteries in a pack and the most you can carry, by type; packs (and weapons nobody has) come back after respawn seconds
     ammo: { A: { pack: 4, max: 4 }, D: { pack: 4, max: 4 }, F: { pack: 2, max: 2 }, R: { pack: 1, max: 2 }, respawn: 5, infinite: false }, // (A: no longer used; R: rifle clips of 5, and only the rifle itself brings them)
     // In a game: you spawn with the Pistol and the Carbine loaded, startD D batteries and startF F batteries; packs come back after packs seconds (rifle
-    // rounds after rifle), weapons on their spots after weapons seconds. dropD, dropF: the most of each the dead drop (half what they carried, rounded up; all of it until 2026-11-21)
-    game: { startD: 4, startF: 2, dropD: 2, dropF: 1, dropLife: 20, packs: 30, rifle: 60, weapons: 25, life: 20, gateHp: 900, doorHp: 240 }, // life: everyone's health; gateHp, doorHp: the fort's gate and the bunker door
+    // rounds after rifle), weapons on their spots after weapons seconds. dropD, dropF: the most of each the dead drop (all they carried, up to that many; half of it 2026-11-21 to 2026-12-30)
+    game: { set: 2, startD: 2, startF: 1, dropD: 4, dropF: 2, dropLife: 20, packs: 30, rifle: 60, weapons: 25, life: 20, gateHp: 900, doorHp: 240 }, // life: everyone's health; gateHp, doorHp: the fort's gate and the bunker door; set: which defaults these were saved under (upGame)
   };
   const MAXLIFE = 200;
   const clone = o => JSON.parse(JSON.stringify(o));
   // Settings from before each gun had its own crouch (one move.crouch for all): that number goes to every gun that has none
   function upCrouch(o) { const c = o && o.move && o.move.crouch; if (typeof c === 'number' && o.guns) for (const g of Object.values(o.guns)) if (g && g.crouch === undefined) g.crouch = c; }
+  // Saved before 2026-12-30: the starting batteries (4 D, 2 F) and what the dead drop (2 D, 1 F) go to that day's defaults, once, if they were still at the old ones
+  function upGame(o) { const g = o && o.game; if (!g || g.set >= 2) return; if (g.startD === 4 && g.startF === 2) { delete g.startD; delete g.startF; } if (g.dropD === 2 && g.dropF === 1) { delete g.dropD; delete g.dropF; } g.set = 2; }
   const merge = (base, over) => { for (const k in base) if (over && over[k] !== undefined) { if (typeof base[k] === 'object') merge(base[k], over[k]); else if (typeof over[k] === typeof base[k]) base[k] = over[k]; } return base; };
   // Saved under a new name on 2026-12-29, so everyone's saved numbers gave way to that day's defaults, once (the crosshair is kept); the old ones are cleared
   const SAVE = 'tse.range.v8', SAVE_X = 'tse.range.cross.v2';
   try { localStorage.removeItem('tse.range.v7'); localStorage.removeItem('tse.range.v6'); localStorage.removeItem('tse.range.v5'); localStorage.removeItem('tse.range.cross'); } catch (e) {}
-  const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
+  const S = (() => { try { const o = JSON.parse(localStorage.getItem(SAVE) || 'null'); upCrouch(o); upGame(o); return merge(clone(DEFAULTS), o); } catch (e) { return clone(DEFAULTS); } })();
   if (S.game.life === 29) { S.game.life = 20; if (S.knife.back === 29) S.knife.back = 20; } // (health saved at the old default: the new one, 2026-11-26)
   try { merge(S.cross, JSON.parse(localStorage.getItem(SAVE_X) || 'null')); } catch (e) {} // (a guest's own crosshair, kept apart from the host's numbers)
   if (S.knife.back === 20) S.knife.back = LIFE0; // a knife from behind saved at the old full health still kills
@@ -115,7 +117,10 @@
   const handSlot = i => (i < HANDS ? held[i] : [KNIFE, byId('throw')][i - HANDS]); // hands 0-4
   const slot = () => handSlot(cur) || KNIFE;
   const has = t => S.ammo.infinite || bats[t] > 0;
-  const canPick = i => (i < HANDS ? !!held[i] : i === HANDS || (i === HANDS + 1 && has('F')));
+  let dryFrom = 0;
+  const usable = h => !!h && !!h.model && ((h === held[cur] ? P.ammo : (P.ammoBy[h.model] || {}).mag) > 0 || has(h.ammo)); // a gun with a shot in it, or a battery to load
+  const dry = () => !held.some(usable);
+  const canPick = i => (i < HANDS ? !!held[i] && (!held[i].model || !dry()) : i === HANDS || (i === HANDS + 1 && has('F')));
   const spend = t => { if (S.ammo.infinite) return true; if (bats[t] <= 0) return false; bats[t]--; return true; };
   const gunOf = s => S.guns[s.id];
   const DOOR_K = 5, DOOR_BLAST_K = 10; // what a shut gate or the locked bunker door takes: damage in the game's health times these (gate hp 800, the door 240)
@@ -252,8 +257,12 @@
     punch += WEAPONS.bazooka.kick * 0.8; vmKick = 1; flashT = GUN_FX.bazooka.flash.life;
     muzzleFx('bazooka', start, dir, true, P.id); sfx('bazooka', 1); netFx({ t: 'sf', k: 'bazooka', p: arr(P.pos), r: 90, g: 1 });
   }
+  // With the knife out (no ammo left) a stab is quick; with a gun in your hands the knife has to come off the belt first. It lands when the blade gets there (knifeHit)
+  let knifeHit = 0;
   function knife() {
-    knifeCd = 0.75; knifeT = 0.6;
+    const out = slot().kind === 'knife'; knifeT = knifeLen = out ? 0.5 : 0.75; knifeCd = out ? 0.55 : 0.8; knifeHit = out ? 0.17 : 0.25;
+  }
+  function knifeLand() {
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     let bd = S.knife.reach + 0.3, ent = null;
     for (const e of ents) {
@@ -290,6 +299,7 @@
   // Replaces the game's updateGun in the range
   function updateGun(dt) {
     gun.cd -= dt; knifeCd -= dt; gun.spray = 0; gun.burstLeft = 0;
+    if (knifeHit > 0 && (knifeHit -= dt) <= 0 && P.alive) knifeLand();
     heat = Math.max(0, heat - dt * (mouseDown ? 0.6 : 2.5));
     if (!hot && hotBack > 0 && (hotBack -= dt) <= 0) backFromNade(); // (after a grenade off F, or the touch Frag button)
     if (cur > HANDS && !has('F') && cooking < 0 && throwT <= 0 && !hot && hotBack <= 0) pick(HANDS); // that was your last F battery
@@ -297,6 +307,11 @@
     if (!s.model && s.kind !== 'spray') { mouseRight = false; tAim = false; } // nothing to aim down (the spray can's right-click draws a fine line)
     if (s.kind === 'spray') return; // art.js paints with it
     if (!P.alive || monitorOpen || VEH.noGuns) return;
+    if (knifeT > 0.25 && s.model) { clickQ = false; return; } // (no shooting till the stab is over)
+    if (knifeT <= 0 && !hot && hotBack <= 0 && cooking < 0 && throwT <= 0) { // no ammo for anything you carry: the knife comes out and stays out, till you find some
+      if (s.model && gun.cd <= 0 && P.reloading <= 0 && dry()) { dryFrom = cur; pick(HANDS); note('Out of ammo: knife out', 1.5); return; }
+      if (cur === HANDS && held.some(usable)) { pick(usable(held[dryFrom]) ? dryFrom : held.findIndex(usable)); return; }
+    }
     if (P.reloading > 0) { P.reloading -= dt; if (P.reloading <= 0) { P.reloading = 0; if (spend(s.ammo)) P.ammo = clipOf(s); } return; }
     if (switchT > 0) { if (s.kind !== 'throw') clickQ = false; return; }
     if (s.model && P.ammo <= 0) { if (has(s.ammo)) startReload(); else if (clickQ || mouseDown) { clickQ = false; outOf(s.ammo); } return; }
@@ -339,7 +354,7 @@
   }
   function backFromNade() {
     hotBack = 0; const b = hotPrev; hot = null;
-    const want = [b, ...held.map((h, i) => i)].find(i => i < HANDS ? !!held[i] : i === HANDS);
+    const want = [b, ...held.map((h, i) => i)].find(i => i < HANDS ? canPick(i) : i === HANDS);
     pick(want === undefined ? HANDS : want, true);
   }
 
@@ -359,7 +374,7 @@
   function loseItem(u) {
     const i = heldU.indexOf(u); if (i < 0) return;
     held[i] = null; heldU[i] = null; syncInv();
-    if (i === cur) { const next = held.findIndex(Boolean); pick(next < 0 ? HANDS : next, true); } else drawSlots();
+    if (i === cur) { const next = held.findIndex((h, n) => canPick(n)); pick(next < 0 ? HANDS : next, true); } else drawSlots();
   }
 
   // ---------------------------------------------------------------- picking a weapon
@@ -380,7 +395,7 @@
   // In the range you start with the knife and nothing else; in a game with the Pistol and Carbine loaded, D and F batteries and your flashlight
   function kit() {
     held.fill(null); heldU.fill(null); hot = null;
-    hot = null; hotBack = 0; for (const k in bats) bats[k] = 0; P.nades = 0; cooking = -1;
+    hot = null; hotBack = 0; knifeHit = 0; for (const k in bats) bats[k] = 0; P.nades = 0; cooking = -1;
     P.ammoBy = {}; for (const sl of SLOTS) if (sl.model) P.ammoBy[sl.model] = { mag: 0, res: 0 };
     curW = 'pistol'; P.ammo = 0; P.reserve = 0; cur = HANDS;
     held[0] = byId('pistol'); P.ammoBy.pistol.mag = clipOf(held[0]); bats.D = Math.min(S.ammo.D.max, S.game.startD); bats.F = Math.min(S.ammo.F.max, S.game.startF);
@@ -425,7 +440,7 @@
     const it = makeItem(s.id, new V3(P.pos.x + f.x * 0.5, P.pos.y + 1.3, P.pos.z + f.z * 0.5), load);
     it.vel = f.multiplyScalar(7).setY(3.5); it.armed = false;
     held[cur] = null; syncInv(); P.reloading = 0;
-    const next = held.findIndex(Boolean); pick(next < 0 ? HANDS : next);
+    const next = held.findIndex((h, n) => canPick(n)); pick(next < 0 ? HANDS : next);
   }
 
   // ---------------------------------------------------------------- weapons and ammo packs on the ground
@@ -448,6 +463,12 @@
     const src = t === 'D' ? DBAT_MODEL : t === 'F' ? NADE_MODEL : null; if (!src) return null;
     const c = src.clone(true); c.scale.setScalar(k); if (t === 'D') c.position.y = 0.03 * k; // (the D battery is centred on itself; the F battery stands on its base)
     const g = new THREE.Group(); g.add(c); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); return g;
+  }
+  // One battery, as big as in a pack (what the dead drop: spillBats)
+  function oneBat(t) {
+    const b = batModel(t, 2); if (b) return b;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, t === 'F' ? 0.36 : 0.26, 14), toonMat({ color: new THREE.Color(COL[t]).getHex() })); m.castShadow = true;
+    const g = new THREE.Group(); g.add(m); return g;
   }
   function packMesh(t) {
     const g = new THREE.Group(), m = toonMat({ color: new THREE.Color(COL[t]).getHex() });
@@ -555,10 +576,11 @@
   // belt. A first pass for other players to read at a glance, until the art and animation do it properly.
   // Bots carry rounds rather than batteries, so they only show their grenades (as F batteries).
   function gearOf(e) {
-    if (e === P) return { inv: P.inv || [], cur: curW, b: [bats.A, bats.D, bats.F, bats.R] };
-    if (e.isReplica) return { inv: e.gInv || [], cur: e.wpn, b: e.gBats || [0, 0, 0, 0] };
-    return { inv: e.inv || [], cur: e.wpn, b: e.isRemote ? e.gBats || [0, 0, 0, 0] : [0, 0, e.nades | 0, 0] };
+    if (e === P) return { inv: P.inv || [], cur: slot().kind === 'knife' ? null : curW, b: [bats.A, bats.D, bats.F, bats.R] };
+    if (e.isReplica) return { inv: e.gInv || [], cur: e.ax & 32 ? null : e.wpn, b: e.gBats || [0, 0, 0, 0] };
+    return { inv: e.inv || [], cur: (e.isRemote ? e.ax & 32 : e.dry) ? null : e.wpn, b: e.isRemote ? e.gBats || [0, 0, 0, 0] : [0, 0, e.nades | 0, 0] };
   }
+  let SHEATH = null;
   const gearMat = {}, GEAR_BAT = { A: [0.025, 0.08], D: [0.035, 0.1], R: [0.012, 0.075] };
   const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _ax = { x: new V3(1, 0, 0), y: new V3(0, 1, 0), z: new V3(0, 0, 1) };
   function gear(e) {
@@ -576,6 +598,7 @@
       o.userData.on = n === 'backpack' || !!key && (bat ? +bat[2] <= count[bat[1]] : keep.includes(n));
       o.visible = o.userData.on && (e !== P || tpOn); // (never on your own back in first person: updateSelfView)
     }
+    if (r.belt) r.belt.visible = !!key && (e !== P || tpOn);
     if (!key) return;
     const sp = r.root.getObjectByName('DEF-Spine1'), up = r.upper && r.upper.find(u => u.b === sp); if (!sp || !up) return;
     // The spine's rest pose, once: gear hangs in the body's own frame (forward +z, up +y), from the spine joint.
@@ -587,8 +610,9 @@
       const bones = sk ? sk.skeleton.bones : [sp], saved = bones.map(b => [b.position.clone(), b.quaternion.clone(), b.scale.clone()]);
       if (sk) sk.skeleton.pose(); else { sp.position.copy(up.pos); sp.quaternion.copy(up.rest); }
       r.wrap.updateMatrixWorld(true);
-      const rel = new THREE.Matrix4().copy(r.wrap.matrixWorld).invert().multiply(sp.matrixWorld), at = new V3().setFromMatrixPosition(rel);
+      const inW = new THREE.Matrix4().copy(r.wrap.matrixWorld).invert(), hips = r.root.getObjectByName('DEF-Hips'), rel = inW.clone().multiply(sp.matrixWorld), at = new V3().setFromMatrixPosition(rel);
       r.gearM = rel.clone().invert().multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z)); r.gearY = at.y;
+      if (hips) r.gearHip = inW.multiply(hips.matrixWorld).invert().multiply(new THREE.Matrix4().makeTranslation(at.x, at.y, at.z));
       bones.forEach((b, i) => { b.position.copy(saved[i][0]); b.quaternion.copy(saved[i][1]); b.scale.copy(saved[i][2]); }); r.wrap.updateMatrixWorld(true);
     }
     const holder = new THREE.Group(); holder.matrixAutoUpdate = false; holder.matrix.copy(r.gearM);
@@ -613,6 +637,13 @@
       const th = Math.PI + (list.length > 1 ? (i / (list.length - 1) - 0.5) * 2 * arc : 0);
       m.position.set(Math.sin(th) * 0.2, beltY, Math.cos(th) * 0.2); m.rotation.y = th; m.castShadow = true; body.add(m);
     });
+    if (!r.belt) { // the knife in its sheath on the left hip, on the hips so it stays put when the chest twists (the knife is a part of its own, as it comes out: r.beltKnife)
+      const at = r.belt = new THREE.Group(), hip = r.root.getObjectByName('DEF-Hips') || sp, k = new THREE.Group(); at.matrixAutoUpdate = false; at.matrix.copy(r.gearHip || r.gearM);
+      k.position.set(0.235, beltY, 0.11); k.rotation.set(-Math.PI / 2 + 0.2, 0, 0); at.add(k);
+      const sh = new THREE.Mesh(SHEATH || (SHEATH = new THREE.BoxGeometry(0.022, 0.062, 0.24)), gearMat.sheath || (gearMat.sheath = toonMat({ color: 0x4a3322 }))); sh.position.z = -0.2; sh.castShadow = true; k.add(sh);
+      r.beltKnife = makeKnife(); k.add(r.beltKnife); hip.add(at);
+    }
+    r.belt.visible = e !== P || tpOn;
     sp.add(holder); r.gear = holder;
   }
   function hitFeedback(head, kill) { if (kill) killT = 0.5; else { hitT = 0.12; hitCol = head ? '#e51c1c' : '#ffcc00'; } }
@@ -803,7 +834,7 @@
       ['game.startD', 'D batteries you spawn with', 0, 8, 1, '', 'Besides the Pistol and the Carbine, loaded.'],
       ['game.startF', 'F batteries you spawn with', 0, 4, 1, '', 'Grenades.'],
       ['game.packs', 'Packs come back after', 5, 120, 5, 's', 'The level\'s ammo spots are D packs (F where the grenades were). What falls from the dead never goes away.'],
-      ['game.dropD', 'Most D batteries the dead drop', 0, 8, 1, '', 'They drop half of what they carried (rounded up), up to this many.'],
+      ['game.dropD', 'Most D batteries the dead drop', 0, 8, 1, '', 'They drop all they carried, up to this many.'],
       ['game.dropF', 'Most F batteries the dead drop', 0, 4, 1, '', 'The same for F batteries.'],
       ['game.dropLife', 'Dropped weapons lie there for', 5, 120, 5, 's', 'Then a Pistol or Carbine is gone, and anything else goes back to its spot on the map.'],
     ]],
@@ -891,14 +922,15 @@
       return { x: 92, y: 92, s: 92, top: false };
     },
     hpFrac: h => (live() ? Math.max(0, Math.min(1, (Math.ceil(h / K() - 1e-6) - 1) / (LIFE - 1))) : Math.max(0, Math.min(1, h / maxHp(P)))), // 0 red .. 1 blue, as the circle shows it
-    doorHp: (kind, base) => (live() ? (kind === 'gate' ? S.game.gateHp : S.game.doorHp) : base), give, addBats, packMesh, knifeDmg,
+    doorHp: (kind, base) => (live() ? (kind === 'gate' ? S.game.gateHp : S.game.doorHp) : base), give, addBats, packMesh, oneBat, knifeDmg,
     fx(m) { if (m.t === 'wset') useSettings(m.s); }, // the host's settings, on a guest
     cfg: () => S,
     bats: () => [bats.A, bats.D, bats.F, bats.R],
     // What a box gives, and how long it takes to come back
     ammoOf: model => { const sl = byId(BY_MODEL[model]); return sl ? sl.ammo : null; },
     batMax: k => (S.ammo[k] ? S.ammo[k].max : 0),
-    dropBats: (k, n) => Math.min(Math.ceil(n / 2), k === 'D' ? S.game.dropD : k === 'F' ? S.game.dropF : 0), // what the dead leave of the n they carried
+    startNades: () => S.game.startF, // what a bot starts with too
+    dropBats: (k, n) => Math.min(n, k === 'D' ? S.game.dropD : k === 'F' ? S.game.dropF : 0), // what the dead leave of the n they carried
     clipOf: model => { const sl = byId(BY_MODEL[model]); return sl ? clipOf(sl) : 0; },
     packWait: k => (k === 'R' ? S.game.rifle : S.game.packs),
     weaponWait: () => S.game.weapons, dropLife: () => (live() ? S.game.dropLife : 30),

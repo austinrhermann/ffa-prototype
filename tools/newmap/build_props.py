@@ -18,6 +18,7 @@ DROP = {'Cannon', 'Control Shapes', 'Laser Blast 1'}
 STRUCTURE = {'fort_sculpt_2', 'fort_sculpt_2.001', 'fort_sculpt_2.003', 'Fort Tower', 'Stairs', 'Front Gate Left.001', 'Front Gate Right.001', 'Front Gate Hardware.001', 'Front Gate Brace.001'}
 GEOMETRY = {'MESH', 'CURVE', 'SURFACE', 'META', 'FONT'}
 DISPLAY_TRIS = {'empty_5': 6000}  # the wreck's broken glass, 160k triangles
+BOXED = {'Computer_room_v04': ('MAT BLACK OUT', 0.115)}  # drawn as a plain box of that material, its front (-x) set back that far (m) so the lights show: the tower room's two server racks, 44k triangles each (2026-12-30)
 TEX_SIZE = {'ephemera': 1024, 'Screen_Map': 1024, 'theshining': 1024, 'Midas_Battery': 1024}
 DEFAULT_TEX = 512
 WALK_THROUGH = {'Crate', 'Crate.001', 'Midas Battery', 'Midas Battery.001', 'Midas Battery.002', 'Yellow box', 'Stairs.001'}
@@ -88,6 +89,19 @@ def decimate(o, target):
     m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = target / t
     with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_apply(modifier=m.name)
 
+def box(o, material, back):  # the prop as a box its own size (it's collided with as that already), and the lights on it brought out to its front
+    me = o.data; cs = [Vector(c) for c in o.bound_box]
+    lo, hi = (Vector([f(c[i] for c in cs) for i in range(3)]) for f in (min, max)); lo.x += back
+    v = [(x, y, z) for x in (lo.x, hi.x) for y in (lo.y, hi.y) for z in (lo.z, hi.z)]
+    new = bpy.data.meshes.new(me.name + ' box')
+    new.from_pydata(v, [], [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
+    new.uv_layers.new(name='UVMap'); new.materials.append(bpy.data.materials[material]); o.data = new
+    a, b = o.matrix_world @ lo, o.matrix_world @ hi
+    for l in bpy.data.objects:
+        if not l.name.startswith(('Red LED', 'Yellow LED')): continue
+        c = sum((l.matrix_world @ Vector(k) for k in l.bound_box), Vector()) / 8
+        if a.x < c.x < b.x and a.y < c.y < b.y and a.z < c.z < b.z: l.location.x += a.x - c.x; print(f'LIGHT {l.name}: {a.x - c.x:.3f}')
+
 def flatten_materials():  # as tools/build_fortress.py: emission-only materials (the LEDs) a black surface glowing their colour; Mix nodes folded into a texture
     for m in bpy.data.materials:
         nt = m.node_tree
@@ -134,6 +148,8 @@ for o in sorted(bpy.data.objects, key=tris, reverse=True)[:8]: print(f'HEAVY {o.
 for o in bpy.data.objects:
     t = prefix(o.name, DISPLAY_TRIS)
     if t: decimate(o, t)
+    m = prefix(o.name, BOXED)
+    if m: box(o, *m); print(f'BOXED {o.name}: {tris(o)}')
 flatten_materials()
 bpy.ops.object.select_all(action='SELECT'); bpy.context.view_layer.objects.active = bpy.data.objects[0]; bpy.ops.object.join()
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.separate(type='MATERIAL'); bpy.ops.object.mode_set(mode='OBJECT')

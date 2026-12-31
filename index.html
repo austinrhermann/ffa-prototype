@@ -643,8 +643,8 @@ scene.add(camera);
 // renders' exposure (lit), shadowed ones far darker (shadow, a touch lighter than the renders' so attackers in shadow stay
 // visible); a blue haze over distance in the sky's horizon colour (sky), the sky darkening to top overhead.
 const LOOK_DEFAULT = { az: 69, el: 39, lit: '#bababa', shadow: '#34333b', edge: 0.54, soft: 0.1, sky: '#5f7e9b', top: '#214882', haze: 1 }; // haze: the one strength (HAZE_AT)
-// The new map (the default since 2026-12-14; ?map=old for the old Fortress): the sun of James's GameSet.blend, which its shadows are baked from (tools/newmap/bake_shadows.py), and its haze at 35% (2026-12-14: 70%, then halved)
-if (new URLSearchParams(location.search).get('map') !== 'old') Object.assign(LOOK_DEFAULT, { az: 20.8, el: 43.4, haze: 0.35 });
+// The new map (the default since 2026-12-14; ?map=old for the old Fortress): the sun of James's GameSet.blend, which its shadows are baked from (tools/newmap/bake_shadows.py), and its haze (2026-12-14: 70%, then 35%; 2026-12-30: halved again)
+if (new URLSearchParams(location.search).get('map') !== 'old') Object.assign(LOOK_DEFAULT, { az: 20.8, el: 43.4, haze: 0.175 });
 // The haze at strength 1; the Haze slider scales all of it together (hazeAt): thicker sooner, more colour lost, a brighter glow towards
 // the sun, thicker low down, shadows fading sooner. (How much it takes the sky's colour behind it stays as it is.)
 const HAZE_AT = { match: 0.7, fade: 0.8, glow: 0.65, low: 0.25, fall: 11, black: 0.5, blackD: 20 }; // sky match, far colour loss, sun glow, thicker low down, halving height (m), shadows' lift and its half-way distance (m)
@@ -1302,7 +1302,7 @@ function levelFortress() {
     // And an Officer Jeep at each side's spawn (2026-12-04): beside the ring of spawn points in each clearing, on the side toward the fort, nose to the road there
     // (the Pirates' in clearing A, Midas's in clearing B). The truck that stood on the road behind the hill went on 2026-12-05 (Austin): just the jeeps now, and the
     // burnt-out truck on the hill (wreck)
-    // The computer room's LEDs blink, and the light on top of the tower pulses (blinkLights)
+    // The computer room's LEDs blink; the light on top of the tower stays on (blinkLights)
     blink: { leds: ['M_Red_LED', 'M_Red_LED001', 'M_Green_LED'], beacon: 50 },
     wreck: { at: [-17.6, 19.05], yaw: 2.47, sink: 0.5, flat: 0.2, door: [0.8, 3.2], doorYaw: 0.7 },
     // The roof: out of the computer room's back window (E) onto a balcony, then up a ladder beside the window
@@ -1463,6 +1463,7 @@ function levelNewMap() {
     'flatten', 'smoothGround', 'paintOnly', 'clearTrees', 'wreck', 'botMain', 'botLink', 'botBunker', 'bunkerSlope', 'bunkerInside',
     'gate', 'core', 'ladders', 'window', 'hops', 'balcony', 'towerDoor', 'dock', 'dropDrawn', 'dropCollision', 'carThru']) delete L[k];
   return Object.assign(L, {
+    fog: [7, 24.5], // the haze's start and end at strength 1: 40 and 140 m at this map's 0.175 (it was 35 and 95 m, whatever the Haze slider said, until 2026-12-30)
     mesh: 'Newmap', collide: 'Newmap_col', cs: 2.2, ox: -70, oz: -22, killY: -5, seaDeath: -1.5, // (the sea's at 0; the shallows' floor is 0.17 under it)
     seaCliffs: [[-70, -46, -20, 34, 4]], // [x0, x1, z0, z1, below y]: off the west coast's cliff is out of the map; the beach in the north-east is the one way into the water
     sun: { file: 'Newmap_sun', treeFile: 'Newmap_sun_set', lo: [-68, -1, -25], n: [261, 143, 287], cell: 0.5, cols: 12 }, // (treeFile: the trees' own grid, without each tree's own leaves close by; both hold every tree whole, tools/newmap/bake_shadows.py)
@@ -2531,7 +2532,7 @@ function addTrees(L, draw, col, cm) {
 }
 // Pieces the level adds to its set (once): the tower door's collision box, and the balcony outside the tower window
 // Lights in the set that blink (Austin, 2026-11-26): the LEDs on the computer room's machines, each one on its own rhythm, and the red light on top of the tower,
-// which pulses slowly, with a halo round it and a red glow on the tower's top (GLOW). L.blink: { leds: the meshes that are LEDs (each merged from many), beacon:
+// which is always on, with a halo round it and a red glow on the tower's top (GLOW). L.blink: { leds: the meshes that are LEDs (each merged from many), beacon:
 // the height above which an LED of theirs is the tower's light }. Each mesh is split into its LEDs (its separate pieces), and these into a beacon and four groups
 // that blink differently; a light that's off still shows a little of its colour. Brighter for being seen against the dark: the halo and the glow are faint by day
 const SETLIGHT = { groups: [], beacon: null, halo: null, at: new V3(), draw: null };
@@ -2583,12 +2584,11 @@ const BLINK = [ // each group's on (1) or off (0) at time t, seconds
   t => (_blinkHash(Math.floor(t * 7)) > 0.4 ? 1 : 0),                           // a busy flicker
   t => { const u = _blinkFrac(t * 0.7 + 0.5); return u < 0.07 || (u > 0.14 && u < 0.21) ? 1 : 0; }, // a double blink
 ];
-const BEACON_T = 1.8, BEACON_ON = 0.6, LED_OFF = 0.1; // the beacon: a pulse every BEACON_T seconds, lasting BEACON_ON
-const beaconK = t => { const u = _blinkFrac(t / BEACON_T) * BEACON_T / BEACON_ON; return u < 1 ? Math.sin(u * Math.PI) : 0; };
+const LED_OFF = 0.1; // how much of its colour an LED that's off still shows
 const _beaconGlow = { p: new V3(), c: new V3(), r: 7 };
 GLOW_SRC.push(() => {
   const b = SETLIGHT.beacon; if (!b || !SETLIGHT.draw || !SETLIGHT.draw.parent) return [];
-  _beaconGlow.p.copy(SETLIGHT.at).y -= 0.3; _beaconGlow.c.set(1, 0.08, 0.05).multiplyScalar(beaconK(performance.now() / 1000) * (nightOn() ? 2.2 : 0.4)); return [_beaconGlow];
+  _beaconGlow.p.copy(SETLIGHT.at).y -= 0.3; _beaconGlow.c.set(1, 0.08, 0.05).multiplyScalar(nightOn() ? 2.2 : 0.4); return [_beaconGlow];
 });
 function updateSetLights(t) {
   const on = !!SETLIGHT.draw && !!SETLIGHT.draw.parent; // (the set is in the scene)
@@ -2596,9 +2596,9 @@ function updateSetLights(t) {
   if (!on) return;
   for (const L of SETLIGHT.groups) L.m.material.emissive.copy(L.base).multiplyScalar(BLINK[L.kind](t) ? 1 : LED_OFF);
   const b = SETLIGHT.beacon; if (!b) return;
-  const k = beaconK(t), night = nightOn();
-  b.m.material.emissive.copy(b.base).multiplyScalar(0.12 + 0.88 * k);
-  const h = SETLIGHT.halo; h.material.uniforms.k.value = k * (night ? 0.9 : 0.35); h.scale.setScalar(night ? 3.4 : 1.1); h.quaternion.copy(camera.quaternion);
+  const night = nightOn(); // (always on, since 2026-12-30: it pulsed)
+  b.m.material.emissive.copy(b.base);
+  const h = SETLIGHT.halo; h.material.uniforms.k.value = night ? 0.9 : 0.35; h.scale.setScalar(night ? 3.4 : 1.1); h.quaternion.copy(camera.quaternion);
 }
 // The wrecked truck stuck in the hill (Austin's drawing, 2026-11-26: tools/build_crashed_truck.py): its middle at [x, z], turned yaw (its front along (sin yaw, cos yaw)),
 // its rear wheels on the ground (leant over with it, tyres flat by flat), its front, both wheels gone, down on its chassis and into the slope by sink. The left door lies on the ground at door
@@ -3487,7 +3487,7 @@ const CHARS = [
   { name: 'Pirate 8', body: { head: 3, jacket: 2, pants: 1 }, shapes: ['Jacket', 'Long Hair', 'Beak'], hat: 'Hat Sun B', pack: 'Backpack square A' },
   { name: 'Pirate 9', body: { head: 4, jacket: 1, pants: 2 }, shapes: ['Girl', 'Round Pants'], hat: 'Hat Bill B', pack: 'Backpack Round B' },
   { name: 'Pirate 10', body: { head: 2, jacket: 4, pants: 1 }, shapes: ['Beard'], hat: 'Hat watch A', pack: 'Backpack square B' },
-  { name: 'Pirate 11', body: { head: 4, jacket: 3, pants: 4 }, shapes: ['Girl', 'Jacket', 'Round Pants'], hat: 'Space Helmet A', pack: 'Backpack square A' },
+  { name: 'Pirate 11', body: { head: 4, jacket: 1, pants: 3 }, shapes: ['Girl', 'Jacket', 'Round Pants'], hat: 'Space Helmet B', pack: 'Backpack Round A' }, // (the dark space man)
   { name: 'Pirate 12', body: { head: 3, jacket: 4, pants: 2 }, shapes: ['Long Hair', 'Beak'], hat: 'Hat Bill B', pack: 'Backpack Round A' },
 ];
 const BODY_ART = ['Pirate_Body_1', 'Pirate_Body_2', 'Pirate_Body_3', 'Pirate_Body_4'], BODY_PARTS = ['head', 'jacket', 'hands', 'pants', 'boots']; // (the parts in the kit's order)
@@ -4272,6 +4272,7 @@ function setRigWeapon(rig, id, obj) { // obj: something else to hold (the knife,
   holder.matrixAutoUpdate = false;
   // Library characters: the grip in the closed hand (gripFit). Anything else held sits at the palm; the baked-gun characters keep the old centred placement.
   if (fit) { holder.matrix.copy(fit.holder); holder.userData.gripped = true; }
+  else if (id === 'knife') { holder.remove(obj); const k = handKnife('R'); holder.add(...k.children); holder.matrix.copy(k.matrix); holder.userData.knife = true; }
   else {
     const at = m.gunHand.clone(); if (!obj) at.addScaledVector(m.gunDir, (w.len || 0.8) * 0.3);
     holder.matrix.copy(m.gunBoneInv).multiply(new THREE.Matrix4().lookAt(new V3(), m.gunDir, new V3(0, 1, 0)).setPosition(at));
@@ -4609,7 +4610,52 @@ function actKit(r) { // (worked out once)
   });
   const z = ACTK.Recoil[ACTK.Recoil.length - 1].R, cq = new THREE.Quaternion().setFromRotationMatrix(K.rest['DEF-Spine2']), ci = cq.clone().invert(); // (the kick: how the gun hand differs from the last pose, along the body's own axes)
   for (const p of ACTK.Recoil) { p.dp = p.R.p.clone().sub(z.p).applyQuaternion(cq); p.dq = cq.clone().multiply(p.R.q).multiply(z.q.clone().invert()).multiply(ci); }
-  return ACTK;
+  knifeKit(ACTK); return ACTK;
+}
+// ---- The knife (2026-12-30). Its poses are written here rather than in the Blender file: the right hand's (a quick stab is done with the left, turned over), twelve a second like
+// the clips. Each: the wrist, where the fingers and the thumb point, the elbow (all from the chest, as he faces: his left, up, ahead), how far the chest twists that shoulder
+// forward, and how far it leans
+const KNIFE_ACTS = {
+  Stab: [ // off the belt at that hip, back, in, and away again
+    [[-0.28, -0.27, 0.02], [0, -1, 0.1], [0, 0.1, 1], [-0.45, -0.02, -0.2], 0, 0.05],
+    [[-0.34, -0.06, -0.04], [0.1, -0.2, 1], [0.2, 1, 0.2], [-0.45, -0.05, -0.3], -0.35, 0],
+    [[-0.36, 0.06, -0.12], [0.1, -0.35, 1], [0.2, 1, 0.3], [-0.45, 0.05, -0.38], -0.6, -0.05],
+    [[-0.02, 0.1, 0.72], [0, -0.45, 1], [0.1, 1, 0.45], [-0.3, 0, 0.35], 0.75, 0.28],
+    [[0, 0.08, 0.76], [0, -0.45, 1], [0.1, 1, 0.45], [-0.3, 0, 0.35], 0.8, 0.32],
+    [[-0.2, 0, 0.4], [0, -0.3, 1], [0.2, 1, 0.3], [-0.4, -0.05, 0.05], 0.3, 0.12],
+    [[-0.3, -0.18, 0.1], [0, -1, 0.5], [0, 0.5, 1], [-0.45, 0, -0.15], 0, 0.05],
+    [[-0.28, -0.27, 0.02], [0, -1, 0.1], [0, 0.1, 1], [-0.45, -0.02, -0.2], 0, 0.05],
+    [[-0.3, -0.18, 0.14], [0, -1, 0.5], [0, 0.5, 1], [-0.45, 0, -0.1], 0, 0],
+  ],
+  Slash: [ // with it already in the hand
+    [[-0.36, 0.04, 0.05], [0.1, -0.35, 1], [0.2, 1, 0.3], [-0.45, 0, -0.25], -0.45, 0],
+    [[-0.36, 0.08, -0.12], [0.1, -0.35, 1], [0.2, 1, 0.3], [-0.45, 0.05, -0.38], -0.65, -0.05],
+    [[-0.02, 0.1, 0.72], [0, -0.45, 1], [0.1, 1, 0.45], [-0.3, 0, 0.35], 0.75, 0.28],
+    [[0, 0.08, 0.76], [0, -0.45, 1], [0.1, 1, 0.45], [-0.3, 0, 0.35], 0.8, 0.32],
+    [[-0.12, 0.02, 0.5], [0, -0.35, 1], [0.1, 1, 0.35], [-0.38, -0.05, 0.1], 0.35, 0.12],
+    [[-0.22, -0.05, 0.36], [0, -0.3, 1], [0.1, 1, 0.3], [-0.4, -0.08, 0], 0, 0.04],
+  ],
+  KnifeDraw: [ // across to the sheath on the left hip
+    [[0.12, -0.24, 0.14], [0.6, -1, -0.2], [0.8, 0.5, 0.3], [-0.2, -0.05, 0.18], 0.25, 0.08],
+    [[0.06, -0.14, 0.26], [0.5, -0.6, 0.6], [0.4, 0.8, 0.4], [-0.25, -0.05, 0.2], 0.2, 0.05],
+    [[-0.2, 0.02, 0.38], [0, -0.3, 1], [0.1, 1, 0.3], [-0.42, -0.02, 0.05], -0.1, 0],
+    [[-0.22, -0.05, 0.36], [0, -0.3, 1], [0.1, 1, 0.3], [-0.4, -0.08, 0], 0, 0.04],
+  ],
+};
+KNIFE_ACTS.KnifeAway = [KNIFE_ACTS.KnifeDraw[2], KNIFE_ACTS.KnifeDraw[1], KNIFE_ACTS.KnifeDraw[0]];
+const wristQ = (f, t, out) => { const y = _v1.copy(f).normalize(), z = _v2.copy(t).addScaledVector(y, -y.dot(t)).normalize(); return out.setFromRotationMatrix(_m1.makeBasis(_v3.crossVectors(y, z), y, z)); }; // (a wrist's bones: the fingers along y, the thumb z, on both hands)
+function knifeKit(A) {
+  for (const k in KNIFE_ACTS) A[k] = KNIFE_ACTS[k].map(([p, f, t, e, turn, lean]) => {
+    const c = new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), turn).multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), lean)), ci = c.clone().invert(), v = a => new V3(...a).applyQuaternion(ci);
+    const R = { p: v(p), q: ci.clone().multiply(wristQ(new V3(...f), new V3(...t), new THREE.Quaternion())), e: v(e) }, L = { p: v([0.24, -0.02, 0.3]), q: ci.clone().multiply(wristQ(new V3(-0.5, 0.5, 1), new V3(-0.2, 1, -0.4), new THREE.Quaternion())), e: v([0.42, -0.12, 0.08]) }; // (L: the other hand up in front of him, like a fighter's)
+    return { c, h: c.clone().invert(), R, L };
+  });
+}
+// A knife in a hand: gripped in the palm, the blade out past the fist, on along the arm and up toward the thumb
+function handKnife(side) {
+  const g = new THREE.Group(), k = makeKnife(); g.add(k); g.matrixAutoUpdate = false; g.userData.knife = true;
+  k.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new V3(), new V3(0, 0.9, 0.44), new V3(0, -0.44, 0.9))); // (the blade is down -z)
+  g.matrix.makeTranslation(side === 'L' ? 0.035 : -0.035, 0.09, 0); return g;
 }
 const flip = h => { h.p.x *= -1; h.q.y *= -1; h.q.z *= -1; return h; }; // the other hand's way of doing it
 // ---- Starting and stopping
@@ -4622,8 +4668,10 @@ function swapAct(r, hadId, had, id) {
   if (!r.an || r === P.rig && !tpOn || !had && !id || performance.now() < (r.quietT || 0)) return;
   if (id === 'nade') return actGo(r, 'Grenade', { draw: true });
   if (r.act && r.act.k === 'Swap' && r.act.ghost && r.act.ph < 3) { if (had) had.visible = false; had = r.act.ghost; hadId = r.act.from; r.act.ghost = null; } // (changed his mind on the way: it's still the first gun he's putting away)
-  const ghost = hadId ? ghostGun(r, r.gunBone, had) : null;
-  actGo(r, 'Swap', { from: ghost ? hadId : null, to: WEAPONS[id] ? id : null, ghost, t: ghost ? 0 : 0.25 });
+  if (had && had.userData.knife && WEAPONS[id]) return actGo(r, 'KnifeAway', { ghost: ghostGun(r, r.gunBone, had), to: id }); // (then the gun: actTick)
+  const ghost = hadId ? ghostGun(r, r.gunBone, had) : null, next = id === 'knife' ? id : null;
+  if (next && !ghost) return actGo(r, 'KnifeDraw', {});
+  actGo(r, 'Swap', { from: ghost ? hadId : null, to: WEAPONS[id] ? id : null, next, ghost, t: ghost ? 0 : 0.25 });
 }
 // A gun picked up with your hands full: the left hand puts it where it's carried
 function stowAct(r, id) {
@@ -4636,20 +4684,20 @@ function stowAct(r, id) {
 function kickRig(r, id) { // a shot
   if (!r || !r.an) return; const now = performance.now(), fast = now - (r.recAt || 0) < 160; r.recAt = now;
   r.recN = fast ? (r.recN || 0) + 1 : 0; r.rec = r.recN % 2 ? 0.1 : 0; r.recK = (KICK[id] || 0.8) * (fast ? 0.8 + Math.random() * 0.5 : 1); // (an automatic never sits still in its kick)
-  if (r.act && r.act.k !== 'Throw') actStop(r);
+  if (r.act && r.act.k !== 'Throw' && r.act.k !== 'Stab') actStop(r);
 }
-// ---- What someone is doing, from what the game knows: 1 aiming, 2 reloading, 4 a grenade in hand with the pin out, 8 throwing. Sent to everyone else too (ax)
+// ---- What someone is doing, from what the game knows: 1 aiming, 2 reloading, 4 a grenade in hand with the pin out, 8 throwing, 16 stabbing, 32 the knife in hand (out of ammo). Sent to everyone else too (ax)
 function actFlags(e) {
   if (!e.alive) return 0;
-  if (e === P) return (adsK > 0.4 && !!WEAPONS[curW] ? 1 : 0) | (P.reloading > 0 ? 2 : 0) | (RANGE.cookOn && RANGE.cookOn() ? 4 : 0) | (throwT > 0.05 ? 8 : 0);
+  if (e === P) return (adsK > 0.4 && !!WEAPONS[curW] ? 1 : 0) | (P.reloading > 0 ? 2 : 0) | (RANGE.cookOn && RANGE.cookOn() ? 4 : 0) | (throwT > 0.05 ? 8 : 0) | (knifeT > 0.2 ? 16 : 0) | (RANGE.on && RANGE.handKind() === 'knife' ? 32 : 0);
   if (e.isRemote || e.isReplica) return e.ax | 0;
-  return (e.ai && e.ai.target && e.reloading <= 0 && Math.hypot(e.vel.x, e.vel.z) < RUN_AT && e.onGround ? 1 : 0) | (e.reloading > 0 ? 2 : 0) | (performance.now() < (e.throwAt || 0) ? 8 : 0);
+  return (e.ai && e.ai.target && e.reloading <= 0 && Math.hypot(e.vel.x, e.vel.z) < RUN_AT && e.onGround ? 1 : 0) | (e.reloading > 0 ? 2 : 0) | (performance.now() < (e.throwAt || 0) ? 8 : 0) | (performance.now() < (e.stabAt || 0) ? 16 : 0) | (e.dry ? 32 : 0);
 }
 function actsFor(e) { // once a frame, before the rig is posed
   const r = e.rig; if (!r || !r.an) return;
   const f = actFlags(e), was = r.axWas | 0; r.axWas = f;
   if (e === P ? VEH.riding || !tpOn || !P.alive : VEH.rides(e.id)) { actStop(r); r.aimTo = 0; return; }
-  if (e.isRemote || e.isReplica) { const nade = !!(f & 12), w = e.wpn; if (nade !== !!r.netNade && WEAPONS[w] && NADE_MODEL) { r.netNade = nade; if (nade) setRigWeapon(r, 'nade', heldObject('nade')); else setRigWeapon(r, w); } }
+  if (e !== P) { const x = f & 12 && !e.bot && NADE_MODEL ? 'nade' : f & 32 ? 'knife' : null, w = e.wpn; if (x !== (r.netHeld || null) && WEAPONS[w]) { r.netHeld = x; if (x) setRigWeapon(r, x, heldObject(x)); else setRigWeapon(r, w); } }
   r.aimTo = f & 1 && !(f & 14) ? 1 : 0;
   const a = r.act, k = a && a.k;
   if (f & 2) {
@@ -4659,7 +4707,11 @@ function actsFor(e) { // once a frame, before the rig is posed
   } else if (k === 'Reload' && a.ph < 9) actStop(r);
   if (f & 4 && k !== 'Grenade') actGo(r, 'Grenade', {}); else if (f & 4) a.draw = false;
   if (f & 8 && !(was & 8)) { const left = e.bot && !e.isReplica; actGo(r, 'Throw', { left }); } // (a bot's right hand is full: it throws with the left)
-  if (e.inv && r.act && r.act.k === 'Swap' && r.act.from && !r.act.seen) { r.act.seen = true; const inv = e.isReplica ? e.gInv : e.inv; if (e.alive && inv && !inv.includes(r.act.from)) { const g = r.act.ghost; r.act.ghost = null; actGo(r, 'Toss', { ghost: g, to: r.act.to }); } } // (it's gone from what they carry: thrown away)
+  if (f & 16 && !(was & 16)) { // a stab: with the knife that's out, or a quick one with the left hand, off the belt and back
+    if (f & 32) actGo(r, 'Slash', {}); else actGo(r, 'Stab', { left: true, ghost: ghostGun(r, rigBone(r, 'DEF-WristL'), handKnife('L')) });
+  }
+  if (r.beltKnife) { const b = r.act, q = b && b.ph; r.beltKnife.visible = b && b.k === 'Stab' ? q < 1 || q >= 7 : b && b.k === 'KnifeDraw' ? q < 1 : b && b.k === 'KnifeAway' ? q >= 2 : b && b.next === 'knife' || !(f & 32); }
+  if (e.inv && r.act && r.act.k === 'Swap' && r.act.from && !r.act.seen) { r.act.seen = true; const inv = e.isReplica ? e.gInv : e.inv; if (e.alive && inv && !inv.includes(r.act.from)) { const g = r.act.ghost; r.act.ghost = null; actGo(r, 'Toss', { ghost: g, to: r.act.to, next: r.act.next }); } } // (it's gone from what they carry: thrown away)
 }
 function actTick(r, dt) {
   r.handT = Math.min(1, (r.handT === undefined ? 1 : r.handT) + dt * 12); r.aimW = (r.aimW || 0) + ((r.aimTo || 0) - (r.aimW || 0)) * Math.min(1, dt * 13); if (r.aimW < 0.004) r.aimW = 0;
@@ -4670,7 +4722,7 @@ function actTick(r, dt) {
   const N = a.k === 'Swap' ? 6 : a.k === 'Stow' ? 5 : actKit(r)[a.k].length;
   a.ph = a.k === 'Reload' ? a.t / a.D * N : a.t * 12;
   if (a.k === 'Grenade' && !a.draw) { a.ph = Math.min(N - 0.01, a.ph); return; } // (held for as long as he holds it)
-  if (a.k === 'Grenade' ? a.ph >= 3 : a.k === 'Swap' && !a.to ? a.ph >= 3 : a.ph >= N) { const to = a.k === 'Toss' ? a.to : null; actStop(r); if (to) actGo(r, 'Swap', { from: null, to, t: 0.25, ph: 3 }); }
+  if (a.k === 'Grenade' ? a.ph >= 3 : a.k === 'Swap' && !a.to ? a.ph >= 3 : a.ph >= N) { const to = a.k === 'Toss' || a.k === 'KnifeAway' ? a.to : null, next = a.next; actStop(r); if (next) actGo(r, 'KnifeDraw', {}); else if (to) actGo(r, 'Swap', { from: null, to, t: 0.25, ph: 3 }); }
 }
 // What's shown where: the gun in the hand or on the body, the battery in the gun or in the hand. done: put it all back as it should be
 function actProps(r, done) {
@@ -4682,6 +4734,9 @@ function actProps(r, done) {
     if (a.from) show(a.from, !first); if (a.to) { if (first) force(a.to, true); else show(a.to, false); }
   } else if (a.k === 'Stow') { const first = !done && a.ph < 4.5; a.ghost.visible = first; show(a.id, !first); }
   else if (a.k === 'Toss') { const first = !done && a.ph < 1; if (a.ghost) a.ghost.visible = first; r.hideNew = !done; if (a.to) { if (done) show(a.to, false); else force(a.to, true); } }
+  else if (a.k === 'Stab') { if (a.ghost) a.ghost.visible = !done && a.ph >= 1 && a.ph < 7; }
+  else if (a.k === 'KnifeDraw') r.hideNew = !done && a.ph < 1;
+  else if (a.k === 'KnifeAway') { if (a.ghost) a.ghost.visible = !done && a.ph < 2; r.hideNew = !done; if (a.to) { if (done) show(a.to, false); else force(a.to, true); } }
   else if (a.k === 'Grenade') r.hideNew = !done && a.draw !== false && a.ph < 2;
   else if (a.k === 'Throw') { r.hideNew = !done && !a.left && a.ph >= 0.9; if (done && r.gunVis && r.gunId === null) r.hideNew = true; }
   else if (a.k === 'Reload' && r.gunVis) {
@@ -5015,13 +5070,19 @@ function setPlayerModel(i) {
   P.rig.body = []; P.rig.root.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.colorWrite = false; o.material.depthWrite = false; P.rig.body.push(o); } });
   scene.add(P.rig.wrap);
 }
+// The knife: a dark grip, a guard and a broad blade coming to a point, along -z, held by the middle of the grip. (In two materials, shared by every knife)
+let KNIFE_GEO = null;
+function makeKnife() {
+  if (!KNIFE_GEO) {
+    const flat = (pts, w) => { const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p => new THREE.Vector2(...p))), { depth: w, bevelEnabled: false }); g.translate(0, 0, -w / 2); g.rotateY(Math.PI / 2); return g; }; // (drawn as [along the blade, up])
+    KNIFE_GEO = { grip: flat([[-0.065, -0.017], [0.06, -0.015], [0.06, -0.036], [0.074, -0.036], [0.074, 0.036], [0.06, 0.036], [0.06, 0.015], [-0.065, 0.019]], 0.026), blade: flat([[0.074, -0.022], [0.24, -0.024], [0.3, -0.006], [0.325, 0.016], [0.25, 0.016], [0.074, 0.02]], 0.007), dark: toonMat({ color: 0x222226 }), steel: toonMat({ color: 0xdfe4ea }) };
+  }
+  const g = new THREE.Group(), K = KNIFE_GEO; for (const [a, b] of [['grip', 'dark'], ['blade', 'steel']]) { const m = new THREE.Mesh(K[a], K[b]); m.castShadow = true; g.add(m); } return g;
+}
 // The knife and the grenade in your hand (they point down -z like the guns, and sit with their middle in the palm)
 function heldObject(kind) {
   const g = new THREE.Group();
-  if (kind === 'knife') {
-    const h = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 0.12), toonMat({ color: 0x222222 })), bl = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.04, 0.2), toonMat({ color: 0xc9ced4 }));
-    bl.position.z = -0.16; h.castShadow = bl.castShadow = true; g.add(h, bl); g.position.z = -0.06; g.rotation.set(0.6, 0, -0.5); const o = new THREE.Group(); o.add(g); return o;
-  }
+  if (kind === 'knife') { g.add(makeKnife()); return g; }
   if (!NADE_MODEL) return null;
   const c = NADE_MODEL.clone(true); c.position.y = -FBAT_MID; g.add(c); return g;
 }
@@ -5032,16 +5093,18 @@ function updateSelfView() {
   const riding = !!VEH.riding, see = (bodyOn || tpOn) && P.alive;
   if (!riding) {
     r.wornSeen = tpOn && P.alive; for (const o of r.worn) o.visible = o.userData.on && r.wornSeen; if (r.act) actProps(r);
+    if (r.belt) r.belt.visible = tpOn && P.alive;
     if (r.gear) r.gear.visible = tpOn && P.alive; // no guns and ammo on your own back in first person (aiming too: the body goes then, and the gear on your back came back in front of the camera)
     for (const o of r.body) { const on = see && (tpOn || !o.name.startsWith('Skin_')); o.material.colorWrite = on; o.material.depthWrite = on; } // (Skin_: a hat, whose brim is out past your eyes: only its shadow in first person)
   }
   let want = RANGE.on ? RANGE.inHand() : curW;
   if (ART.on) want = ART.held(); // the pen or the spray can (nothing while they come out)
   else
-  if (knifeT > 0 && P.alive && !VEH.riding) want = 'knife';
+  if (!RANGE.on && knifeT > 0 && P.alive && !VEH.riding) want = 'knife'; // (in a game a quick stab is the left hand's: fpvStab, actsFor)
   else if (RANGE.on && !want) { const k = RANGE.handKind(); want = k === 'knife' ? 'knife' : k === 'throw' && NADE_MODEL ? 'nade' : null; }
+  const knifeSwap = r.held !== want && (r.held === 'knife' || want === 'knife'); // (the arm is still where the last thing had it: nothing in the hand for that one frame)
   if (r.held !== want) { r.held = want; if (want === 'pen' || want === 'spray') setRigWeapon(r, want, ART.heldObject(want, ART.colour())); else if (want === 'knife' || want === 'nade') setRigWeapon(r, want, heldObject(want)); else if (want && WEAPONS[want] && WEAPONS[want].scene) setRigWeapon(r, want); else if (r.gunVis) { r.gunBone.remove(r.gunVis); r.gunVis = null; } }
-  if (r.gunVis && !riding) r.gunVis.visible = see && !r.hideHeld && !(tpOn && r.hideNew);
+  if (r.gunVis && !riding) r.gunVis.visible = see && !r.hideHeld && !(tpOn && r.hideNew) && !knifeSwap;
   else if (r.gunVis && r.seatHid) r.gunVis.visible = false; // (driving: put away, even if it was just swapped)
 }
 // Third person: the camera is off your shoulder, so the crosshair is on something a little to the side of straight ahead of the gun. The way from the gun to that: r.aimYaw (the
@@ -5089,7 +5152,7 @@ function fpvPose(r) {
   const bob = (P.onGround ? Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 6.5) : 0) * (1 - 0.8 * adsK); // walking bob, the same sway as the old viewmodel
   _fh.x += Math.sin(bobT) * 0.01 * bob; _fh.y += Math.abs(Math.cos(bobT)) * 0.012 * bob; _fh.z = Math.max(_fh.z, -FPV_LONG) - ((WEAPONS[r.held] || {}).fpvFwd || 0); { const wf = WEAPONS[r.held] || {}; _fh.y += wf.fpvUp || 0; _fh.x += wf.fpvX || 0; } if (VMW[r.held]) { _fh.z += vmKick * 0.05; if (switchT > 0) { const k = switchT / 0.3; _fh.y -= 0.34 * k * k; } } fpvA2 = 0; fpvAimW = 1; fpvPitch = fpvRoll = 0; r.hideHeld = false; // recoil: the same push back as the ADS viewmodel; long guns reach back past the lens, so the arm stays out of the view
   if (r.held === 'knife' && knifeT > 0) {
-    const t = 1 - knifeT / 0.6, a = sstep(0, 0.3, t), b = sstep(0.3, 0.55, t), c = sstep(0.55, 1, t);
+    const t = 1 - knifeT / knifeLen, a = sstep(0, 0.24, t), b = sstep(0.24, 0.38, t), c = sstep(0.6, 1, t);
     _fh.lerp(STAB_BACK, a).lerp(STAB_OUT, b).lerp(hip, c); fpvA2 = -0.5 * a * (1 - b) + 0.1 * b * (1 - c);
   } else if (r.held === 'nade' && throwT > 0) {
     const t = 1 - throwT / 0.4, a = sstep(0, 0.35, t), b = sstep(0.35, 0.65, t), c = sstep(0.65, 1, t);
@@ -5112,6 +5175,11 @@ const handOn = (r, b) => b.name.endsWith('R') || r.leftHold && b.name.endsWith('
 function fpvFit(r) {
   const hip = _fh; if (!r.gunVis || !r.upper.length || !VMW[r.held] && !HELD_HIP[r.held]) return;
   if (r.wristRest) r.gunBone.quaternion.copy(r.wristRest); // (a reload may have rolled it)
+  if (r.held === 'knife' && r.an) { // the knife stays in the fist, and the arm bends to it
+    r.gunVis.matrix.copy(r.gunVis.userData.base); r.wrap.updateMatrixWorld(true); camera.updateMatrixWorld();
+    const bob = P.onGround ? Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 6.5) : 0, down = switchT > 0 ? 0.4 * (switchT / 0.3) ** 2 : 0;
+    fpvArm(r, 'R', FPV_SLASH, knifeT > 0 ? 1 - knifeT / knifeLen : 0, bodyK, Math.sin(bobT) * 0.01 * bob, Math.abs(Math.cos(bobT)) * 0.012 * bob - down); return fpvStab(r);
+  }
   const gv = r.gunVis, base = gv.userData.base;
   r.wrap.updateMatrixWorld(true); camera.updateMatrixWorld(); vmCam.updateMatrixWorld();
   if (base) { // what the hand holds sits a little to the left of it (on screen), so the hand ends up on the right (a gun held by its grip has the hand there already)
@@ -5157,7 +5225,35 @@ function fpvFit(r) {
   const ld = r.leftHold && (WEAPONS[r.held] || {}).fpvLeftDown; // (a gun held in both hands: the left arm sits lower on the screen, so more of the gun shows)
   if (ld) { _fd.set(0, -ld * bodyK, 0).applyQuaternion(camera.quaternion).applyMatrix3(_fm); for (const u of r.upper) if (u.lv === 2 && u.b.name.endsWith('L')) u.b.position.add(_fd); }
   r.wrap.updateMatrixWorld(true); // the muzzle (tracer, flash, smoke) reads the finished pose
-  fpvReload(r);
+  fpvReload(r); fpvStab(r);
+}
+// A quick stab, first person: your left hand goes down to the belt, comes up with the knife, drives it out in the middle of the view and puts it away. In the camera's space (x right,
+// y up, z behind you): [t from 0 to 1, the wrist, where the fingers point, the thumb]
+const FPV_STAB = [
+  [0, [-0.3, -0.5, -0.12], [0, -1, -0.2], [0, 0, -1]], [0.13, [-0.3, -0.5, -0.12], [0, -1, -0.2], [0, 0, -1]], [0.26, [-0.27, -0.17, -0.3], [0.25, -0.1, -1], [0.3, 1, 0]],
+  [0.38, [-0.05, -0.17, -0.66], [0.12, 0.12, -1], [0.1, 1, 0.1]], [0.56, [-0.04, -0.18, -0.68], [0.12, 0.12, -1], [0.1, 1, 0.1]], [0.72, [-0.25, -0.24, -0.34], [0.2, -0.3, -1], [0.3, 1, -0.2]],
+  [0.88, [-0.3, -0.5, -0.12], [0, -1, -0.2], [0, 0, -1]], [1, [-0.3, -0.5, -0.12], [0, -1, -0.2], [0, 0, -1]]];
+// The same with the knife already in your right hand (out of ammo): held ready, back, in, and ready again
+const FPV_READY = [[0.2, -0.2, -0.42], [-0.25, 0.05, -1], [-0.25, 1, 0]];
+const FPV_SLASH = [[0, ...FPV_READY], [0.2, [0.27, -0.13, -0.24], [-0.2, 0, -1], [-0.3, 1, 0]], [0.36, [0.04, -0.17, -0.68], [-0.12, 0.12, -1], [-0.1, 1, 0.1]], [0.6, [0.03, -0.18, -0.7], [-0.12, 0.12, -1], [-0.1, 1, 0.1]], [1, ...FPV_READY]];
+const _sf = new V3(), _st = new V3(), _sw = new V3(), _sh = newHand(), _snq = new THREE.Quaternion();
+function fpvStab(r) { // (the quick one)
+  const on = RANGE.on && r.held !== 'knife' && knifeT > 0 && bodyOn && bodyK > 0.5 && P.alive && !!r.an, k0 = r.fpvKnife;
+  if (!on) { if (k0) k0.visible = false; return; }
+  const wr = rigBone(r, 'DEF-WristL'), k = k0 || (r.fpvKnife = handKnife('L')); if (k.parent !== wr) wr.add(k);
+  const t = 1 - knifeT / knifeLen; k.visible = t > 0.13 && t < 0.88;
+  fpvArm(r, 'L', FPV_STAB, t, sstep(0, 0.13, t) * (1 - sstep(0.88, 1, t))); // (from the gun, or his side, and back)
+}
+function fpvArm(r, s, keys, t, w, dx = 0, dy = 0) { // an arm, by where its wrist is in the view: w, how much of the way there from where it was
+  const ua = rigBone(r, 'DEF-UpperArm_1' + s), node = r.upper[0].b.parent, m = s === 'L' ? 1 : -1; let i = 0; while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
+  const A = keys[i], B = keys[i + 1], f = sstep(A[0], B[0], t);
+  _sf.copy(RL.shift); _sf.x *= m; ua.position.addScaledVector(_sf.applyQuaternion(camera.quaternion).applyMatrix3(_fm.setFromMatrix4(node.matrixWorld).invert()), w); ua.updateMatrixWorld(true);
+  const was = wristAt(r, s, _sh), p0 = _aL.p.copy(was.p), q0 = _aL.q.copy(was.q);
+  _sh.p.fromArray(A[1]).lerp(_sf.fromArray(B[1]), f); _sh.p.x += dx; _sh.p.y += dy; _sh.p.applyMatrix4(camera.matrixWorld); node.worldToLocal(_sh.p); _sh.p.lerp(p0, 1 - w);
+  _sf.fromArray(A[2]).lerp(_st.fromArray(B[2]), f); _sw.fromArray(A[3]).lerp(_st.fromArray(B[3]), f);
+  wristQ(_sf, _sw, _sh.q).premultiply(camera.quaternion).premultiply(node.getWorldQuaternion(_snq).invert()); _sh.q.slerp(q0, 1 - w);
+  _sw.set(-0.5 * m, -0.9, 0.1).applyMatrix4(camera.matrixWorld); node.worldToLocal(_sw);
+  r.armMoved = true; armTo(r, s, _sh, _sw); r.wrap.updateMatrixWorld(true);
 }
 
 // Reloads, first person. Every gun with an entry in RLS gets one: the old magazine goes (it pops out of the slot and arcs off the screen, the green
@@ -5449,7 +5545,7 @@ function respawn(e) {
   const s = pickSpawn(e);
   e.pos.copy(s); e.vel.set(0, 0, 0);
   e.health = maxHp(e); e.alive = true; e.h = STAND_H; if (e.rig) quietRig(e.rig);
-  e.ammo = MAG; e.reserve = START_RES; e.nades = 2; e.reloading = 0;
+  e.ammo = MAG; e.reserve = START_RES; e.nades = RANGE.on ? RANGE.startNades() : 2; e.reloading = 0;
   // Players look toward the middle of the map
   const look = Math.atan2(s.x, s.z);
   if (e.isRemote) {
@@ -6568,7 +6664,7 @@ function placeProps() {
 }
 // Player gun
 const gun = { rate: 0.1, cd: 0, spray: 0, burstLeft: 0 };
-let punch = 0, vmKick = 0, flashT = 0, knifeT = 0, knifeCd = 0, throwT = 0, adsK = 0;
+let punch = 0, vmKick = 0, flashT = 0, knifeT = 0, knifeLen = 0.75, knifeCd = 0, throwT = 0, adsK = 0; // (knifeLen: how long the stab going on takes in all)
 let mouseDown = false, mouseRight = false;
 // Your eyes (myEye), and how far the camera can sit ahead of them before something's in the way (the first-person body view)
 const myEye = new V3(), tpRay = new THREE.Raycaster();
@@ -6681,19 +6777,61 @@ function dropWeapons(e) {
   e.inv = ['pistol'];
   if (RANGE.on) dropBats(e, k);
 }
-// Batteries that fell from the dead: a pack of D and one of F (half what they had, and no more than the host's dropD and dropF: RANGE.dropBats), there until someone takes them all. The host keeps them
+// Batteries that fell from the dead: their D and their F (all they had, up to the host's dropD and dropF: RANGE.dropBats), as many lying there as there are to take, till someone takes them. The host keeps them
 // and sends them in its snapshot (bg); the oldest go if there get to be too many. Like the bodies, they lie there BAG_STAY seconds, fade out over BAG_FADE, then are gone
 // (they stayed till someone took them until 2026-11-24). age: how long it's been down (the host's count, in its snapshot, so a guest fades it at the same time)
 const BAGS = [], BAG_MAX = 60, BAG_STAY = 30, BAG_FADE = 3; let BAG_KEY = 0;
 function addBag(kind, n, pos, key, age) {
-  const g = RANGE.packMesh(kind); g.userData.kcT = KC ? KC.clock : 0; g.position.set(pos.x, pos.y + 0.01, pos.z); g.rotation.y = lieYaw(pos); scene.add(g); // (on the ground)
-  const b = { key: key === undefined ? ++BAG_KEY : key, kind, n, pos: pos.clone(), mesh: g, age: age || 0 }; BAGS.push(b); return b;
+  const g = new THREE.Group(); g.userData.kcT = KC ? KC.clock : 0; g.position.copy(pos); scene.add(g);
+  const b = { key: key === undefined ? ++BAG_KEY : key, kind, n, pos: pos.clone(), mesh: g, age: age || 0, fall: (age || 0) < 2 ? 0 : 9 }; BAGS.push(b); // (one that was already lying there when you joined doesn't fall again)
+  b.bits = spillBats(b); setBagCount(b, n); fallBag(b, 0); return b;
 }
+// One battery of its own for each one dropped. Each springs from about chest height, tumbles down to its own place near the pack's spot, bounces once, lower, and rolls to
+// a stop on its side along the ground's slope. Where each ends up is worked out first (from the pack's place, so it's the same on every screen), and the way there is an arc
+// to it: nothing to simulate, and none can end up in a wall or under the floor. Only for show: the pack is picked up at its spot, as ever
+function spillBats(b) {
+  let seed = (Math.abs(Math.round(b.pos.x * 100) * 73856093 ^ Math.round(b.pos.z * 100) * 19349663) + (b.kind === 'F' ? 7919 : 0)) % 2147483646 + 1; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const a0 = rnd() * Math.PI * 2, bits = [];
+  for (let k = 0; k < b.n; k++) {
+    const g = new THREE.Group(), c = RANGE.oneBat(b.kind), box = new THREE.Box3().setFromObject(c), mid = box.getCenter(new V3()), sz = box.getSize(new V3()); c.position.sub(mid); g.add(c); // (turning about its middle; its long way is up)
+    const a = a0 + (k + (rnd() - 0.5) * 0.7) * Math.PI * 2 / b.n, out = 0.2 + rnd() * 0.25, rad = Math.max(sz.x, sz.z) / 2;
+    const at = b.pos.clone(); // its place: out from the pack's, or nearer where that's in a wall or off an edge
+    for (const f of [1, 0.6, 0.3]) {
+      const x = b.pos.x + Math.cos(a) * out * f, z = b.pos.z + Math.sin(a) * out * f, y = TG ? groundAt(x, z, b.pos.y + 0.4) : b.pos.y;
+      if (y !== null && b.pos.y - y < 0.5 && !(TG && meshWallPt(x, y + rad + 0.05, z, sz.y / 2))) { at.set(x, y, z); break; }
+    }
+    const up = TG ? floorUp(at) : Y_UP.clone(), yaw = rnd() * Math.PI * 2;
+    const q = new THREE.Quaternion().setFromUnitVectors(Y_UP, up).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, Math.PI / 2, 'YXZ'))); // (lying on its side)
+    const roll = new V3(-Math.sin(yaw), 0, -Math.cos(yaw)).multiplyScalar(rnd() < 0.5 ? 1 : -1); // (the way it rolls: across its length)
+    const end = at.addScaledVector(up, rad).sub(b.pos), way = roll.clone().multiplyScalar(0.05 + rnd() * 0.06);
+    bits.push({ g, q, end, land: end.clone().sub(way), rad, way: way.length(), axis: new V3().crossVectors(Y_UP, roll).normalize(), spin: new V3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize(), turns: 5 + rnd() * 5,
+      from: new V3(end.x * 0.3, 0.95 + rnd() * 0.35, end.z * 0.3), up: 0.8 + rnd() * 1.2, wait: rnd() * 0.12 });
+    b.mesh.add(g);
+  }
+  return bits;
+}
+const BAT_G = 11, _bq = new THREE.Quaternion();
+function fallBag(b, dt) {
+  if (b.still) return; b.fall += dt; b.still = true;
+  for (const t of b.bits) {
+    const T1 = (t.up + Math.sqrt(t.up * t.up + 2 * BAT_G * Math.max(0.05, t.from.y - t.land.y))) / BAT_G, hop = 0.28, T2 = 0.4, u = b.fall - t.wait, p = t.g.position; // (T1: down to the ground; hop: the bounce; T2: the roll)
+    if (u >= T1 + hop + T2) { p.copy(t.end); t.g.quaternion.copy(t.q); continue; }
+    b.still = false;
+    const near = t.land.clone().lerp(new V3(t.from.x, t.land.y, t.from.z), 0.35); // (where it first hits, short of where it lands after the bounce)
+    if (u < T1) { const v = Math.max(0, u); p.lerpVectors(t.from, near, v / T1); p.y = t.from.y + t.up * v - BAT_G * v * v / 2; }
+    else if (u < T1 + hop) { const f = (u - T1) / hop; p.lerpVectors(near, t.land, f); p.y += 4 * f * (1 - f) * 0.11; }
+    else { const f = (u - T1 - hop) / T2, e = 1 - (1 - f) * (1 - f); p.lerpVectors(t.land, t.end, e); }
+    // the tumble runs out as it settles onto its side; then it turns as it rolls
+    const left = Math.max(0, 1 - Math.max(0, u) / (T1 + hop)), rollLeft = (u < T1 + hop ? t.way : p.distanceTo(t.end)) / t.rad;
+    t.g.quaternion.copy(t.q).premultiply(_bq.setFromAxisAngle(t.axis, -rollLeft)).premultiply(_bq.setFromAxisAngle(t.spin, left * t.turns));
+  }
+}
+function setBagCount(b, n) { b.n = n; b.bits.forEach((t, k) => { t.g.visible = k < n; }); } // (someone took some: that many are left lying there)
 function removeBag(i) { const b = BAGS[i]; scene.remove(b.mesh); if (b.mats) b.mats.forEach(m => m.dispose()); BAGS.splice(i, 1); }
 // Every machine fades them; only the host takes them away (a guest drops one when the host's snapshot no longer has it)
 function fadeBags(dt) {
   for (let i = BAGS.length - 1; i >= 0; i--) {
-    const b = BAGS[i]; b.age += dt;
+    const b = BAGS[i]; b.age += dt; fallBag(b, dt);
     if (b.age < BAG_STAY) continue;
     if (!b.mats) { // its own copy of its materials (the packs share theirs), see-through, and no shadow left behind
       b.mats = [];
@@ -6729,7 +6867,8 @@ function updateBags(dt, now) {
       else if (a.kind === 'F') { took = Math.min(a.n, Math.max(0, maxNades(e) - e.nades)); e.nades += took; }
       else if (needsAmmo(e)) { giveAmmoAll(e); took = a.n; }
       if (!took) continue;
-      if ((a.n -= took) <= 0) { removeBag(i); break; }
+      if (a.n - took <= 0) { removeBag(i); break; }
+      setBagCount(a, a.n - took);
     }
   }
 }
@@ -6738,7 +6877,7 @@ function syncBags(list) { // a guest: as the host's snapshot says
   for (const [key, kind, n, x, y, z, age] of list) {
     keys.add(key);
     const b = BAGS.find(q => q.key === key);
-    if (!b && (kind === 'D' || kind === 'F')) addBag(kind, n, new V3(x, y, z), key, age); else if (b) b.n = n;
+    if (!b && (kind === 'D' || kind === 'F')) addBag(kind, n, new V3(x, y, z), key, age); else if (b && b.n !== n) setBagCount(b, n);
   }
   for (let i = BAGS.length - 1; i >= 0; i--) if (!keys.has(BAGS[i].key)) removeBag(i);
 }
@@ -6760,7 +6899,7 @@ function updateGun(dt) {
 }
 function playerKnife() {
   if (!P.alive || knifeCd > 0 || throwT > 0 || ART.on) return;
-  knifeCd = 0.75; knifeT = 0.6;
+  knifeCd = 0.75; knifeT = knifeLen = 0.6;
   if (knifeAttack(P)) hitMarker(false);
 }
 function playerNade() { RANGE.hotDown(); } // touch's Frag: an F battery grenade straight away (the keyboard switches to it)
@@ -7686,7 +7825,8 @@ function updateBot(b, dt) {
   const ai = b.ai, style = BOT_STYLES[ai.style];
   if (b.reloading > 0) { b.reloading -= dt; if (b.reloading <= 0) { const take = Math.min(BW(b.wpn).mag - b.ammo, b.reserve); b.ammo += take; b.reserve -= take; } }
   else if (b.ammo === 0 && b.reserve > 0) b.reloading = BW(b.wpn).reload + 0.3;
-  const noAmmo = b.ammo === 0 && b.reserve === 0;
+  const noAmmo = b.ammo === 0 && b.reserve === 0; b.dry = noAmmo; // (nothing left to shoot: the knife comes out, actFlags)
+  if (ai.stabT > 0 && (ai.stabT -= dt) <= 0) knifeAttack(b);
   ai.scanT -= dt; ai.knifeCd -= dt; ai.nadeCd -= dt; ai.lastSeenT -= dt; ai.coverCd -= dt;
   if (ai.scanT <= 0) {
     ai.scanT = 0.25;
@@ -7739,7 +7879,7 @@ function updateBot(b, dt) {
     b.yaw = turn(b.yaw, want, D.turn * dt);
     b.pitch += (Math.atan2(t.pos.y + t.h * 0.7 - b.pos.y - 1.5, dist) - b.pitch) * Math.min(1, dt * 8);
     const facing = Math.abs(wrap(want - b.yaw));
-    if (dist < 1.8 && ai.knifeCd <= 0 && facing < 0.5) { knifeAttack(b); ai.knifeCd = 0.8; }
+    if (dist < 1.8 && ai.knifeCd <= 0 && facing < 0.5) { ai.knifeCd = b.dry ? 0.8 : 1; b.stabAt = performance.now() + 300; ai.stabT = b.dry ? 0.17 : 0.25; } // (it lands when the knife does: below)
     if (noAmmo) { wish.copy(fwd); speed = 6.5; }
     else {
       ai.strafeT -= dt;
@@ -8132,7 +8272,7 @@ function updateNadeVM() {
 }
 function updateVM(dt) {
   knifeT -= dt; throwT -= dt; updateNadeVM();
-  const kp = knifeT > 0 ? 1 - knifeT / 0.6 : 0;
+  const kp = knifeT > 0 ? 1 - knifeT / knifeLen : 0;
   const ks = Math.max(0, Math.min(1, (kp - 0.2) / 0.6));
   const inVeh = !!VEH.riding; // hands are on the wheel: no gun on screen (a passenger in their seat's view has theirs up, aiming: updateCamera)
   vm.visible = P.alive && (!inVeh || !VEH.noGuns);
@@ -9367,7 +9507,7 @@ function guestState(r, m) {
   r.yaw = m.yaw + Math.PI; r.pitch = m.pitch; r.h = m.h === CROUCH_H ? CROUCH_H : STAND_H;
   if (ts !== null) { clockSeen(r.clock || (r.clock = netClock()), ts); linePush(r, ts, m.p[0], m.p[1], m.p[2], r.yaw, r.pitch); }
   if (m.w !== r.wpn && WEAPONS[m.w]) { r.wpn = m.w; setRigWeapon(r.rig, m.w); }
-  r.ax = m.ax & 15; // aiming, reloading, a grenade in hand, throwing (actFlags)
+  r.ax = m.ax & 63; // aiming, reloading, a grenade in hand, throwing, stabbing, the knife out (actFlags)
   r.art = Math.max(0, Math.min(3, m.ar | 0)); r.artC = Math.max(0, Math.min(5, m.ac | 0)); // draw mode: 1 the pen, 2 the spray can, and its colour
   if (Array.isArray(m.bt)) r.gBats = m.bt.slice(0, 4).map(x => Math.max(0, Math.min(9, x | 0))); // their batteries, to show on their belt
   if (m.inv) {
@@ -9596,7 +9736,7 @@ function applySnapshot(s) {
       if (r.vel.length() > 25) r.vel.set(0, 0, 0);
     }
     r.ping = d.pg === -1 ? -1 : Number.isFinite(d.pg) ? d.pg : undefined;
-    Object.assign(r, { ax: d.ax & 15, name: d.n, yaw: d.y, pitch: +d.pt || 0, h: d.c ? CROUCH_H : STAND_H, kills: d.k, deaths: d.d, health: d.hp, alive: d.a, team: d.tm || undefined, camOn: !!d.cm, art: Math.max(0, Math.min(3, d.ar | 0)), artC: Math.max(0, Math.min(5, d.ac | 0)) });
+    Object.assign(r, { ax: d.ax & 63, name: d.n, yaw: d.y, pitch: +d.pt || 0, h: d.c ? CROUCH_H : STAND_H, kills: d.k, deaths: d.d, health: d.hp, alive: d.a, team: d.tm || undefined, camOn: !!d.cm, art: Math.max(0, Math.min(3, d.ar | 0)), artC: Math.max(0, Math.min(5, d.ac | 0)) });
     r.mesh.visible = d.a;
     if (d.w && d.w !== r.wpn && WEAPONS[d.w]) { r.wpn = d.w; setRigWeapon(r.rig, d.w); }
     r.lit = !!d.fl; r.gInv = Array.isArray(d.iv) ? d.iv.filter(k => WEAPONS[k]) : []; r.gBats = Array.isArray(d.bt) ? d.bt : null;
@@ -10353,6 +10493,6 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 </script>
-<script src="range.js?v=74"></script>
+<script src="range.js?v=77"></script>
 </body>
 </html>
